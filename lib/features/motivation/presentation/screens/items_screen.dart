@@ -4,7 +4,6 @@ import "package:mita_motivate/features/motivation/presentation/providers/favorit
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
 
-import "../../domain/entities/motivation_entities.dart";
 import "../providers/motivation_provider.dart";
 import "../widgets/item_card.dart";
 

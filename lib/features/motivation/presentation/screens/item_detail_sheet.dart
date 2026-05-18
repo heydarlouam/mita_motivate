@@ -7,7 +7,6 @@ import "package:mita_motivate/features/motivation/data/models/motivation_models.
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:provider/provider.dart";
 
-import "../../domain/entities/motivation_entities.dart";
 import "../providers/motivation_provider.dart";
 
 

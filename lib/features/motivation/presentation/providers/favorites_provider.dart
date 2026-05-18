@@ -2,15 +2,12 @@ import "package:flutter/foundation.dart";
 import "package:mita_motivate/features/motivation/data/models/motivation_models.dart";
 import "package:mita_motivate/features/motivation/data/repositories/motivation_repository_impl.dart";
 
-import "../../domain/entities/motivation_entities.dart";
 
 
 
 
 import "../../data/datasources/favorites_local_datasource.dart";
 
-import "../../domain/repositories/motivation_repository.dart";
-import "../../domain/usecases/get_item_detail.dart";
 
 // class FavoritesProvider extends ChangeNotifier {
 //   final FavoritesLocalDataSource local;

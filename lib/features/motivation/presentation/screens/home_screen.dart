@@ -6,7 +6,6 @@ import "package:mita_motivate/features/motivation/presentation/screens/motivatio
 import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
 
-import "../../domain/entities/motivation_entities.dart";
 import "../providers/motivation_provider.dart";
 
 import 'package:flutter/material.dart';

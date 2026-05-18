@@ -7,7 +7,6 @@ import "package:provider/provider.dart";
 import "../providers/motivation_provider.dart";
 import "../widgets/item_card.dart";
 
-import "../../domain/entities/motivation_entities.dart";
 
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
