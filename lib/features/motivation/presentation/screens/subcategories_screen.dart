@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/data/models/motivation_models.dart";
 import "package:provider/provider.dart";
 
 import "../../domain/entities/motivation_entities.dart";

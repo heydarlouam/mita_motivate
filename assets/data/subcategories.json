@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "subcategories": [
+    {
+      "id": "law_of_attraction",
+      "title": "قانون جذب",
+      "categoryId": "quotes"
+    },
+    {
+      "id": "wealth",
+      "title": "ثروت",
+      "categoryId": "quotes"
+    },
+    {
+      "id": "love",
+      "title": "عشق",
+      "categoryId": "quotes"
+    },
+    {
+      "id": "nature",
+      "title": "طبیعت و مدیتیشن",
+      "categoryId": "music"
+    },
+    {
+      "id": "study",
+      "title": "مطالعه",
+      "categoryId": "music"
+    },
+    {
+      "id": "morning",
+      "title": "صبحگاهی",
+      "categoryId": "mantra"
+    },
+    {
+      "id": "calm",
+      "title": "آرامش",
+      "categoryId": "mantra"
+    }
+  ]
+}

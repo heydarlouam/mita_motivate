@@ -1,0 +1,29 @@
+{
+  "categoryId": "quotes",
+  "items": [
+    {
+      "id": "q1",
+      "title": "باور کن که می‌تونی",
+      "content": "باور کن که می‌تونی و نصف راه رو رفتی.",
+      "subcategoryId": "law_of_attraction"
+    },
+    {
+      "id": "q2",
+      "title": "تمرکز روی مسیر",
+      "content": "هر روز یک قدم کوچک بهتر از دیروز.",
+      "subcategoryId": "law_of_attraction"
+    },
+    {
+      "id": "q3",
+      "title": "ذهن ثروتمند",
+      "content": "ثروت اول در ذهن ساخته می‌شود.",
+      "subcategoryId": "wealth"
+    },
+    {
+      "id": "q4",
+      "title": "عشق به خود",
+      "content": "عشق از خودت شروع می‌شود.",
+      "subcategoryId": "love"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 
 
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/data/models/motivation_models.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
 

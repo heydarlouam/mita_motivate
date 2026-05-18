@@ -1,0 +1,17 @@
+{
+  "categoryId": "mantra",
+  "items": [
+    {
+      "id": "t1",
+      "title": "من آماده‌ام",
+      "content": "من آماده‌ام امروز بهترین نسخه خودم باشم.",
+      "subcategoryId": "morning"
+    },
+    {
+      "id": "t2",
+      "title": "من آرامم",
+      "content": "من آرامم، من امنم، من در لحظه‌ام.",
+      "subcategoryId": "calm"
+    }
+  ]
+}
