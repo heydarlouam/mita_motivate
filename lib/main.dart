@@ -145,7 +145,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/setting
 import "package:provider/provider.dart";
 import "features/motivation/data/datasources/motivation_local_datasource.dart";
 import "features/motivation/data/repositories/motivation_repository_impl.dart";
-import "features/motivation/domain/repositories/motivation_repository.dart";
+
 import "features/motivation/presentation/providers/motivation_provider.dart";
 import "package:shared_preferences/shared_preferences.dart";
 import "core/storage/app_storage.dart";

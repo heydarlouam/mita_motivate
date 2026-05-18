@@ -2,7 +2,6 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/data/models/motivation_models.dart";
 import "package:provider/provider.dart";
 
-import "../../domain/entities/motivation_entities.dart";
 import "../providers/motivation_provider.dart";
 import "../widgets/circle_chip.dart";
 import "items_screen.dart";
