@@ -157,6 +157,9 @@ import "features/motivation/presentation/screens/splash_gate.dart";
 
 final _navKey = GlobalKey<NavigatorState>();
 
+
+
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
