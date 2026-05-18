@@ -1,0 +1,32 @@
+
+abstract class AppStorage {
+  Future<void> setString(String key, String value);
+  String? getString(String key);
+
+  Future<void> setInt(String key, int value);
+  int? getInt(String key);
+
+  Future<void> setBool(String key, bool value);
+  bool? getBool(String key);
+
+  // ✅ NEW
+  Future<void> setDouble(String key, double value);
+  double? getDouble(String key);
+
+  Future<void> remove(String key);
+
+  Future<void> setStringList(String key, List<String> values);
+  List<String> getStringList(String key);
+}
+
+
+class StorageKeys {
+  // Favorites
+  static const favoritesItemIds = "favorites_item_ids_v1";
+
+  // Settings
+  static const themeMode = "settings_theme_mode_v1"; // system/light/dark
+  static const textScale = "settings_text_scale_v1"; // double
+  static const fontFamily = "settings_font_family_v1"; // string
+
+}

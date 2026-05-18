@@ -1,0 +1,169 @@
+import "package:concentric_transition/concentric_transition.dart";
+import "package:flutter/material.dart";
+import "package:provider/provider.dart";
+
+import "../../../../core/notifications/notification_service.dart";
+import "../../data/datasources/app_launch_local_datasource.dart";
+import "home_screen.dart";
+
+final _pages = [
+  const _PageData(
+    icon: Icons.notifications_active_outlined,
+    title: "برای یادآوری‌های روزانه، اعلان‌ها رو فعال کن",
+    bgColor: Color(0xff3b1791),
+    textColor: Colors.white,
+  ),
+  const _PageData(
+    icon: Icons.self_improvement_outlined,
+    title: "یادآوری مانترا و جملات انگیزشی",
+    bgColor: Color(0xfffab800),
+    textColor: Color(0xff3b1790),
+  ),
+  const _PageData(
+    icon: Icons.nightlight_round,
+    title: "حتی شب‌ها هم می‌تونیم آروم‌ یادت بندازیم",
+    bgColor: Color(0xffffffff),
+    textColor: Color(0xff3b1790),
+  ),
+];
+
+class NotificationsOnboardingScreen extends StatelessWidget {
+  const NotificationsOnboardingScreen({super.key});
+
+  Future<void> _finish(BuildContext context) async {
+    // فقط یک بار نمایش داده می‌شود، حتی اگر کاربر Permission نداد
+    await context.read<AppLaunchLocalDataSource>().saveOnboardingSeen(true);
+
+    if (context.mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const HomeScreen()),
+      );
+    }
+  }
+
+  Future<void> _requestPermission(BuildContext context) async {
+    final notif = context.read<NotificationService>();
+    await notif.requestPermission();
+    await _finish(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.of(context).size.width;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          ConcentricPageView(
+            colors: _pages.map((p) => p.bgColor).toList(),
+            radius: screenWidth * 0.10,
+            scaleFactor: 2,
+            nextButtonBuilder: (context) => Padding(
+              padding: const EdgeInsets.only(left: 3),
+              child: Icon(Icons.navigate_next, size: screenWidth * 0.08),
+            ),
+            itemBuilder: (index) {
+              final page = _pages[index % _pages.length];
+              final isLast = (index % _pages.length) == _pages.length - 1;
+
+              return SafeArea(
+                child: _OnboardingPage(
+                  page: page,
+                  isLast: isLast,
+                  onAllow: () => _requestPermission(context),
+                  onSkip: () => _finish(context),
+                ),
+              );
+            },
+          ),
+
+          // Skip بالا
+          Positioned(
+            top: 12,
+            left: 12,
+            child: TextButton(
+              onPressed: () => _finish(context),
+              child: const Text("رد کردن"),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PageData {
+  final String title;
+  final IconData icon;
+  final Color bgColor;
+  final Color textColor;
+
+  const _PageData({
+    required this.title,
+    required this.icon,
+    required this.bgColor,
+    required this.textColor,
+  });
+}
+
+class _OnboardingPage extends StatelessWidget {
+  final _PageData page;
+  final bool isLast;
+  final VoidCallback onAllow;
+  final VoidCallback onSkip;
+
+  const _OnboardingPage({
+    required this.page,
+    required this.isLast,
+    required this.onAllow,
+    required this.onSkip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16.0),
+          margin: const EdgeInsets.all(16.0),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: page.textColor),
+          child: Icon(page.icon, size: screenHeight * 0.10, color: page.bgColor),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Text(
+            page.title,
+            style: TextStyle(
+              color: page.textColor,
+              fontSize: screenHeight * 0.032,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+
+        if (isLast) ...[
+          const SizedBox(height: 26),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: onAllow,
+                    child: const Text("فعال‌سازی اعلان‌ها"),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(onPressed: onSkip, child: const Text("بعداً")),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

@@ -1,0 +1,111 @@
+import "dart:convert";
+
+enum NotifyRepeat { daily, weekly }
+
+class NotificationConfig {
+  final String id;
+  final String name;
+  final int hour;
+  final int minute;
+  final NotifyRepeat repeat;
+  final List<int> weekdays; // 1..7 (Mon..Sun) وقتی weekly
+  final bool enabled;
+
+  const NotificationConfig({
+    required this.id,
+    required this.name,
+    required this.hour,
+    required this.minute,
+    required this.repeat,
+    required this.weekdays,
+    required this.enabled,
+  });
+
+  NotificationConfig copyWith({
+    String? id,
+    String? name,
+    int? hour,
+    int? minute,
+    NotifyRepeat? repeat,
+    List<int>? weekdays,
+    bool? enabled,
+  }) {
+    return NotificationConfig(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      hour: hour ?? this.hour,
+      minute: minute ?? this.minute,
+      repeat: repeat ?? this.repeat,
+      weekdays: weekdays ?? this.weekdays,
+      enabled: enabled ?? this.enabled,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    "id": id,
+    "name": name,
+    "hour": hour,
+    "minute": minute,
+    "repeat": repeat.name,
+    "weekdays": weekdays,
+    "enabled": enabled,
+  };
+
+  factory NotificationConfig.fromMap(Map<String, dynamic> m) {
+    return NotificationConfig(
+      id: (m["id"] ?? "") as String,
+      name: (m["name"] ?? "") as String,
+      hour: (m["hour"] ?? 9) as int,
+      minute: (m["minute"] ?? 0) as int,
+      repeat: ((m["repeat"] ?? "daily") as String) == "weekly"
+          ? NotifyRepeat.weekly
+          : NotifyRepeat.daily,
+      weekdays: ((m["weekdays"] as List?) ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(growable: false),
+      enabled: (m["enabled"] ?? true) as bool,
+    );
+  }
+}
+
+class ScheduledItemRule {
+  final String itemId;
+  final String configId;
+  final bool enabled;
+
+  const ScheduledItemRule({
+    required this.itemId,
+    required this.configId,
+    required this.enabled,
+  });
+
+  Map<String, dynamic> toMap() => {
+    "itemId": itemId,
+    "configId": configId,
+    "enabled": enabled,
+  };
+
+  factory ScheduledItemRule.fromMap(Map<String, dynamic> m) {
+    return ScheduledItemRule(
+      itemId: (m["itemId"] ?? "") as String,
+      configId: (m["configId"] ?? "") as String,
+      enabled: (m["enabled"] ?? true) as bool,
+    );
+  }
+}
+
+String encodeList<T>(List<T> list, Map<String, dynamic> Function(T) toMap) =>
+    jsonEncode(list.map(toMap).toList(growable: false));
+
+List<T> decodeList<T>(
+    String? raw,
+    T Function(Map<String, dynamic>) fromMap,
+    ) {
+  if (raw == null || raw.trim().isEmpty) return const [];
+  final data = jsonDecode(raw);
+  if (data is! List) return const [];
+  return data
+      .whereType<Map>()
+      .map((m) => fromMap(m.cast<String, dynamic>()))
+      .toList(growable: false);
+}
