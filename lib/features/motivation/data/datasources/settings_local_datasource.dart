@@ -1,8 +1,6 @@
 
 
-
-
-import "../../../../core/storage/app_storage.dart";
+import 'package:mita_motivate/core/storage/app_storage.dart';
 
 class SettingsLocalDataSource {
   final AppStorage storage;

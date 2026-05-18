@@ -1,5 +1,6 @@
-import "../../../../core/storage/app_storage.dart";
-import "../../../../core/notifications/notification_models.dart";
+
+import 'package:mita_motivate/core/notifications/notification_models.dart';
+import 'package:mita_motivate/core/storage/app_storage.dart';
 
 class NotificationsLocalDataSource {
   final AppStorage storage;

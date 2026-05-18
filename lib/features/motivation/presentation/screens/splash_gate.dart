@@ -1,10 +1,18 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/storage/app_storage.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
+import 'package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart';
 import "package:mita_motivate/features/motivation/presentation/screens/notifications_onboarding_screen.dart";
 import "package:provider/provider.dart";
 
 import "../../../../core/notifications/notification_service.dart";
 import "../../data/datasources/app_launch_local_datasource.dart";
 import "home_screen.dart";
+
+
+import '../../../../core/services/service_locator.dart';
+
+
 
 
 class SplashGate extends StatefulWidget {
@@ -25,15 +33,36 @@ class _SplashGateState extends State<SplashGate> {
   }
 
   Future<void> _boot() async {
-    final notif = context.read<NotificationService>();
-    final launch = context.read<AppLaunchLocalDataSource>();
+    print('🚀 SPLASH GATE BOOT STARTED');
 
-    await notif.init();
-    _seenOnboarding = launch.loadOnboardingSeen();
+    final notif = context.read<NotificationService>();
+    final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
+
+    await notif.ensureInitialized();
+    _seenOnboarding = appLaunchDS.loadOnboardingSeen();
+
+    print('📱 Onboarding seen: $_seenOnboarding');
+
+    if (_seenOnboarding && mounted) {
+      print('📦 Loading all data...');
+      final motivationProvider = locator<MotivationProvider>();
+
+      // بارگذاری همه دیتاها
+      await motivationProvider.loadAllData();
+
+      print('📦 Data loading completed. Cache size: ${motivationProvider.getCacheSize()}');
+
+      // بعد از بارگذاری دیتا، نوتیفیکیشن‌ها رو ری‌شکلول کن
+      print('🔔 Rescheduling notifications...');
+      final notificationsProvider = locator<NotificationsProvider>();
+      await notificationsProvider.reschedule();
+    }
 
     if (mounted) {
       setState(() => _ready = true);
     }
+
+    print('🚀 SPLASH GATE BOOT FINISHED');
   }
 
   @override
@@ -42,7 +71,6 @@ class _SplashGateState extends State<SplashGate> {
       return const _SplashScreen();
     }
 
-    // فقط اولین بار نصب/اجرا
     if (!_seenOnboarding) {
       return const NotificationsOnboardingScreen();
     }
@@ -65,12 +93,20 @@ class _SplashScreen extends StatelessWidget {
           children: [
             Icon(Icons.auto_awesome, size: 54, color: scheme.primary),
             const SizedBox(height: 12),
-            const Text("mita", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text(
+              "mita",
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 20),
-            const SizedBox(width: 28, height: 28, child: CircularProgressIndicator()),
+            const SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(),
+            ),
           ],
         ),
       ),
     );
   }
 }
+

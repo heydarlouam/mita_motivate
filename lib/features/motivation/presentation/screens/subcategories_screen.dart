@@ -1,13 +1,15 @@
 import "package:flutter/material.dart";
-import "package:mita_motivate/features/motivation/data/models/motivation_models.dart";
+import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
 import "../widgets/circle_chip.dart";
 import "items_screen.dart";
 
+
 class SubcategoriesScreen extends StatefulWidget {
-  final CategoryEntity category;
+  final CategoryModel category;
+
   const SubcategoriesScreen({super.key, required this.category});
 
   @override
@@ -64,7 +66,10 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => ItemsScreen(category: widget.category, subcategory: sub),
+                builder: (_) => ItemsScreen(
+                  category: widget.category,
+                  subcategory: sub,
+                ),
               ),
             );
           },
@@ -73,3 +78,4 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     );
   }
 }
+

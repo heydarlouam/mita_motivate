@@ -1,4 +1,5 @@
 import "package:flutter/foundation.dart";
+import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:uuid/uuid.dart";
 import "../../../../core/notifications/notification_models.dart";
@@ -6,30 +7,37 @@ import "../../../../core/notifications/notification_service.dart";
 import "../../data/datasources/notifications_local_datasource.dart";
 
 
-class NotificationsProvider extends ChangeNotifier {
-  final NotificationsLocalDataSource local;
-  final NotificationService notif;
 
-  NotificationsProvider({required this.local, required this.notif});
+
+
+class NotificationsProvider extends ChangeNotifier {
+  late final NotificationsLocalDataSource _local;
+  late final NotificationService _notif;
 
   MotivationProvider? _mp;
+
+  bool isReady = false;
+  List<NotificationConfig> configs = [];
+  List<ScheduledItemRule> rules = [];
+  bool _didInit = false;
+
+  NotificationsProvider() {
+    _local = locator.get<NotificationsLocalDataSource>();
+    _notif = locator.get<NotificationService>();
+    _init();
+  }
+
   void attachMotivation(MotivationProvider mp) {
+    print('✅ attachMotivation called');
     _mp = mp;
   }
 
-  bool isReady = false;
-
-  List<NotificationConfig> configs = [];
-  List<ScheduledItemRule> rules = [];
-
-  bool _didInit = false;
-
-  Future<void> init() async {
+  Future<void> _init() async {
     if (_didInit) return;
     _didInit = true;
 
-    configs = local.loadConfigs();
-    rules = local.loadRules();
+    configs = _local.loadConfigs();
+    rules = _local.loadRules();
 
     if (configs.isEmpty) {
       configs = [
@@ -43,37 +51,63 @@ class NotificationsProvider extends ChangeNotifier {
           enabled: true,
         ),
       ];
-      await local.saveConfigs(configs);
+      await _local.saveConfigs(configs);
     }
+
+    // منتظر میمونیم تا MotivationProvider آماده بشه
+    await Future.delayed(const Duration(milliseconds: 500));
 
     await _reschedule();
     isReady = true;
     notifyListeners();
   }
 
+  // متد جدید برای reschedule از بیرون
+  Future<void> reschedule() async {
+    print('🔔 NotificationsProvider.reschedule() called');
+    await _reschedule();
+  }
+
   Future<void> _reschedule() async {
-    await notif.rescheduleAll(
+    print('🔄 Rescheduling all notifications...');
+    print('📋 Rules count: ${rules.length}');
+
+    // صبر می‌کنیم تا MotivationProvider و کشش آماده بشه
+    int retry = 0;
+    while ((_mp == null || _mp!.isCacheEmpty()) && retry < 10) {
+      print('⚠️ Waiting for MotivationProvider cache... (${retry + 1}/10)');
+      await Future.delayed(Duration(milliseconds: 500));
+      retry++;
+    }
+
+    print('📦 MotivationProvider cache size: ${_mp?.getCacheSize() ?? 0}');
+
+    await _notif.rescheduleAll(
       configs: configs,
       rules: rules,
       resolveItemText: (itemId) async {
-        final item = _mp?.getItemById(itemId); // ✅ اینجا motivationRepo حذف شد
-        if (item == null) return null;
+        print('🔍 Resolving item: $itemId');
+        final item = _mp?.getItemById(itemId);
+        if (item == null) {
+          print('❌ Item not found: $itemId');
+          return null;
+        }
+        print('✅ Item found: ${item.title}');
         return (title: item.title, body: item.content);
       },
     );
   }
-
   // ---------- Config CRUD ----------
   Future<void> addConfig(NotificationConfig c) async {
     configs = [...configs, c];
-    await local.saveConfigs(configs);
+    await _local.saveConfigs(configs);
     await _reschedule();
     notifyListeners();
   }
 
   Future<void> updateConfig(NotificationConfig c) async {
     configs = configs.map((x) => x.id == c.id ? c : x).toList(growable: false);
-    await local.saveConfigs(configs);
+    await _local.saveConfigs(configs);
     await _reschedule();
     notifyListeners();
   }
@@ -82,8 +116,8 @@ class NotificationsProvider extends ChangeNotifier {
     configs = configs.where((c) => c.id != configId).toList(growable: false);
     rules = rules.where((r) => r.configId != configId).toList(growable: false);
 
-    await local.saveConfigs(configs);
-    await local.saveRules(rules);
+    await _local.saveConfigs(configs);
+    await _local.saveRules(rules);
 
     await _reschedule();
     notifyListeners();
@@ -101,7 +135,7 @@ class NotificationsProvider extends ChangeNotifier {
     required String itemId,
     required String configId,
   }) async {
-    final granted = await notif.isPermissionGranted();
+    final granted = await _notif.isPermissionGranted();
     if (!granted) return;
 
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
@@ -116,8 +150,9 @@ class NotificationsProvider extends ChangeNotifier {
       rules = [...rules, ScheduledItemRule(itemId: itemId, configId: configId, enabled: true)];
     }
 
-    await local.saveRules(rules);
+    await _local.saveRules(rules);
     await _reschedule();
     notifyListeners();
   }
 }
+

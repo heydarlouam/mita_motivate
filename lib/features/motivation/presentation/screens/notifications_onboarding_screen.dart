@@ -1,10 +1,40 @@
-import "package:concentric_transition/concentric_transition.dart";
+
 import "package:flutter/material.dart";
+import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/storage/app_storage.dart';
 import "package:provider/provider.dart";
 
 import "../../../../core/notifications/notification_service.dart";
 import "../../data/datasources/app_launch_local_datasource.dart";
 import "home_screen.dart";
+
+
+
+class ConcentricPageView extends StatelessWidget {
+  final List<Color> colors;
+  final double radius;
+  final double scaleFactor;
+  final Widget Function(BuildContext context) nextButtonBuilder;
+  final Widget Function(int index) itemBuilder;
+
+  const ConcentricPageView({
+    super.key,
+    required this.colors,
+    required this.radius,
+    required this.scaleFactor,
+    required this.nextButtonBuilder,
+    required this.itemBuilder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // این یه پیاده‌سازی ساده‌ست، اگه پکیج خاصی استفاده می‌کنی جایگزین کن
+    return PageView.builder(
+      itemCount: colors.length,
+      itemBuilder: (context, index) => itemBuilder(index),
+    );
+  }
+}
 
 final _pages = [
   const _PageData(
@@ -32,7 +62,8 @@ class NotificationsOnboardingScreen extends StatelessWidget {
 
   Future<void> _finish(BuildContext context) async {
     // فقط یک بار نمایش داده می‌شود، حتی اگر کاربر Permission نداد
-    await context.read<AppLaunchLocalDataSource>().saveOnboardingSeen(true);
+    final appLaunchDS = AppLaunchLocalDataSource(locator.get<AppStorage>());
+    await appLaunchDS.saveOnboardingSeen(true);
 
     if (context.mounted) {
       Navigator.of(context).pushReplacement(
@@ -129,8 +160,15 @@ class _OnboardingPage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16.0),
           margin: const EdgeInsets.all(16.0),
-          decoration: BoxDecoration(shape: BoxShape.circle, color: page.textColor),
-          child: Icon(page.icon, size: screenHeight * 0.10, color: page.bgColor),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: page.textColor,
+          ),
+          child: Icon(
+            page.icon,
+            size: screenHeight * 0.10,
+            color: page.bgColor,
+          ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -158,7 +196,10 @@ class _OnboardingPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                TextButton(onPressed: onSkip, child: const Text("بعداً")),
+                TextButton(
+                  onPressed: onSkip,
+                  child: const Text("بعداً"),
+                ),
               ],
             ),
           ),
@@ -167,3 +208,5 @@ class _OnboardingPage extends StatelessWidget {
     );
   }
 }
+
+

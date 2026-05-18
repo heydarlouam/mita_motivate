@@ -1,4 +1,5 @@
-import "../../../../core/storage/app_storage.dart";
+
+import 'package:mita_motivate/core/storage/app_storage.dart' show AppStorage, StorageKeys;
 
 class FavoritesLocalDataSource {
   final AppStorage storage;

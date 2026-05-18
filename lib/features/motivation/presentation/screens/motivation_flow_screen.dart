@@ -1,7 +1,12 @@
 
 
 import "package:flutter/material.dart";
-import "package:mita_motivate/features/motivation/data/models/motivation_models.dart";
+import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
+import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/subcategory_model.dart';
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
 
@@ -9,10 +14,13 @@ import "../providers/motivation_provider.dart";
 import "../widgets/circle_chip.dart";
 import "../widgets/item_card.dart";
 
+
+
 enum _Step { subcategories, items, detail }
 
 class MotivationFlowScreen extends StatefulWidget {
-  final CategoryEntity category;
+  final CategoryModel category;
+
   const MotivationFlowScreen({super.key, required this.category});
 
   @override
@@ -22,7 +30,7 @@ class MotivationFlowScreen extends StatefulWidget {
 class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   _Step _step = _Step.subcategories;
 
-  SubcategoryEntity? _selectedSub;
+  SubcategoryModel? _selectedSub;
   ItemEntity? _selectedItem;
 
   bool _loadedSubcategories = false;
@@ -41,7 +49,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     final p = context.read<MotivationProvider>();
     await p.loadSubcategories(widget.category.id);
 
-    // وقتی رفتیم مرحله ۱، مراحل بعدی رو ریست می‌کنیم
     setState(() {
       _step = _Step.subcategories;
       _selectedSub = null;
@@ -49,7 +56,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     });
   }
 
-  Future<void> _loadItems(SubcategoryEntity sub) async {
+  Future<void> _loadItems(SubcategoryModel sub) async {
     final p = context.read<MotivationProvider>();
     await p.loadItems(widget.category.id, sub.id);
 
@@ -57,14 +64,10 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       _selectedSub = sub;
       _step = _Step.items;
       _selectedItem = null;
-
     });
   }
 
-
-
   Future<bool> _onWillPop() async {
-    // Back داخل همین صفحه مرحله‌به‌مرحله برگرده
     if (_step == _Step.detail) {
       setState(() => _step = _Step.items);
       return false;
@@ -76,7 +79,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       });
       return false;
     }
-    return true; // از Flow خارج شو برگرد Home
+    return true;
   }
 
   @override
@@ -130,7 +133,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Widget _body(MotivationProvider p) {
-    // لودینگ/ارور عمومی
     if (p.isLoading &&
         ((_step == _Step.subcategories && p.subcategories.isEmpty) ||
             (_step == _Step.items && p.items.isEmpty) ||
@@ -178,15 +180,10 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       itemCount: p.items.length,
       itemBuilder: (context, index) {
         final it = p.items[index];
-
-
-
         return ItemCard(
           title: it.title,
-
-
-
           onTap: () {
+            // برای دیتیل از BottomSheet استفاده می‌کنیم
             ItemDetailSheet.show(context, itemId: it.id);
           },
         );
@@ -201,37 +198,43 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     }
 
     final header = switch (item) {
-      QuoteItemEntity _ => "جمله انگیزشی",
-      MusicItemEntity _ => "موزیک",
-      MantraItemEntity _ => "مانترا",
+      QuoteItemModel _ => "جمله انگیزشی",
+      MusicItemModel _ => "موزیک",
+      MantraItemModel _ => "مانترا",
       _ => "جزئیات",
     };
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(header, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              item.content,
-              style: const TextStyle(fontSize: 18, height: 1.6),
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(header, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                item.content,
+                style: const TextStyle(fontSize: 18, height: 1.6),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
 
-        if (item is MusicItemEntity)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              "مدت: ${item.durationSec ?? "-"} ثانیه\nمنبع: ${item.source ?? "-"}",
+          if (item is MusicItemModel)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                children: [
+                  Text("مدت: ${item.durationSec ?? "-"} ثانیه"),
+                  const SizedBox(height: 4),
+                  Text("منبع: ${item.source ?? "-"}"),
+                ],
+              ),
             ),
-          ),
-
-      ],
+        ],
+      ),
     );
   }
 }
+
