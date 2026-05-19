@@ -35,13 +35,19 @@ class NotificationService {
     const androidInit = AndroidInitializationSettings("@mipmap/ic_launcher");
     const initSettings = InitializationSettings(android: androidInit);
 
+    // await _plugin.initialize(
+    //   settings: initSettings,
+    //   onDidReceiveNotificationResponse: (resp) async {
+    //     await _handleTap(resp.payload);
+    //   },
+    // );
     await _plugin.initialize(
       settings: initSettings,
       onDidReceiveNotificationResponse: (resp) async {
+        print('📱 Notification tapped! Payload: ${resp.payload}'); // ✅ این خط باید چاپ بشه
         await _handleTap(resp.payload);
       },
     );
-
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
 
@@ -193,27 +199,46 @@ class NotificationService {
     }
     return scheduled;
   }
-
   Future<void> _handleTap(String? payload) async {
-    if (payload == null || payload.isEmpty) return;
+    print('🔨 _handleTap called with payload: $payload'); // ✅ این خط رو اضافه کن
+
+    if (payload == null || payload.isEmpty) {
+      print('❌ Payload is null or empty');
+      return;
+    }
 
     final nav = navigatorKey.currentState;
-    if (nav == null) return;
+    if (nav == null) {
+      print('❌ NavigatorState is null');
+      return;
+    }
 
     final map = jsonDecode(payload);
-    if (map is! Map) return;
+    if (map is! Map) {
+      print('❌ Payload is not a Map');
+      return;
+    }
 
     final itemId = (map["itemId"] ?? "") as String;
-    if (itemId.isEmpty) return;
+    if (itemId.isEmpty) {
+      print('❌ itemId is empty');
+      return;
+    }
+
+    print('✅ Opening item detail for: $itemId');
 
     nav.popUntil((r) => r.isFirst);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final c = navigatorKey.currentContext;
-      if (c == null) return;
+      if (c == null) {
+        print('❌ Context is null');
+        return;
+      }
       ItemDetailSheet.show(c, itemId: itemId);
     });
   }
+
 
   int _notifId(String a, String b) => _fnv1a32("$a|$b") & 0x7fffffff;
 

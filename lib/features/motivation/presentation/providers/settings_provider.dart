@@ -6,8 +6,7 @@ import "dart:async";
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
-
-import "../../data/datasources/settings_local_datasource.dart";
+import "package:mita_motivate/core/settings/settings_local_datasource.dart";
 
 
 enum AppThemeMode { system, light, dark, smart }

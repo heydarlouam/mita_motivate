@@ -5,7 +5,7 @@ import 'package:mita_motivate/core/storage/app_storage.dart';
 import "package:provider/provider.dart";
 
 import "../../../../core/notifications/notification_service.dart";
-import "../../data/datasources/app_launch_local_datasource.dart";
+import "../../../../core/settings/app_launch_local_datasource.dart";
 import "home_screen.dart";
 
 

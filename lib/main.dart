@@ -16,12 +16,10 @@ import 'core/services/service_locator.dart';
 
 import 'core/notifications/notification_service.dart';
 
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // راه‌اندازی دیپندنسی اینجکشن
   await setupLocator();
-
   runApp(const MyApp());
 }
 
@@ -32,10 +30,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        // اضافه کردن NotificationService به Providerها
         Provider<NotificationService>.value(value: locator<NotificationService>()),
-
-        // Providers از GetIt
         ChangeNotifierProvider.value(value: locator<SettingsProvider>()),
         ChangeNotifierProvider.value(value: locator<MotivationProvider>()),
         ChangeNotifierProvider.value(value: locator<FavoritesProvider>()),

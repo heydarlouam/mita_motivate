@@ -1,5 +1,6 @@
 import "package:flutter/foundation.dart";
 import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
@@ -9,7 +10,6 @@ import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_
 
 
 
-import "../../data/datasources/favorites_local_datasource.dart";
 
 
 

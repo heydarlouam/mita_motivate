@@ -4,7 +4,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/motivat
 import "package:uuid/uuid.dart";
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
-import "../../data/datasources/notifications_local_datasource.dart";
+import "../../../../core/settings/notifications_local_datasource.dart";
 
 
 
