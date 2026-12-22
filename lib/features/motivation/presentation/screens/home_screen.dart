@@ -268,6 +268,119 @@ class _CategoryCard extends StatelessWidget {
 class _JourneyCard extends StatelessWidget {
   const _JourneyCard();
 
+
+  void _showJourneyGuide(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final colors = theme.colorScheme;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.82,
+            minChildSize: 0.55,
+            maxChildSize: 0.95,
+            builder: (context, scrollController) => ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(22, 4, 22, 30),
+              children: [
+                Text(
+                  "راهنمای مسیر تو در Mita",
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "اینجا می‌تونی روند رشدت رو ببینی، برای خودت هدف بذاری و قدم‌های کوچکت رو به عادت‌های ماندگار تبدیل کنی.",
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.7,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                _GuideSection(
+                  icon: Icons.today_rounded,
+                  title: "فعالیت امروز",
+                  description: "تعداد دفعاتی که امروز محتواهای Mita رو باز کرده‌ای. با مرور مانتراها، جمله‌های انگیزشی و محتوای صوتی، این عدد بیشتر می‌شه.",
+                ),
+                _GuideSection(
+                  icon: Icons.favorite_rounded,
+                  title: "علاقه‌مندی‌ها",
+                  description: "تعداد محتواهایی که به علاقه‌مندی‌ها اضافه کرده‌ای؛ این عدد جدا از فعالیت روزانه است.",
+                ),
+                _GuideSection(
+                  icon: Icons.flag_rounded,
+                  title: "هدف روزانه",
+                  description: "برای خودت یک هدف قابل انجام انتخاب کن. نوار پیشرفت نشان می‌ده چقدر به هدفت نزدیک شدی. با دکمه ویرایش می‌تونی هدف رو تغییر بدی.",
+                ),
+                _GuideSection(
+                  icon: Icons.local_fire_department_rounded,
+                  title: "روزهای پیاپی و روزهای فعال",
+                  description: "روز پیاپی یعنی چند روز متوالی فعالیت ثبت کرده‌ای. اگر امروز هنوز فعالیتی نداشته باشی، استمرار تا دیروز هم حفظ می‌شه. روزهای فعال در ۷ روز، تعداد روزهایی رو نشون می‌ده که در هفته اخیر حداقل یک فعالیت داشتی.",
+                ),
+                _GuideSection(
+                  icon: Icons.stars_rounded,
+                  title: "امتیاز XP و سطح رشد",
+                  description: "با ثبت فعالیت امتیاز تجربه می‌گیری. برای هر نوع فعالیت در هر روز، ۱۰ XP فقط یک بار حساب می‌شه؛ باز و بسته‌کردن تکراری همان نوع محتوا در همان روز امتیاز اضافه نمی‌کنه. با جمع‌کردن XP از Beginner به Explorer، Achiever و Master می‌رسی.",
+                ),
+                _GuideSection(
+                  icon: Icons.calendar_month_rounded,
+                  title: "تقویم رشد",
+                  description: "در صفحه مسیر رشد من، تقویم شمسی رو می‌بینی. رنگ پررنگ‌تر یعنی فعالیت بیشتری در آن روز ثبت شده. روی هر روز بزن تا تعداد فعالیت‌های همان روز نمایش داده بشه و با فلش‌ها ماه‌ها رو جابه‌جا کن.",
+                ),
+                _GuideSection(
+                  icon: Icons.military_tech_rounded,
+                  title: "نشان‌های افتخار",
+                  description: "نشان‌ها با رسیدن به نقطه‌های مشخص باز می‌شن؛ مثل اولین فعالیت، ۷ روز استمرار، ۵۰ یا ۱۰۰ فعالیت و رسیدن به سطح Explorer.",
+                ),
+                _GuideSection(
+                  icon: Icons.rocket_launch_rounded,
+                  title: "چالش‌های روزانه و هفتگی",
+                  description: "چالش‌ها قدم‌های کوچکی برای همراه‌ماندن با برنامه‌اند؛ مثل مرور سه محتوا، تجربه دو نوع محتوا، کامل‌کردن یک فایل صوتی یا فعال‌بودن در چهار روز از هفته. نوار هر چالش میزان پیشرفتت رو نشان می‌ده.",
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: colors.primaryContainer.withOpacity(0.65),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.tips_and_updates_rounded, color: colors.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          "پیشنهاد Mita: لازم نیست از روز اول همه هدف‌ها رو کامل کنی. با یک هدف کوچک و واقع‌بینانه شروع کن؛ استمرار از تعداد زیاد فعالیت مهم‌تره.",
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            height: 1.7,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: const Text("متوجه شدم"),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _chooseDailyGoal(
     BuildContext context,
     UserActivityProvider activity,
@@ -358,11 +471,19 @@ class _JourneyCard extends StatelessWidget {
             children: [
               Icon(Icons.auto_awesome_rounded, color: cs.primary),
               const SizedBox(width: 8),
-              Text(
-                "مسیر تو در Mita",
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w900,
+              Expanded(
+                child: Text(
+                  "مسیر تو در Mita",
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
+              ),
+              IconButton(
+                tooltip: "راهنمای مسیر تو در Mita",
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _showJourneyGuide(context),
+                icon: const Icon(Icons.help_outline_rounded),
               ),
             ],
           ),
@@ -482,6 +603,64 @@ class _JourneyCard extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+
+class _GuideSection extends StatelessWidget {
+  const _GuideSection({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 17),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.secondaryContainer,
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: colors.onSecondaryContainer, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    height: 1.7,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
