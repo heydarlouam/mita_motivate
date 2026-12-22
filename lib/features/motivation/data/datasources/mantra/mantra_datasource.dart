@@ -1,8 +1,5 @@
-import 'dart:convert';
-import 'package:flutter/services.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
-
-
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class MantraDataSource {
   Future<List<MantraItemModel>> getAll();
@@ -12,46 +9,55 @@ abstract class MantraDataSource {
 }
 
 class MantraDataSourceImpl implements MantraDataSource {
-  static const String _path = "assets/data/mantra.json";
-  static const String _categoryId = "mantra";
+  final SupabaseClient _client = Supabase.instance.client;
   List<MantraItemModel>? _cache;
+
+  Future<List<MantraItemModel>> _fetch({String? subcategoryId}) async {
+    var query = _client
+        .from('content_items')
+        .select('legacy_key, id, title, body, description, categories!inner(slug), subcategories!inner(slug)')
+        .eq('content_type', 'mantra')
+        .eq('is_published', true)
+        .eq('categories.slug', 'mantra')
+        .order('display_order');
+
+    if (subcategoryId != null) {
+      query = query.eq('subcategories.slug', subcategoryId);
+    }
+
+    final rows = await query;
+    return (rows as List).map((value) {
+      final row = value as Map<String, dynamic>;
+      final category = row['categories'] as Map<String, dynamic>;
+      final subcategory = row['subcategories'] as Map<String, dynamic>;
+      return MantraItemModel(
+        id: (row['legacy_key'] ?? row['id']).toString(),
+        title: row['title']?.toString() ?? '',
+        content: (row['body'] ?? row['description'] ?? '').toString(),
+        categoryId: category['slug'].toString(),
+        subcategoryId: subcategory['slug'].toString(),
+      );
+    }).toList(growable: false);
+  }
 
   @override
   Future<List<MantraItemModel>> getAll() async {
-    if (_cache != null) return _cache!;
-
-    final jsonString = await rootBundle.loadString(_path);
-    final Map<String, dynamic> jsonData = jsonDecode(jsonString);
-    final itemsList = jsonData['items'] as List;
-
-    _cache = itemsList.map((json) {
-      final item = json as Map<String, dynamic>;
-      return MantraItemModel(
-        id: item['id'].toString(),
-        title: item['title'].toString(),
-        content: item['content'].toString(),
-        categoryId: _categoryId,
-        subcategoryId: item['subcategoryId'].toString(),
-      );
-    }).toList();
-
+    _cache ??= await _fetch();
     return _cache!;
   }
 
   @override
   Future<MantraItemModel?> getById(String id) async {
     final all = await getAll();
-    try {
-      return all.firstWhere((m) => m.id == id);
-    } catch (_) {
-      return null;
+    for (final item in all) {
+      if (item.id == id) return item;
     }
+    return null;
   }
 
   @override
   Future<List<MantraItemModel>> getBySubcategoryId(String subcategoryId) async {
-    final all = await getAll();
-    return all.where((m) => m.subcategoryId == subcategoryId).toList();
+    return _fetch(subcategoryId: subcategoryId);
   }
 
   @override
