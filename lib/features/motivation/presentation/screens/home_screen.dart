@@ -67,10 +67,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final categories = provider.categories;
     final favorites = context.watch<FavoritesProvider>();
     final activity = context.watch<UserActivityProvider>();
+    final playbackViews = activity.playbackHistory.map((row) {
+      final relation = row['content_items'];
+      if (relation is! Map || relation['legacy_key'] == null) return null;
+      return <String, dynamic>{
+        'item_id': relation['legacy_key'].toString(),
+        'last_viewed_at': row['last_played_at'],
+      };
+    }).whereType<Map<String, dynamic>>();
+    final recommendationViews = <Map<String, dynamic>>[
+      ...activity.contentViews,
+      ...playbackViews,
+    ];
     final recommendation = PersonalizedRecommendationEngine.recommend(
       items: provider.cachedItems,
       favoriteIds: favorites.items.map((item) => item.id).toSet(),
-      views: activity.contentViews,
+      views: recommendationViews,
       now: DateTime.now(),
       userId: activity.currentUserId,
     );
@@ -205,6 +217,9 @@ class _DailyQuoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final previewText = item.categoryType == CategoryType.music
+        ? item.title
+        : item.content;
     return Material(
       color: cs.surfaceContainerHighest.withOpacity(0.72),
       borderRadius: BorderRadius.circular(24),
@@ -235,7 +250,7 @@ class _DailyQuoteCard extends StatelessWidget {
             Icon(Icons.open_in_new_rounded, size: 17, color: cs.onSurfaceVariant),
           ]),
           const SizedBox(height: 14),
-          Text(item.content, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800)),
+          Text(previewText, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
           Text(
             switch (item.categoryType) {
