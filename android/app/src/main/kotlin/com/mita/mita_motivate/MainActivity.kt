@@ -10,6 +10,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "mita_motivate/media_session"
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
+        private var flutterHandlerReady = false
 
         fun dispatchMediaEvent(method: String, arguments: Any?) {
             mediaEvents?.invokeMethod(method, arguments)
@@ -47,6 +48,10 @@ class MainActivity : FlutterActivity() {
                     NativeMediaSession.release(applicationContext)
                     result.success(null)
                 }
+                "markHandlerReady" -> {
+                    flutterHandlerReady = true
+                    result.success(null)
+                }
                 "getPendingItem" -> {
                     result.success(pendingItemId)
                     pendingItemId = null
@@ -66,7 +71,7 @@ class MainActivity : FlutterActivity() {
     private fun dispatchLaunchIntent(intent: Intent?) {
         val id = intent?.getStringExtra("mita_item_id") ?: return
         val channel = mediaEvents
-        if (channel == null) {
+        if (channel == null || !flutterHandlerReady) {
             pendingItemId = id
         } else {
             channel.invokeMethod("openItem", id)
@@ -75,7 +80,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        if (mediaEvents === mediaControlChannel) mediaEvents = null
+        if (mediaEvents === mediaControlChannel) {
+            mediaEvents = null
+            flutterHandlerReady = false
+        }
         super.onDestroy()
     }
 }
