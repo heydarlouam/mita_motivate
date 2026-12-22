@@ -10,6 +10,7 @@ class MusicItemModel extends ItemEntity {
     required super.content,
     required super.categoryId,
     required super.subcategoryId,
+    super.iconKey,
     this.durationSec,
     this.source,
   });
