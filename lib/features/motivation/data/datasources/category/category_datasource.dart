@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,13 +18,14 @@ class CategoryDataSourceImpl implements CategoryDataSource {
   Future<List<CategoryModel>> getAll() async {
     if (_cache != null) return _cache!;
 
-    final rows = await _client
-        .from('categories')
-        .select('slug, title, icon_key')
-        .eq('is_published', true)
-        .order('display_order');
+    try {
+      final rows = await _client
+          .from('categories')
+          .select('slug, title, icon_key')
+          .eq('is_published', true)
+          .order('display_order');
 
-    _cache = (rows as List).map((value) {
+      _cache = (rows as List).map((value) {
       final row = value as Map<String, dynamic>;
       final slug = row['slug'].toString();
       return CategoryModel(
@@ -32,7 +35,14 @@ class CategoryDataSourceImpl implements CategoryDataSource {
         type: categoryTypeFromId(slug),
         dataFile: '$slug.json',
       );
-    }).toList(growable: false);
+      }).toList(growable: false);
+    } catch (_) {
+      final jsonString = await rootBundle.loadString('assets/data/categories.json');
+      final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
+      _cache = (jsonData['categories'] as List)
+          .map((row) => CategoryModel.fromJson(row as Map<String, dynamic>))
+          .toList(growable: false);
+    }
 
     return _cache!;
   }
