@@ -38,6 +38,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   bool _completed = false;
   bool _hasPlayed = false;
   bool _isPlaying = false;
+  Duration _resumePosition = Duration.zero;
+  bool _resumeAppliedOnPlay = false;
 
   @override
   void initState() {
@@ -56,6 +58,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       if (!completed) return;
       _completed = true;
       _position = _duration ?? _position;
+      _resumePosition = Duration.zero;
       _saveProgress(completed: true, force: true);
       if (mounted) setState(() {});
     });
@@ -98,17 +101,22 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       final resumeSeconds = maxSavedSeconds == null
           ? savedSeconds
           : savedSeconds.clamp(0, maxSavedSeconds);
-      if (!wasCompleted && resumeSeconds > 0) {
-        await _player.seek(Duration(seconds: resumeSeconds));
-      } else if (wasCompleted && duration != null) {
-        await _player.seek(duration);
+      final restoredPosition = wasCompleted
+          ? Duration.zero
+          : Duration(seconds: resumeSeconds);
+      // Keep the database position separately from the native player's
+      // position stream. Some Android devices emit position=0 while the
+      // media is still initializing, which can otherwise erase the resume
+      // point before the user presses Play.
+      _resumePosition = restoredPosition;
+      _resumeAppliedOnPlay = false;
+      if (restoredPosition > Duration.zero) {
+        await _player.seek(restoredPosition);
       }
       if (!mounted) return;
       setState(() {
         _duration = duration;
-        _position = wasCompleted && duration != null
-            ? duration
-            : Duration(seconds: resumeSeconds);
+        _position = restoredPosition;
         _completed = wasCompleted;
         _loading = false;
       });
@@ -163,7 +171,17 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         _hasPlayed = true;
         if (_completed) {
           await _player.seek(Duration.zero);
+          _position = Duration.zero;
+          _resumePosition = Duration.zero;
+          _resumeAppliedOnPlay = true;
           _completed = false;
+        } else if (!_resumeAppliedOnPlay &&
+            _resumePosition > Duration.zero) {
+          // Re-apply the restored seek immediately before the first play.
+          // This covers Android backends that reset to zero during open().
+          await _player.seek(_resumePosition);
+          _position = _resumePosition;
+          _resumeAppliedOnPlay = true;
         }
         await _player.play();
       }
@@ -183,6 +201,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     final target = Duration(seconds: requestedSeconds);
     await _player.seek(target);
     _position = target;
+    _resumePosition = target;
+    _resumeAppliedOnPlay = true;
     _seeking = false;
     await _saveProgress(completed: false, force: true);
     if (mounted) setState(() {});
