@@ -33,15 +33,19 @@ class MainActivity : FlutterActivity() {
                     if (args == null) {
                         result.error("invalid_args", "Missing media session data", null)
                     } else {
-                        NativeMediaSession.update(
-                            applicationContext,
-                            args["itemId"] as? String ?: "",
-                            args["title"] as? String ?: "Mita Motivate",
-                            args["isPlaying"] as? Boolean ?: false,
-                            (args["positionMs"] as? Number)?.toLong() ?: 0L,
-                            (args["durationMs"] as? Number)?.toLong() ?: 0L
-                        )
-                        result.success(null)
+                        try {
+                            NativeMediaPlaybackService.startOrUpdate(
+                                applicationContext,
+                                args["itemId"] as? String ?: "",
+                                args["title"] as? String ?: "Mita Motivate",
+                                args["isPlaying"] as? Boolean ?: false,
+                                (args["positionMs"] as? Number)?.toLong() ?: 0L,
+                                (args["durationMs"] as? Number)?.toLong() ?: 0L
+                            )
+                            result.success(null)
+                        } catch (error: Exception) {
+                            result.error("media_service_start_failed", error.message, null)
+                        }
                     }
                 }
                 "release" -> {
