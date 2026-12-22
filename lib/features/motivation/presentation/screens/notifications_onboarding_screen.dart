@@ -1,5 +1,6 @@
 
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import "package:provider/provider.dart";
@@ -67,7 +68,7 @@ class NotificationsOnboardingScreen extends StatelessWidget {
 
     if (context.mounted) {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        SlowMaterialPageRoute(builder: (_) => const HomeScreen()),
       );
     }
   }
