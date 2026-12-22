@@ -35,6 +35,8 @@ class PersonalizationScreen extends StatelessWidget {
             children: [
               const _MotionSettingsCard(),
               const SizedBox(height: 18),
+              const _ColorPaletteSettingsCard(),
+              const SizedBox(height: 18),
               const Text("تم", style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
 
@@ -201,6 +203,116 @@ class _MotionSettingsCard extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ColorPaletteSettingsCard extends StatelessWidget {
+  const _ColorPaletteSettingsCard();
+
+  static const presets = [
+    ("classic", "رنگ فعلی", Color(0xFF3F51B5)),
+    ("ocean", "اقیانوسی", Color(0xFF008C95)),
+    ("forest", "طبیعت", Color(0xFF477A55)),
+    ("sunset", "غروب", Color(0xFFCE6B55)),
+  ];
+  static const customColors = [
+    Color(0xFF6750A4), Color(0xFF008C95), Color(0xFF477A55),
+    Color(0xFFCE6B55), Color(0xFFB05A86), Color(0xFF3767A8),
+    Color(0xFF8A6D3B), Color(0xFF424B54),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<SettingsProvider>();
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(Icons.palette_outlined, color: cs.primary),
+            const SizedBox(width: 8),
+            const Text("رنگ و پالت برنامه", style: TextStyle(fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 6),
+          Text("رنگ فعلی برنامه پیش‌فرض است؛ می‌توانی یکی از سه پالت جدید را هم انتخاب کنی.",
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final p in presets)
+              InkWell(
+                onTap: () => s.selectPalette(p.$1),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 145,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: s.paletteId == p.$1 ? cs.primary : cs.outlineVariant,
+                      width: s.paletteId == p.$1 ? 2 : 1,
+                    ),
+                  ),
+                  child: Row(children: [
+                    CircleAvatar(radius: 12, backgroundColor: p.$3),
+                    const SizedBox(width: 7),
+                    Expanded(child: Text(p.$2, style: const TextStyle(fontWeight: FontWeight.w700))),
+                    if (s.paletteId == p.$1) Icon(Icons.check_circle, color: cs.primary, size: 18),
+                  ]),
+                ),
+              ),
+          ]),
+          const Divider(height: 26),
+          const Text("پالت اختصاصی من", style: TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 5),
+          Text("یک رنگ انتخاب کن و مشخص کن کدام قسمت‌های برنامه با آن رنگ‌آمیزی شوند.",
+              style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final color in customColors)
+              InkWell(
+                onTap: () => s.setCustomPaletteColor(color),
+                borderRadius: BorderRadius.circular(30),
+                child: Container(
+                  width: 38, height: 38,
+                  decoration: BoxDecoration(
+                    color: color, shape: BoxShape.circle,
+                    border: Border.all(
+                      color: s.paletteId == "custom" && s.customPaletteColor == color.value
+                          ? cs.onSurface : Colors.transparent,
+                      width: 3,
+                    ),
+                  ),
+                  child: s.paletteId == "custom" && s.customPaletteColor == color.value
+                      ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
+                ),
+              ),
+          ]),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: s.customPaletteTarget,
+            decoration: const InputDecoration(
+              labelText: "رنگ انتخابی روی کجا اثر بگذارد؟",
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(value: "accent", child: Text("رنگ اصلی، دکمه‌ها و آیکون‌ها")),
+              DropdownMenuItem(value: "background", child: Text("پس‌زمینه صفحات")),
+              DropdownMenuItem(value: "surfaces", child: Text("کارت‌ها و سطوح")),
+              DropdownMenuItem(value: "all", child: Text("همه موارد بالا")),
+            ],
+            onChanged: (v) { if (v != null) s.setCustomPaletteTarget(v); },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            s.paletteId == "custom"
+                ? "پالت اختصاصی فعال است و تغییرات بلافاصله اعمال می‌شوند."
+                : "برای اعمال محل اثرگذاری، ابتدا یک رنگ از پالت اختصاصی انتخاب کن.",
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ]),
       ),
     );
   }
