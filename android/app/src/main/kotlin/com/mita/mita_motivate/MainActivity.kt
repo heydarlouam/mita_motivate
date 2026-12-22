@@ -10,6 +10,10 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "mita_motivate/media_session"
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
+
+        fun dispatchMediaEvent(method: String, arguments: Any?) {
+            mediaEvents?.invokeMethod(method, arguments)
+        }
     }
 
     private lateinit var mediaControlChannel: MethodChannel
