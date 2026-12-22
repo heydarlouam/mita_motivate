@@ -28,5 +28,6 @@ class StorageKeys {
   static const themeMode = "settings_theme_mode_v1"; // system/light/dark
   static const textScale = "settings_text_scale_v1"; // double
   static const fontFamily = "settings_font_family_v1"; // string
+  static const motionSlowdown = "settings_motion_slowdown_v1"; // double
 
 }
