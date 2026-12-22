@@ -60,13 +60,23 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
                         child: ItemCard(
                       title: it.title,
-                      trailing: Icon(
-                        fav.isFavorite(it.id)
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: fav.isFavorite(it.id)
-                            ? Colors.red
-                            : null,
+                      trailing: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.10),
+                          shape: BoxShape.circle,
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          fav.isFavorite(it.id)
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          color: fav.isFavorite(it.id)
+                              ? Colors.redAccent
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                          size: 21,
+                        ),
                       ),
                       onTap: () async {
                         await ItemDetailSheet.show(
