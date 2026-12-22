@@ -11,6 +11,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/setting
 import "package:provider/provider.dart";
 
 import "features/motivation/presentation/providers/motivation_provider.dart";
+import "features/motivation/presentation/providers/user_activity_provider.dart";
 
 import "features/motivation/presentation/screens/splash_gate.dart";
 
@@ -58,6 +59,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider.value(value: locator<MotivationProvider>()),
         ChangeNotifierProvider.value(value: locator<FavoritesProvider>()),
         ChangeNotifierProvider.value(value: locator<NotificationsProvider>()),
+        ChangeNotifierProvider<UserActivityProvider>(create: (_) => UserActivityProvider()),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
