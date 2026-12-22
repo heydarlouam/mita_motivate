@@ -318,7 +318,7 @@ class _ColorPaletteSettingsCard extends StatelessWidget {
                       color: color,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: s.sectionColor(section.$1).value == color.value
+                        color: s.sectionColor(section.$1).toARGB32() == color.toARGB32()
                             ? cs.onSurface : Colors.transparent,
                         width: 2.5,
                       ),
