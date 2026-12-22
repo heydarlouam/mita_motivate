@@ -7,7 +7,7 @@ on:
     branches: [solid]
 
 jobs:
-  analyze-and-test:
+  analyze-test-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -23,3 +23,5 @@ jobs:
         run: flutter analyze --no-fatal-infos
       - name: Test
         run: flutter test
+      - name: Build Android debug APK
+        run: flutter build apk --debug
