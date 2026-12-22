@@ -44,6 +44,7 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>(
+          lazy: false,
           create: (_) => AuthProvider(
             onPasswordRecovery: () {
               locator<GlobalKey<NavigatorState>>().currentState?.push(
