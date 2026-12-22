@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/core/navigation/motion_timing.dart';
 
 /// Lightweight entrance motion shared by screens and content sections.
 ///
@@ -31,7 +32,12 @@ class _MotionEntranceState extends State<MotionEntrance>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: widget.duration);
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(
+        milliseconds: MotionTiming.milliseconds(widget.duration.inMilliseconds),
+      ),
+    );
     final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _opacity = curved;
     _position = Tween<Offset>(begin: widget.offset, end: Offset.zero).animate(curved);
@@ -46,10 +52,13 @@ class _MotionEntranceState extends State<MotionEntrance>
       _controller.value = 1;
       return;
     }
-    if (widget.delay == Duration.zero) {
+    final scaledDelay = Duration(
+      milliseconds: MotionTiming.milliseconds(widget.delay.inMilliseconds),
+    );
+    if (scaledDelay == Duration.zero) {
       _controller.forward();
     } else {
-      Future<void>.delayed(widget.delay, () {
+      Future<void>.delayed(scaledDelay, () {
         if (mounted) _controller.forward();
       });
     }
