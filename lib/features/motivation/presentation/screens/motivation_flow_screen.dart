@@ -9,7 +9,6 @@ import "package:mita_motivate/features/motivation/presentation/screens/item_deta
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
-import "../widgets/item_card.dart";
 
 enum _Step { subcategories, items, detail }
 
