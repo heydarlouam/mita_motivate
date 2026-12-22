@@ -18,6 +18,7 @@ class UserActivityProvider extends ChangeNotifier {
       _userId = nextUserId;
       dailyProgress = const [];
       playbackHistory = const [];
+      dailyGoal = ActivityStats.defaultDailyGoal;
       errorMessage = null;
       isLoading = false;
       notifyListeners();
@@ -32,6 +33,7 @@ class UserActivityProvider extends ChangeNotifier {
   final Map<String, String> _contentIdCache = <String, String>{};
 
   bool isLoading = false;
+  int dailyGoal = ActivityStats.defaultDailyGoal;
   String? errorMessage;
   List<Map<String, dynamic>> dailyProgress = const [];
   List<Map<String, dynamic>> playbackHistory = const [];
@@ -62,6 +64,11 @@ class UserActivityProvider extends ChangeNotifier {
             .eq('user_id', userId)
             .order('last_played_at', ascending: false)
             .limit(50),
+        _client
+            .from('profiles')
+            .select('daily_goal')
+            .eq('id', userId)
+            .maybeSingle(),
       ]);
       if (_userId != userId) return;
       dailyProgress = (results[0] as List)
@@ -70,6 +77,11 @@ class UserActivityProvider extends ChangeNotifier {
       playbackHistory = (results[1] as List)
           .cast<Map<String, dynamic>>()
           .toList(growable: false);
+      final profile = results[2] as Map<String, dynamic>?;
+      final storedGoal = (profile?['daily_goal'] as num?)?.toInt();
+      dailyGoal = storedGoal != null && storedGoal >= 1 && storedGoal <= 20
+          ? storedGoal
+          : ActivityStats.defaultDailyGoal;
     } catch (_) {
       errorMessage = 'دریافت سابقه فعالیت انجام نشد. اتصال اینترنت را بررسی کنید.';
     } finally {
@@ -77,6 +89,27 @@ class UserActivityProvider extends ChangeNotifier {
         isLoading = false;
         notifyListeners();
       }
+    }
+  }
+
+  /// Saves the signed-in user's daily activity target to their own profile.
+  Future<bool> updateDailyGoal(int value) async {
+    final userId = _userId;
+    if (userId == null || value < 1 || value > 20) return false;
+
+    try {
+      await _client
+          .from('profiles')
+          .update({'daily_goal': value})
+          .eq('id', userId);
+      if (_userId != userId) return false;
+      dailyGoal = value;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      errorMessage = 'ذخیره هدف روزانه انجام نشد. دوباره تلاش کن.';
+      notifyListeners();
+      return false;
     }
   }
 
