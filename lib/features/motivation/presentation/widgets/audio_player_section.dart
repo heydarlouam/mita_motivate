@@ -50,6 +50,9 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   void initState() {
     super.initState();
     widget.notificationService.setNowPlayingActionHandler(_togglePlayback);
+    widget.notificationService.setNowPlayingSeekHandler(
+      (position) => _seek(position.inSeconds.toDouble()),
+    );
     _player = Player();
     _positionSubscription = _player.stream.position.listen(_onPosition);
     _durationSubscription = _player.stream.duration.listen((duration) {
@@ -260,6 +263,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     if (_resourcesReleased) return;
     _resourcesReleased = true;
     widget.notificationService.setNowPlayingActionHandler(null);
+    widget.notificationService.setNowPlayingSeekHandler(null);
     await _positionSubscription?.cancel();
     await _durationSubscription?.cancel();
     await _playingSubscription?.cancel();
