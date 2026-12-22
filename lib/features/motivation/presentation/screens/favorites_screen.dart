@@ -54,9 +54,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final it = filtered[index];
-                    return MotionEntrance(
-                      delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
-                      child: ItemCard(
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: MotionEntrance(
+                        delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
+                        child: ItemCard(
                       title: it.title,
                       trailing: Icon(
                         fav.isFavorite(it.id)
@@ -77,7 +79,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               .clearSelectedItem();
                         }
                       },
-                    ));
+                        ),
+                      ),
+                    );
                   },
                 ),
               ),
