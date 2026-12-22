@@ -3,7 +3,6 @@ import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
-import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
@@ -16,7 +15,6 @@ import "package:mita_motivate/features/motivation/presentation/screens/motivatio
 import "package:mita_motivate/features/motivation/presentation/widgets/activity_week_chart.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/screen_skeletons.dart";
-import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
 
 class HomeScreen extends StatefulWidget {
@@ -101,7 +99,6 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const AccountScreen()))),
           ],
         ),
-        drawer: _drawer(context, provider),
         body: RefreshIndicator(
           onRefresh: () async {
             await provider.loadAllData();
@@ -167,35 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
     Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
   ]);
 
-  Widget _drawer(BuildContext context, MotivationProvider provider) => Drawer(
-    child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(padding: EdgeInsets.all(18), child: Text("mita", style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
-      const Divider(height: 1),
-      Expanded(child: ListView(children: [
-        for (final category in provider.categories)
-          ListTile(leading: Icon(_iconFor(category.type)), title: Text(category.title), onTap: () {
-            Navigator.pop(context);
-            Navigator.push(context, SlowMaterialPageRoute(builder: (_) => MotivationFlowScreen(category: category)));
-          }),
-        const Divider(),
-        ListTile(leading: const Icon(Icons.favorite_border_rounded), title: const Text("علاقه‌مندی‌ها"), onTap: () {
-          Navigator.pop(context); Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()));
-        }),
-        ListTile(leading: const Icon(Icons.tune_rounded), title: const Text("شخصی‌سازی"), onTap: () {
-          Navigator.pop(context); Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const PersonalizationScreen()));
-        }),
-        ListTile(leading: const Icon(Icons.account_circle_outlined), title: const Text("حساب کاربری"), onTap: () {
-          Navigator.pop(context); Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const AccountScreen()));
-        }),
-      ])),
-    ])),
-  );
-
-  IconData _iconFor(CategoryType type) => switch (type) {
-    CategoryType.quotes => Icons.format_quote_rounded,
-    CategoryType.music => Icons.headphones_rounded,
-    CategoryType.mantra => Icons.self_improvement_rounded,
-  };
 }
 
 class _DailyQuoteCard extends StatelessWidget {
