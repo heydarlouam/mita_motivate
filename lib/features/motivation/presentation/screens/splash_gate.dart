@@ -60,6 +60,9 @@ class _SplashGateState extends State<SplashGate> {
 
     if (mounted) {
       setState(() => _ready = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) notif.openPendingNotification();
+      });
     }
 
     print('🚀 SPLASH GATE BOOT FINISHED');
