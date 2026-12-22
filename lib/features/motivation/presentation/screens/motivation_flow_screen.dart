@@ -246,7 +246,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                       color: cs.surface,
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Icon(_categoryIcon, size: 29, color: cs.primary),
+                    child: Icon(_catalogIconData(widget.category.icon, _categoryIcon), size: 29, color: cs.primary),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
