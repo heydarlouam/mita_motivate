@@ -6,6 +6,7 @@ import "package:mita_motivate/features/motivation/data/models/music_item_model.d
 import "package:mita_motivate/features/motivation/data/models/quote_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
@@ -249,28 +250,25 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         Text("موضوعی رو انتخاب کن تا محتواهای مرتبط رو ببینی.",
             style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 14),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 560 ? 3 : 2;
-            final tileWidth = (constraints.maxWidth - (columns - 1) * 12) / columns;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: p.subcategories.map((sub) {
-                final details = _subcategoryDetails(sub.id);
-                return SizedBox(
-                  width: tileWidth,
-                  child: _SubcategoryTile(
-                    title: sub.title,
-                    description: details.$1,
-                    icon: details.$2,
-                    onTap: () => _loadItems(sub),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
+        ...List.generate(p.subcategories.length, (index) {
+          final sub = p.subcategories[index];
+          final details = _subcategoryDetails(sub.id);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: MotionEntrance(
+              key: ValueKey("subcategory-${sub.id}"),
+              delay: Duration(milliseconds: 90 * index.clamp(0, 7).toInt()),
+              duration: const Duration(milliseconds: 520),
+              offset: Offset(index.isEven ? -0.12 : 0.12, 0.015),
+              child: _SubcategoryTile(
+                title: sub.title,
+                description: details.$1,
+                icon: details.$2,
+                onTap: () => _loadItems(sub),
+              ),
+            ),
+          );
+        }),
       ],
     );
   }
@@ -419,11 +417,17 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
             final item = p.items[index];
             return Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _CollectionItemTile(
-                number: index + 1,
-                title: item.title,
-                preview: item.content,
-                onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+              child: MotionEntrance(
+                key: ValueKey("collection-item-${item.id}"),
+                delay: Duration(milliseconds: 75 * index.clamp(0, 8).toInt()),
+                duration: const Duration(milliseconds: 480),
+                offset: Offset(index.isEven ? -0.10 : 0.10, 0.01),
+                child: _CollectionItemTile(
+                  number: index + 1,
+                  title: item.title,
+                  preview: item.content,
+                  onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+                ),
               ),
             );
           }),
@@ -491,8 +495,8 @@ class _SubcategoryTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 150),
-          padding: const EdgeInsets.all(15),
+          constraints: const BoxConstraints(minHeight: 94),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: cs.outlineVariant.withOpacity(0.7)),
@@ -504,31 +508,42 @@ class _SubcategoryTile extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      color: cs.surfaceContainerHighest,
-                    ),
-                    child: Icon(icon, color: cs.primary),
-                  ),
-                  const Spacer(),
-                  Icon(Icons.arrow_outward_rounded, size: 18, color: cs.onSurfaceVariant),
-                ],
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  color: cs.surfaceContainerHighest,
+                ),
+                child: Icon(icon, color: cs.primary, size: 23),
               ),
-              const SizedBox(height: 18),
-              Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 5),
-              Text(description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(height: 1.45, color: cs.onSurfaceVariant)),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        height: 1.45,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.arrow_outward_rounded, size: 18, color: cs.onSurfaceVariant),
             ],
           ),
         ),
