@@ -98,7 +98,6 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
     }
 
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
 
     final header = switch (item) {
       QuoteItemModel _ => "جمله انگیزشی",
