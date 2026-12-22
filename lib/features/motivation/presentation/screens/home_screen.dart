@@ -1,237 +1,326 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
-import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
-import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
+import "package:mita_motivate/features/motivation/data/models/category_model.dart";
+import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
 
-import "../providers/motivation_provider.dart";
-
-
-
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _loaded = false;
-  bool _askedPermissionThisEntry = false;
+  bool _askedPermission = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-
-    if (_askedPermissionThisEntry) return;
-    _askedPermissionThisEntry = true;
-
+    if (_askedPermission) return;
+    _askedPermission = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final notif = context.read<NotificationService>();
-      final granted = await notif.isPermissionGranted();
-      if (granted) return;
-
-      final ok = await showModalBottomSheet<bool>(
+      if (!mounted) return;
+      final notifications = context.read<NotificationService>();
+      if (await notifications.isPermissionGranted() || !mounted) return;
+      final enable = await showModalBottomSheet<bool>(
         context: context,
         useSafeArea: true,
         showDragHandle: true,
-        isScrollControlled: false,
-        builder: (ctx) {
-          return Directionality(
-            textDirection: TextDirection.rtl,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.notifications_active_outlined),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          "اعلان‌ها",
-                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    "برای یادآوری‌ها و نوتیف‌های روزانه، اعلان‌ها رو فعال کن.",
-                    style: Theme.of(ctx).textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text("فعلاً نه"),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text("فعال کن"),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                ],
-              ),
-            ),
-          );
-        },
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text("یادآوری‌های روزانه", style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 10),
+              const Text("برای دریافت یادآوری‌های انگیزشی، اعلان‌ها را فعال کن."),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("فعلاً نه"))),
+                const SizedBox(width: 10),
+                Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("فعال کن"))),
+              ]),
+            ]),
+          ),
+        ),
       );
-
-      if (ok == true) {
-        await notif.requestPermission();
-      }
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _loaded) return;
-      _loaded = true;
-      context.read<MotivationProvider>().loadCategories();
-
+      if (enable == true) await notifications.requestPermission();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = context.watch<MotivationProvider>();
-
+    final provider = context.watch<MotivationProvider>();
+    final theme = Theme.of(context);
+    final categories = provider.categories;
+    final quote = _dailyQuote(provider.cachedItems);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text("اپ انگیزشی")),
-        drawer: Drawer(
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    "دسته‌بندی‌ها",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const Divider(height: 1),
-                if (p.isLoading && p.categories.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: p.categories.length,
-                      itemBuilder: (context, index) {
-                        final cat = p.categories[index];
-                        return ListTile(
-                          title: Text(cat.title),
-                          leading: Icon(_iconFor(cat.type)),
-                          onTap: () {
-                            Navigator.pop(context);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => MotivationFlowScreen(category: cat),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ListTile(
-                  leading: const Icon(Icons.favorite),
-                  title: const Text("علاقه‌مندی‌ها"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.tune),
-                  title: const Text("شخصی‌سازی"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const PersonalizationScreen()),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.account_circle_outlined),
-                  title: const Text("حساب کاربری"),
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AccountScreen()),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
+        appBar: AppBar(
+          title: const Text("mita", style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
+          actions: [
+            IconButton(tooltip: "علاقه‌مندی‌ها", icon: const Icon(Icons.favorite_border_rounded),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen()))),
+            IconButton(tooltip: "حساب کاربری", icon: const Icon(Icons.account_circle_outlined),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen()))),
+          ],
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.self_improvement,
-                  size: 80,
-                  color: Theme.of(context).primaryColor,
-                ),
+        drawer: _drawer(context, provider),
+        body: RefreshIndicator(
+          onRefresh: () async {
+            await provider.loadAllData();
+            if (context.mounted) await context.read<UserActivityProvider>().load();
+          },
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
+            children: [
+              _welcome(theme),
+              if (quote != null) ...[
                 const SizedBox(height: 24),
-                Text(
-                  "به اپلیکیشن ما خوش آمدید",
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  "از طریق منوی کناری به دسته‌بندی‌ها دسترسی پیدا کنید",
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
+                _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
+                const SizedBox(height: 10),
+                _DailyQuoteCard(item: quote),
               ],
-            ),
+              const SizedBox(height: 26),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: _heading("از کجا شروع کنیم؟", "EXPLORE")),
+                Text(categories.length.toString() + " مجموعه", style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              ]),
+              const SizedBox(height: 12),
+              if (provider.isLoading && categories.isEmpty)
+                const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+              else if (provider.error != null && categories.isEmpty)
+                _HomeError(message: provider.error!, onRetry: provider.loadCategories)
+              else
+                ...categories.map((category) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _CategoryCard(category: category, onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => MotivationFlowScreen(category: category)))),
+                )),
+              const SizedBox(height: 12),
+              const _JourneyCard(),
+            ],
           ),
         ),
       ),
     );
   }
 
-  IconData _iconFor(CategoryType type) {
-    return switch (type) {
-      CategoryType.quotes => Icons.format_quote,
-      CategoryType.music => Icons.music_note,
-      CategoryType.mantra => Icons.self_improvement,
-    };
+  ItemEntity? _dailyQuote(List<ItemEntity> items) {
+    final quotes = items.where((item) => item.categoryId == "quotes").toList();
+    if (quotes.isEmpty) return null;
+    final now = DateTime.now();
+    final day = now.difference(DateTime(now.year, 1, 1)).inDays;
+    return quotes[day % quotes.length];
+  }
+
+  Widget _welcome(ThemeData theme) {
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12 ? "صبح بخیر" : hour < 17 ? "روز بخیر" : "عصر بخیر";
+    final message = hour < 12 ? "امروز را با یک فکر خوب شروع کن."
+        : hour < 17 ? "چند لحظه مکث کن و به خودت فرصت بده."
+        : "امروز هر طور که گذشت، برای آرامش وقت هست.";
+    final cs = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
+          colors: [cs.primaryContainer, cs.secondaryContainer.withOpacity(0.75)]),
+      ),
+      child: Row(children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text("یک مکث برای خودت", style: theme.textTheme.labelLarge?.copyWith(color: cs.onPrimaryContainer.withOpacity(0.8), fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Text(greeting + " ✨", style: theme.textTheme.headlineSmall?.copyWith(color: cs.onPrimaryContainer, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          Text(message, style: theme.textTheme.bodyMedium?.copyWith(color: cs.onPrimaryContainer, height: 1.55)),
+        ])),
+        const SizedBox(width: 12),
+        Container(width: 58, height: 58, decoration: BoxDecoration(color: cs.surface.withOpacity(0.55), shape: BoxShape.circle),
+          child: Icon(Icons.spa_rounded, size: 31, color: cs.onPrimaryContainer)),
+      ]),
+    );
+  }
+
+  Widget _heading(String title, String eyebrow) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(eyebrow, style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.3, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+    const SizedBox(height: 4),
+    Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+  ]);
+
+  Widget _drawer(BuildContext context, MotivationProvider provider) => Drawer(
+    child: SafeArea(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Padding(padding: EdgeInsets.all(18), child: Text("mita", style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900))),
+      const Divider(height: 1),
+      Expanded(child: ListView(children: [
+        for (final category in provider.categories)
+          ListTile(leading: Icon(_iconFor(category.type)), title: Text(category.title), onTap: () {
+            Navigator.pop(context);
+            Navigator.push(context, MaterialPageRoute(builder: (_) => MotivationFlowScreen(category: category)));
+          }),
+        const Divider(),
+        ListTile(leading: const Icon(Icons.favorite_border_rounded), title: const Text("علاقه‌مندی‌ها"), onTap: () {
+          Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen()));
+        }),
+        ListTile(leading: const Icon(Icons.tune_rounded), title: const Text("شخصی‌سازی"), onTap: () {
+          Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonalizationScreen()));
+        }),
+        ListTile(leading: const Icon(Icons.account_circle_outlined), title: const Text("حساب کاربری"), onTap: () {
+          Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen()));
+        }),
+      ])),
+    ])),
+  );
+
+  IconData _iconFor(CategoryType type) => switch (type) {
+    CategoryType.quotes => Icons.format_quote_rounded,
+    CategoryType.music => Icons.headphones_rounded,
+    CategoryType.mantra => Icons.self_improvement_rounded,
+  };
+}
+
+class _DailyQuoteCard extends StatelessWidget {
+  final ItemEntity item;
+  const _DailyQuoteCard({required this.item});
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.surfaceContainerHighest.withOpacity(0.72),
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+        child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.format_quote_rounded, color: cs.primary, size: 25),
+            const SizedBox(width: 7),
+            Text("جمله امروز", style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            Icon(Icons.open_in_new_rounded, size: 17, color: cs.onSurfaceVariant),
+          ]),
+          const SizedBox(height: 14),
+          Text(item.content, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          Text("برای خواندن بیشتر لمس کن", style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+        ])),
+      ),
+    );
   }
 }
 
+class _CategoryCard extends StatelessWidget {
+  final CategoryModel category;
+  final VoidCallback onTap;
+  const _CategoryCard({required this.category, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final data = switch (category.type) {
+      CategoryType.mantra => (Icons.self_improvement_rounded, "جمله‌های مثبت برای ساختن حال بهتر", "MANTRA"),
+      CategoryType.quotes => (Icons.format_quote_rounded, "کلماتی برای الهام گرفتن و ادامه دادن", "INSPIRATION"),
+      CategoryType.music => (Icons.headphones_rounded, "لحظه‌ای فاصله از شلوغی روز", "MUSIC"),
+    };
+    return Material(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap, borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withOpacity(0.8))),
+          child: Row(children: [
+            Container(width: 52, height: 52, decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(17)),
+              child: Icon(data.$1, color: cs.onPrimaryContainer, size: 27)),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(data.$3, style: theme.textTheme.labelSmall?.copyWith(color: cs.primary, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(category.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(data.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            ])),
+            const SizedBox(width: 8),
+            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: cs.onSurfaceVariant),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _JourneyCard extends StatelessWidget {
+  const _JourneyCard();
+  @override
+  Widget build(BuildContext context) {
+    final activity = context.watch<UserActivityProvider>();
+    final favorites = context.watch<FavoritesProvider>();
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final opened = activity.dailyProgress.fold<int>(0, (sum, row) => sum + ((row["count"] as num?)?.toInt() ?? 0));
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.auto_awesome_rounded, color: cs.primary),
+          const SizedBox(width: 8),
+          Text("مسیر تو در Mita", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(child: _Metric(value: activity.isSignedIn ? opened.toString() : "—", label: "فعالیت امروز")),
+          Container(width: 1, height: 36, color: cs.outlineVariant),
+          Expanded(child: _Metric(value: favorites.items.length.toString(), label: "علاقه‌مندی‌ها")),
+        ]),
+        if (!activity.isSignedIn) ...[
+          const SizedBox(height: 10),
+          Text("برای ذخیره و مشاهده پیشرفتت در دستگاه‌های مختلف، وارد حساب کاربری شو.",
+            style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5)),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Metric extends StatelessWidget {
+  final String value;
+  final String label;
+  const _Metric({required this.value, required this.label});
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+    const SizedBox(height: 3),
+    Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+  ]);
+}
+
+class _HomeError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+  const _HomeError({required this.message, required this.onRetry});
+  @override
+  Widget build(BuildContext context) => Center(child: Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.cloud_off_rounded, size: 38),
+      const SizedBox(height: 10),
+      Text(message, textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text("تلاش دوباره")),
+    ]),
+  ));
+}
