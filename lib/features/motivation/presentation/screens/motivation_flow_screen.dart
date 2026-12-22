@@ -7,7 +7,6 @@ import "package:mita_motivate/features/motivation/data/models/quote_item_model.d
 import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
-import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 
 import "../providers/motivation_provider.dart";
 
