@@ -12,8 +12,8 @@ import android.media.session.PlaybackState
 import android.os.Build
 
 object NativeMediaSession {
+    const val NOTIFICATION_ID = 0x4D495441
     private const val CHANNEL_ID = "mita_now_playing"
-    private const val NOTIFICATION_ID = 0x4D495441
     private var session: MediaSession? = null
     private var itemId: String = ""
     private var title: String = "Mita Motivate"
@@ -26,7 +26,7 @@ object NativeMediaSession {
         isPlaying: Boolean,
         positionMs: Long,
         durationMs: Long
-    ) {
+    ): Notification {
         val app = context.applicationContext
         itemId = newItemId
         title = newTitle
@@ -83,7 +83,7 @@ object NativeMediaSession {
             @Suppress("DEPRECATION")
             Notification.Builder(app)
         }
-        val notification = builder
+        return builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText("Mita Motivate")
@@ -107,18 +107,17 @@ object NativeMediaSession {
                     .setShowActionsInCompactView(0)
             )
             .build()
-
-        try {
-            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.notify(NOTIFICATION_ID, notification)
-        } catch (_: SecurityException) {
-            // Notifications may be disabled by the user on Android 13+.
-        }
     }
 
     fun release(context: Context) {
-        val manager = context.applicationContext
-            .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        context.applicationContext.stopService(
+            Intent(context.applicationContext, NativeMediaPlaybackService::class.java)
+        )
+        releaseSession(context.applicationContext)
+    }
+
+    internal fun releaseSession(context: Context) {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(NOTIFICATION_ID)
         session?.isActive = false
         session?.release()
