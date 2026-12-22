@@ -27,10 +27,15 @@ class PersonalizationScreen extends StatelessWidget {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(title: const Text("شخصی‌سازی")),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text("تم", style: TextStyle(fontWeight: FontWeight.bold)),
+        body: MotionEntrance(
+          duration: const Duration(milliseconds: 560),
+          offset: const Offset(0, 0.025),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const _MotionSettingsCard(),
+              const SizedBox(height: 18),
+              const Text("تم", style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
 
             SizedBox(
@@ -120,6 +125,80 @@ class PersonalizationScreen extends StatelessWidget {
             const _NotificationsSettingsCard(),
 
             const SizedBox(height: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MotionSettingsCard extends StatelessWidget {
+  const _MotionSettingsCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    final value = settings.motionSlowdown;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.slow_motion_video_rounded, color: scheme.primary),
+                const SizedBox(width: 9),
+                const Expanded(
+                  child: Text(
+                    "شدت اسلوموشن",
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+                Text(
+                  "${value.toStringAsFixed(1)}×",
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              "سرعت حرکت‌ها در تمام بخش‌های برنامه را تنظیم کن.",
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+            ),
+            Slider(
+              min: 0.7,
+              max: 2.0,
+              divisions: 13,
+              value: value,
+              label: "${value.toStringAsFixed(1)}×",
+              onChanged: settings.previewMotionSlowdown,
+              onChangeEnd: settings.setMotionSlowdown,
+            ),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text("سریع‌تر", style: TextStyle(fontSize: 12)),
+                Text("آرام‌تر", style: TextStyle(fontSize: 12)),
+              ],
+            ),
+            if (value != 1.0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => settings.setMotionSlowdown(1.0),
+                  child: const Text("بازگشت به حالت پیش‌فرض"),
+                ),
+              ),
           ],
         ),
       ),
