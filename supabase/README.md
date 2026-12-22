@@ -84,7 +84,7 @@ Bucket موسیقی آماده استفاده است:
 3. گزینه **Confirm email** را خاموش کنید.
 4. ذخیره کنید.
 
-با خاموش بودن Confirm email، Supabase ایمیل ثبت‌نام را auto-confirm می‌کند. این تنظیم project-level است و از migration SQL قابل تنظیم نیست. ابزار متصل در این اجرا امکان تغییر Auth configuration را ارائه نکرد؛ بنابراین این مرحله هنوز از طرف من انجام یا verify نشده است. اپ در حال حاضر از `signUp(email, password)` و `signInWithPassword(email, password)` استفاده می‌کند و اگر Supabase به‌جای session مقدار null برگرداند، به کاربر پیام روشن می‌دهد.
+با خاموش بودن Confirm email، Supabase ایمیل ثبت‌نام را auto-confirm می‌کند. این تنظیم project-level است و از migration SQL قابل تنظیم نیست. مالک پروژه اعلام کرده Confirm email را خاموش کرده و Redirect URL مربوط به بازیابی رمز را اضافه کرده است؛ این تنظیمات از طریق ابزار متصل مستقیماً خواندنی نبودند، بنابراین هنوز با یک ثبت‌نام و بازیابی رمز واقعی end-to-end تست نشده‌اند. اپ در حال حاضر از `signUp(email, password)` و `signInWithPassword(email, password)` استفاده می‌کند و اگر Supabase به‌جای session مقدار null برگرداند، به کاربر پیام روشن می‌دهد.
 
 **توجه امنیتی:** auto-confirm به معنی اثبات مالکیت ایمیل نیست؛ این تنظیم عمداً مرحله تأیید را حذف می‌کند. برای عرضه عمومی، CAPTCHA/rate limiting و بازیابی امن رمز را فعال کنید.
 
@@ -107,8 +107,7 @@ UUID را با شناسه واقعی حساب مدیر جایگزین کنید. 
 - فایل‌های صوتی هنوز در Storage بارگذاری نشده‌اند و جدول `audio_assets` هنوز برای دو محتوای اولیه رکورد ندارد؛ پس از دریافت مسیر فایل‌ها این رکوردها ثبت می‌شوند.
 - جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما Myket Billing، receipt verification، restore و Edge Functions هنوز پیاده‌سازی نشده‌اند.
 - صفحه‌های ثبت‌نام/ورود/حساب کاربری، اتصال catalog، همگام‌سازی علاقه‌مندی و ثبت فعالیت روزانه در Flutter پیاده شده‌اند. وضعیت build و تست باید از آخرین اجرای GitHub Actions همین branch بررسی شود.
-- تنظیم Confirm email در Dashboard باید دستی خاموش و با یک ثبت‌نام واقعی تست شود.
-- `mita://auth-callback` باید در Redirect URLs پروژه مجاز شود تا بازیابی رمز در اپ بازگردد.
+- طبق اعلام مالک پروژه، Confirm email خاموش و `mita://auth-callback` به Redirect URLs اضافه شده است؛ تست end-to-end ثبت‌نام و بازیابی رمز هنوز باید روی دستگاه انجام شود.
 - فایل‌های صوتی واقعی هنوز در Storage بارگذاری نشده‌اند؛ آیتم‌های صوتی فعلی placeholder هستند.
 - CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای کار محلی بعدی Supabase CLI نصب و project link شود.
 
