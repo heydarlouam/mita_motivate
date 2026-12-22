@@ -300,6 +300,12 @@ class _ColorPaletteSettingsCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  tooltip: "انتخاب رنگ دلخواه با کد HEX",
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => _showHexColorPicker(context, s, section.$1),
+                  icon: const Icon(Icons.colorize_rounded, size: 19),
+                ),
+                IconButton(
                   tooltip: "بازنشانی رنگ این بخش",
                   visualDensity: VisualDensity.compact,
                   onPressed: () => s.resetSectionColor(section.$1),
@@ -346,6 +352,51 @@ class _ColorPaletteSettingsCard extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _showHexColorPicker(
+  BuildContext context,
+  SettingsProvider settings,
+  String section,
+) async {
+  final controller = TextEditingController(
+    text: settings.sectionColor(section).toARGB32().toRadixString(16).padLeft(8, "0").toUpperCase(),
+  );
+  final color = await showDialog<Color>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text("رنگ دلخواه"),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        textDirection: TextDirection.ltr,
+        decoration: const InputDecoration(
+          labelText: "کد HEX",
+          hintText: "FF3F51B5 یا 3F51B5",
+          prefixText: "#",
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text("انصراف"),
+        ),
+        FilledButton(
+          onPressed: () {
+            var raw = controller.text.trim().replaceAll("#", "");
+            if (raw.length == 6) raw = "FF$raw";
+            final parsed = int.tryParse(raw, radix: 16);
+            if (parsed == null || raw.length != 8) return;
+            Navigator.pop(dialogContext, Color(parsed));
+          },
+          child: const Text("اعمال رنگ"),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (color != null) await settings.setSectionColor(section, color);
 }
 
 // =======================
