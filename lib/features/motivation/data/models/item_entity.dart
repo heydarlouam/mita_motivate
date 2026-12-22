@@ -20,6 +20,7 @@ abstract class ItemEntity {
   final String content;
   final String categoryId;
   final String subcategoryId;
+  final String? iconKey;
 
   const ItemEntity({
     required this.id,
@@ -27,6 +28,7 @@ abstract class ItemEntity {
     required this.content,
     required this.categoryId,
     required this.subcategoryId,
+    this.iconKey,
   });
 
   CategoryType get categoryType => categoryTypeFromId(categoryId);
