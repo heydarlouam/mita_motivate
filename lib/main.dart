@@ -83,6 +83,15 @@ class MyApp extends StatelessWidget {
                 TargetPlatform.fuchsia: FadeUpwardsPageTransitionsBuilder(),
               },
             ),
+            fontFamily: font,
+          );
+
+          final darkTheme = ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: Colors.indigo,
+              brightness: Brightness.dark,
+            ),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
@@ -92,15 +101,6 @@ class MyApp extends StatelessWidget {
                 TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
                 TargetPlatform.fuchsia: FadeUpwardsPageTransitionsBuilder(),
               },
-            ),
-            fontFamily: font,
-          );
-
-          final darkTheme = ThemeData(
-            useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.indigo,
-              brightness: Brightness.dark,
             ),
             fontFamily: font,
           );
