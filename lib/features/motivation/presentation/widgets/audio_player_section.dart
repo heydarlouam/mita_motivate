@@ -65,9 +65,21 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
 
     try {
       final duration = await _player.setUrl(source);
+      final progress = await widget.activityProvider.getPlaybackProgress(
+        legacyContentId: widget.item.id,
+      );
+      final wasCompleted = progress?['completed'] == true;
+      final savedSeconds = (progress?['position_seconds'] as num?)?.toInt() ?? 0;
+      if (!wasCompleted && savedSeconds > 0) {
+        await _player.seek(Duration(seconds: savedSeconds));
+      }
       if (!mounted) return;
       setState(() {
         _duration = duration;
+        _position = !wasCompleted && savedSeconds > 0
+            ? Duration(seconds: savedSeconds)
+            : Duration.zero;
+        _completed = wasCompleted;
         _loading = false;
       });
     } catch (_) {
@@ -226,7 +238,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
               min: 0,
               max: maxSeconds,
               onChangeStart: (_) => _seeking = true,
-              onChanged: _loading
+              onChanged: _loading || _duration == null
                   ? null
                   : (value) => setState(
                         () => _position = Duration(seconds: value.round()),
