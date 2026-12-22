@@ -5,6 +5,7 @@ import "package:mita_motivate/features/motivation/data/models/music_item_model.d
 import "package:mita_motivate/features/motivation/data/models/quote_item_model.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
@@ -53,7 +54,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final it = filtered[index];
-                    return ItemCard(
+                    return MotionEntrance(
+                      delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
+                      child: return ItemCard(
                       title: it.title,
                       trailing: Icon(
                         fav.isFavorite(it.id)
@@ -74,7 +77,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               .clearSelectedItem();
                         }
                       },
-                    );
+                    )));
                   },
                 ),
               ),
