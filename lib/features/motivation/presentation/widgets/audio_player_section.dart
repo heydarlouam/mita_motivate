@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 
@@ -12,10 +13,12 @@ class AudioPlayerSection extends StatefulWidget {
     super.key,
     required this.item,
     required this.activityProvider,
+    required this.notificationService,
   });
 
   final MusicItemModel item;
   final UserActivityProvider activityProvider;
+  final NotificationService notificationService;
 
   @override
   State<AudioPlayerSection> createState() => _AudioPlayerSectionState();
@@ -53,6 +56,13 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     });
     _playingSubscription = _player.stream.playing.listen((playing) {
       if (mounted) setState(() => _isPlaying = playing);
+      if (_hasPlayed) {
+        unawaited(notificationService.showNowPlaying(
+          itemId: widget.item.id,
+          title: widget.item.title,
+          isPlaying: playing,
+        ));
+      }
     });
     _completionSubscription = _player.stream.completed.listen((completed) {
       if (!completed) return;
@@ -184,6 +194,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           _resumeAppliedOnPlay = true;
         }
         await _player.play();
+        await notificationService.showNowPlaying(
+          itemId: widget.item.id,
+          title: widget.item.title,
+          isPlaying: true,
+        );
       }
     } catch (_) {
       if (!mounted) return;
@@ -225,6 +240,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     if (_hasPlayed) {
       unawaited(_saveProgress(completed: _completed, force: true));
     }
+    unawaited(notificationService.hideNowPlaying());
     unawaited(_player.dispose());
     super.dispose();
   }
