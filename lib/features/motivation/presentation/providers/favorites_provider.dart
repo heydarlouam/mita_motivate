@@ -126,6 +126,12 @@ class FavoritesProvider extends ChangeNotifier {
         ..clear()
         ..addAll(nextIds);
       await _hydrateMissing();
+
+      // Guest favorites are now safely merged into this account. Clear the
+      // device-only staging area so a later account on this device cannot inherit them.
+      if (guestIds.isNotEmpty) {
+        await _local.clear();
+      }
     } catch (e) {
       error = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد. بعداً دوباره تلاش کنید.';
     } finally {
