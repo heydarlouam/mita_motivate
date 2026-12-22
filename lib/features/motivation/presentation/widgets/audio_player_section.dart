@@ -57,7 +57,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     _playingSubscription = _player.stream.playing.listen((playing) {
       if (mounted) setState(() => _isPlaying = playing);
       if (_hasPlayed) {
-        unawaited(notificationService.showNowPlaying(
+        unawaited(widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
           title: widget.item.title,
           isPlaying: playing,
@@ -194,7 +194,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           _resumeAppliedOnPlay = true;
         }
         await _player.play();
-        await notificationService.showNowPlaying(
+        await widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
           title: widget.item.title,
           isPlaying: true,
@@ -240,7 +240,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     if (_hasPlayed) {
       unawaited(_saveProgress(completed: _completed, force: true));
     }
-    unawaited(notificationService.hideNowPlaying());
+    unawaited(widget.notificationService.hideNowPlaying());
     unawaited(_player.dispose());
     super.dispose();
   }
