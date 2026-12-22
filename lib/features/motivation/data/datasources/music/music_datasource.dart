@@ -16,7 +16,7 @@ class MusicDataSourceImpl implements MusicDataSource {
     var query = _client
         .from('content_items')
         .select(
-          'legacy_key, id, title, body, description, metadata, '
+          'legacy_key, id, title, body, description, icon_key, metadata, '
           'categories!inner(slug), subcategories!inner(slug), '
           'audio_assets(bucket_id, object_path, mime_type, duration_seconds)',
         )
@@ -71,6 +71,7 @@ class MusicDataSourceImpl implements MusicDataSource {
           content: (row['body'] ?? row['description'] ?? '').toString(),
           categoryId: category['slug'].toString(),
           subcategoryId: subcategory['slug'].toString(),
+          iconKey: row['icon_key']?.toString(),
           durationSec:
               (audioAsset?['duration_seconds'] as num?)?.toInt() ??
               (metadata['duration_seconds'] as num?)?.toInt(),
