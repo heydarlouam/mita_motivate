@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/auth/auth_provider.dart';
+import '../providers/auth_provider.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
 class AccountScreen extends StatelessWidget {
