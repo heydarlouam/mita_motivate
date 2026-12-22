@@ -289,48 +289,51 @@ class _TypographySettingsContent extends StatelessWidget {
   final SettingsProvider settings;
 
   @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text("اندازه متن", style: TextStyle(fontWeight: FontWeight.w900)),
-          Row(
-            children: [
-              const Text("کوچک"),
-              Expanded(
-                child: Slider(
-                  min: 0.85,
-                  max: 1.30,
-                  divisions: 9,
-                  value: settings.textScale,
-                  label: settings.textScale.toStringAsFixed(2),
-                  onChanged: settings.setTextScale,
-                ),
-              ),
-              const Text("بزرگ"),
-            ],
-          ),
-          const Divider(height: 28),
-          const Text("فونت", style: TextStyle(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
-          for (final family in settings.availableFonts)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _FontOptionTile(
-                title: _fontTitleFa(family),
-                family: family,
-                selected: settings.fontFamily == family,
-                onTap: () => settings.setFontFamily(family),
+  Widget build(BuildContext context) {
+    final current = context.watch<SettingsProvider>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text("اندازه متن", style: TextStyle(fontWeight: FontWeight.w900)),
+        Row(
+          children: [
+            const Text("کوچک"),
+            Expanded(
+              child: Slider(
+                min: 0.85,
+                max: 1.30,
+                divisions: 9,
+                value: current.textScale,
+                label: current.textScale.toStringAsFixed(2),
+                onChanged: current.setTextScale,
               ),
             ),
-          const Divider(height: 28),
-          const Text("پیش‌نمایش", style: TextStyle(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          Text(
-            "این یک متن نمونه است تا تغییر اندازه و فونت را ببینی.",
-            style: Theme.of(context).textTheme.titleMedium,
+            const Text("بزرگ"),
+          ],
+        ),
+        const Divider(height: 28),
+        const Text("فونت", style: TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 10),
+        for (final family in current.availableFonts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _FontOptionTile(
+              title: _fontTitleFa(family),
+              family: family,
+              selected: current.fontFamily == family,
+              onTap: () => current.setFontFamily(family),
+            ),
           ),
-        ],
-      );
+        const Divider(height: 28),
+        const Text("پیش‌نمایش", style: TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Text(
+          "این یک متن نمونه است تا تغییر اندازه و فونت را ببینی.",
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+      ],
+    );
+  }
 }
 
 class _FontOptionTile extends StatelessWidget {
