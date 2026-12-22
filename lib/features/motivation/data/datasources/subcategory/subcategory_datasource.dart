@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:mita_motivate/features/motivation/data/models/subcategory_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -14,14 +16,16 @@ class SubcategoryDataSourceImpl implements SubcategoryDataSource {
 
   @override
   Future<List<SubcategoryModel>> getAll() async {
-    final rows = await _client
+    try {
+      try {
+      final rows = await _client
         .from('subcategories')
         .select('slug, title, category_id, categories!inner(slug)')
         .eq('is_published', true)
         .eq('categories.is_published', true)
         .order('display_order');
 
-    return (rows as List).map((value) {
+      return (rows as List).map((value) {
       final row = value as Map<String, dynamic>;
       final category = row['categories'] as Map<String, dynamic>;
       return SubcategoryModel(
@@ -29,7 +33,14 @@ class SubcategoryDataSourceImpl implements SubcategoryDataSource {
         title: row['title']?.toString() ?? '',
         categoryId: category['slug'].toString(),
       );
-    }).toList(growable: false);
+      }).toList(growable: false);
+    } catch (_) {
+      final jsonString = await rootBundle.loadString('assets/data/subcategories.json');
+      final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
+      return (jsonData['subcategories'] as List)
+          .map((row) => SubcategoryModel.fromJsonV2(row as Map<String, dynamic>))
+          .toList(growable: false);
+    }
   }
 
   @override
@@ -54,7 +65,7 @@ class SubcategoryDataSourceImpl implements SubcategoryDataSource {
         .eq('categories.is_published', true)
         .order('display_order');
 
-    final result = (rows as List).map((value) {
+      final result = (rows as List).map((value) {
       final row = value as Map<String, dynamic>;
       final category = row['categories'] as Map<String, dynamic>;
       return SubcategoryModel(
@@ -64,8 +75,12 @@ class SubcategoryDataSourceImpl implements SubcategoryDataSource {
       );
     }).toList(growable: false);
 
-    _cache[categoryId] = result;
-    return result;
+      _cache[categoryId] = result;
+      return result;
+    } catch (_) {
+      final all = await getAll();
+      return all.where((item) => item.categoryId == categoryId).toList(growable: false);
+    }
   }
 
   @override
