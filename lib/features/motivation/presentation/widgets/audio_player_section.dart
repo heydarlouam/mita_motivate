@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
+import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
+
+/// Plays private Supabase audio using the short-lived signed URL supplied by
+/// MusicDataSource. Progress is synced periodically for signed-in users.
+class AudioPlayerSection extends StatefulWidget {
+  const AudioPlayerSection({
+    super.key,
+    required this.item,
+    required this.activityProvider,
+  });
+
+  final MusicItemModel item;
+  final UserActivityProvider activityProvider;
+
+  @override
+  State<AudioPlayerSection> createState() => _AudioPlayerSectionState();
+}
+
+class _AudioPlayerSectionState extends State<AudioPlayerSection> {
+  late final AudioPlayer _player;
+  StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<PlayerState>? _playerStateSubscription;
+  Duration _position = Duration.zero;
+  Duration? _duration;
+  bool _loading = true;
+  bool _seeking = false;
+  String? _error;
+  DateTime _lastProgressSave = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _player = AudioPlayer();
+    _positionSubscription = _player.positionStream.listen(_onPosition);
+    _playerStateSubscription = _player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        _completed = true;
+        _position = _duration ?? _position;
+        _saveProgress(completed: true, force: true);
+        if (mounted) setState(() {});
+      }
+    });
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    final source = widget.item.source;
+    if (source == null || source.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'فایل صوتی برای این محتوا در دسترس نیست.';
+        });
+      }
+      return;
+    }
+
+    try {
+      final duration = await _player.setUrl(source);
+      if (!mounted) return;
+      setState(() {
+        _duration = duration;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'بارگذاری فایل صوتی انجام نشد. اتصال اینترنت را بررسی کنید.';
+      });
+    }
+  }
+
+  void _onPosition(Duration value) {
+    if (!mounted) return;
+    if (!_seeking) {
+      setState(() => _position = value);
+    }
+    if (value.inSeconds - _lastProgressSave.inSeconds >= 15) {
+      _saveProgress(completed: false);
+    }
+  }
+
+  Future<void> _saveProgress({
+    required bool completed,
+    bool force = false,
+  }) async {
+    if (!force &&
+        DateTime.now().difference(_lastProgressSave) <
+            const Duration(seconds: 15)) {
+      return;
+    }
+    _lastProgressSave = DateTime.now();
+    await widget.activityProvider.savePlaybackProgress(
+      legacyContentId: widget.item.id,
+      positionSeconds: _position.inSeconds,
+      completed: completed,
+    );
+  }
+
+  Future<void> _togglePlayback() async {
+    if (_loading || _error != null) return;
+    try {
+      if (_player.playing) {
+        await _player.pause();
+        await _saveProgress(completed: false, force: true);
+      } else {
+        if (_completed) {
+          await _player.seek(Duration.zero);
+          _completed = false;
+        }
+        await _player.play();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'پخش فایل صوتی با مشکل مواجه شد.';
+      });
+    }
+  }
+
+  Future<void> _seek(double seconds) async {
+    final target = Duration(seconds: seconds.round());
+    await _player.seek(target);
+    _position = target;
+    _seeking = false;
+    await _saveProgress(completed: false, force: true);
+    if (mounted) setState(() {});
+  }
+
+  String _format(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = value.inHours;
+    return hours > 0
+        ? '$hours:$minutes:$seconds'
+        : '$minutes:$seconds';
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    _playerStateSubscription?.cancel();
+    unawaited(_saveProgress(completed: _completed, force: true));
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final total = _duration ?? Duration.zero;
+    final maxSeconds = total.inSeconds > 0 ? total.inSeconds.toDouble() : 1.0;
+    final current = _position.inSeconds.clamp(0, maxSeconds.toInt()).toDouble();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.graphic_eq_rounded, color: colors.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'پخش فایل صوتی',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (_loading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.error,
+              ),
+            ),
+            if (widget.item.source != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _loading = true;
+                      _error = null;
+                    });
+                    _prepare();
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('تلاش دوباره'),
+                ),
+              ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Slider(
+              value: current,
+              min: 0,
+              max: maxSeconds,
+              onChangeStart: (_) => _seeking = true,
+              onChanged: _loading
+                  ? null
+                  : (value) => setState(
+                        () => _position = Duration(seconds: value.round()),
+                      ),
+              onChangeEnd: _seek,
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(_format(_position), style: theme.textTheme.bodySmall),
+                Text(
+                  _duration == null ? '--:--' : _format(total),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: FilledButton.tonalIcon(
+                onPressed: _loading ? null : _togglePlayback,
+                icon: Icon(
+                  _player.playing
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                ),
+                label: Text(_player.playing ? 'توقف موقت' : 'پخش'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
