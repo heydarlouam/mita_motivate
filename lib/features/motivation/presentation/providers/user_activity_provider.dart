@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
+import 'package:mita_motivate/features/motivation/data/models/activity_stats.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
@@ -44,13 +45,17 @@ class UserActivityProvider extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
+      final activityWindowStart = ActivityStats.dateKey(
+        DateTime.now().subtract(const Duration(days: 89)),
+      );
       final results = await Future.wait<dynamic>([
         _client
             .from('daily_progress')
             .select('id, progress_date, activity_type, count, metadata, updated_at')
             .eq('user_id', userId)
+            .gte('progress_date', activityWindowStart)
             .order('progress_date', ascending: false)
-            .limit(30),
+            .limit(400),
         _client
             .from('playback_history')
             .select('id, content_item_id, position_seconds, completed, last_played_at, content_items(title, legacy_key, content_type)')
