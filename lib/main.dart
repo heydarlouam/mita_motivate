@@ -81,7 +81,7 @@ class MyApp extends StatelessWidget {
             primary: buttonColor,
             secondary: iconColor,
             tertiary: iconColor,
-            surface: dark ? cardColor.withOpacity(0.16) : cardColor,
+            surface: dark ? cardColor.withValues(alpha: 0.16) : cardColor,
             onSurface: dark ? Colors.white : textColor,
             onPrimary: Colors.white,
           );
@@ -93,7 +93,7 @@ class MyApp extends StatelessWidget {
             cardColor: keepOriginalTheme ? null : cardColor,
             iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
             appBarTheme: keepOriginalTheme ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
-            navigationBarTheme: keepOriginalTheme ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withOpacity(0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
+            navigationBarTheme: keepOriginalTheme ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
             elevatedButtonTheme: keepOriginalTheme ? const ElevatedButtonThemeData() : ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
@@ -115,7 +115,7 @@ class MyApp extends StatelessWidget {
             cardColor: keepOriginalTheme ? null : cardColor.withOpacity(0.16),
             iconTheme: IconThemeData(color: iconColor),
             appBarTheme: AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
-            navigationBarTheme: keepOriginalTheme ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withOpacity(0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
+            navigationBarTheme: keepOriginalTheme ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
             elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
