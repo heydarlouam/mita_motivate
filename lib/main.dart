@@ -114,7 +114,7 @@ class MyApp extends StatelessWidget {
             scaffoldBackgroundColor: keepOriginalTheme ? null : bgColor.withOpacity(0.18),
             cardColor: keepOriginalTheme ? null : cardColor.withOpacity(0.16),
             iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
-            appBarTheme: AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
+            appBarTheme: settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
             navigationBarTheme: settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
             elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
