@@ -18,6 +18,7 @@ class UserActivityProvider extends ChangeNotifier {
       dailyProgress = const [];
       playbackHistory = const [];
       errorMessage = null;
+      isLoading = false;
       notifyListeners();
       if (nextUserId != null) unawaited(load());
     });
