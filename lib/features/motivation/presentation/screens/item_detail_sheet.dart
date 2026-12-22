@@ -158,8 +158,10 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
                           value: "${item.durationSec ?? "-"} ثانیه",
                         ),
                         _MetaChip(
-                          label: "منبع",
-                          value: item.source ?? "-",
+                          label: "فایل صوتی",
+                          value: item.source == null
+                              ? "هنوز بارگذاری نشده"
+                              : "آماده پخش",
                         ),
                       ],
                     ),
