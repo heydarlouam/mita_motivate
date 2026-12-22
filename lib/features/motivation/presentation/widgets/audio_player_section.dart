@@ -44,6 +44,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   Duration _resumePosition = Duration.zero;
   bool _resumeAppliedOnPlay = false;
   DateTime _lastNotificationUpdate = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _resourcesReleased = false;
 
   @override
   void initState() {
@@ -58,6 +59,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     });
     _playingSubscription = _player.stream.playing.listen((playing) {
       if (mounted) setState(() => _isPlaying = playing);
+      _isPlaying = playing;
       if (_hasPlayed) {
         unawaited(widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
@@ -144,9 +146,12 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   }
 
   void _onPosition(Duration value) {
-    if (!mounted) return;
     if (!_seeking) {
-      setState(() => _position = value);
+      if (mounted) {
+        setState(() => _position = value);
+      } else {
+        _position = value;
+      }
     }
     if (_hasPlayed &&
         DateTime.now().difference(_lastNotificationUpdate) >=
@@ -193,6 +198,9 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       if (_isPlaying) {
         await _player.pause();
         await _saveProgress(completed: false, force: true);
+        // If the sheet was already dismissed, a notification Pause ends the
+        // background session after persisting the exact playback position.
+        if (!mounted) await _releasePlayerResources();
       } else {
         _hasPlayed = true;
         if (_completed) {
@@ -248,19 +256,32 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
+  Future<void> _releasePlayerResources() async {
+    if (_resourcesReleased) return;
+    _resourcesReleased = true;
+    widget.notificationService.setNowPlayingActionHandler(null);
+    await _positionSubscription?.cancel();
+    await _durationSubscription?.cancel();
+    await _playingSubscription?.cancel();
+    await _completionSubscription?.cancel();
+    await _errorSubscription?.cancel();
+    await widget.notificationService.hideNowPlaying();
+    await _player.dispose();
+  }
+
   @override
   void dispose() {
-    widget.notificationService.setNowPlayingActionHandler(null);
-    _positionSubscription?.cancel();
-    _durationSubscription?.cancel();
-    _playingSubscription?.cancel();
-    _completionSubscription?.cancel();
-    _errorSubscription?.cancel();
     if (_hasPlayed) {
       unawaited(_saveProgress(completed: _completed, force: true));
     }
-    unawaited(widget.notificationService.hideNowPlaying());
-    unawaited(_player.dispose());
+
+    if (_isPlaying) {
+      // Keep the Player, its streams and notification action alive while
+      // audio is playing. The bottom sheet can close without stopping audio.
+      // The notification Pause action will save progress and release resources.
+    } else {
+      unawaited(_releasePlayerResources());
+    }
     super.dispose();
   }
 
