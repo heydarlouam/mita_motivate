@@ -7,6 +7,7 @@ import "package:mita_motivate/features/motivation/data/models/quote_item_model.d
 import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/screen_skeletons.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
@@ -27,6 +28,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   SubcategoryModel? _selectedSub;
   ItemEntity? _selectedItem;
   bool _loadedSubcategories = false;
+  bool _isLoadingStep = true;
 
   String get _categoryDescription {
     switch (widget.category.id) {
@@ -65,22 +67,26 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Future<void> _loadSubcategories() async {
+    if (mounted) setState(() => _isLoadingStep = true);
     await context.read<MotivationProvider>().loadSubcategories(widget.category.id);
     if (!mounted) return;
     setState(() {
       _step = _Step.subcategories;
       _selectedSub = null;
       _selectedItem = null;
+      _isLoadingStep = false;
     });
   }
 
   Future<void> _loadItems(SubcategoryModel sub) async {
+    setState(() => _isLoadingStep = true);
     await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
     if (!mounted) return;
     setState(() {
       _selectedSub = sub;
       _step = _Step.items;
       _selectedItem = null;
+      _isLoadingStep = false;
     });
   }
 
@@ -141,10 +147,11 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       };
 
   Widget _body(MotivationProvider p) {
-    final waiting = p.isLoading &&
-        ((_step == _Step.subcategories && p.subcategories.isEmpty) ||
-            (_step == _Step.items && p.items.isEmpty));
-    if (waiting) return const Center(child: CircularProgressIndicator());
+    if (_isLoadingStep) {
+      return _step == _Step.items
+          ? const ContentListSkeleton()
+          : const CategoryListSkeleton();
+    }
 
     if (p.error != null &&
         ((_step == _Step.subcategories && p.subcategories.isEmpty) ||
