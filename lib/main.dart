@@ -80,7 +80,7 @@ class MyApp extends StatelessWidget {
             primary: buttonColor,
             secondary: iconColor,
             tertiary: iconColor,
-            surface: cardColor,
+            surface: dark ? cardColor.withOpacity(0.16) : cardColor,
             onSurface: dark ? Colors.white : textColor,
             onPrimary: Colors.white,
           );
