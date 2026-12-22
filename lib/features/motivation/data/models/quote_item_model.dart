@@ -7,6 +7,7 @@ class QuoteItemModel extends ItemEntity {
     required super.content,
     required super.categoryId,
     required super.subcategoryId,
+    super.iconKey,
   });
 
   factory QuoteItemModel.fromJson(Map<String, dynamic> json, {
