@@ -175,6 +175,7 @@ class NotificationService {
 
     _initialized = true;
     try {
+      await _mediaChannel.invokeMethod<void>('markHandlerReady');
       final pendingItemId = await _mediaChannel.invokeMethod<String>('getPendingItem');
       if (pendingItemId != null && pendingItemId.isNotEmpty) {
         await _openItem(pendingItemId);
