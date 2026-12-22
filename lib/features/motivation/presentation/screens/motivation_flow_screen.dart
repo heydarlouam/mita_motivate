@@ -12,6 +12,42 @@ import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
 
+IconData _catalogIconData(String? key, IconData fallback) {
+  switch (key) {
+    case 'self_improvement': return Icons.self_improvement;
+    case 'spa': return Icons.spa;
+    case 'favorite': return Icons.favorite;
+    case 'favorite_border': return Icons.favorite_border;
+    case 'psychology': return Icons.psychology;
+    case 'lightbulb': return Icons.lightbulb;
+    case 'wb_sunny': return Icons.wb_sunny;
+    case 'nightlight': return Icons.nightlight;
+    case 'dark_mode': return Icons.dark_mode;
+    case 'bolt': return Icons.bolt;
+    case 'auto_awesome': return Icons.auto_awesome;
+    case 'stars': return Icons.stars;
+    case 'flag': return Icons.flag;
+    case 'emoji_events': return Icons.emoji_events;
+    case 'fitness_center': return Icons.fitness_center;
+    case 'menu_book': return Icons.menu_book;
+    case 'headphones': return Icons.headphones;
+    case 'music_note': return Icons.music_note;
+    case 'graphic_eq': return Icons.graphic_eq;
+    case 'volunteer_activism': return Icons.volunteer_activism;
+    case 'groups': return Icons.groups;
+    case 'person': return Icons.person;
+    case 'school': return Icons.school;
+    case 'work': return Icons.work;
+    case 'self_care': return Icons.health_and_safety;
+    case 'water_drop': return Icons.water_drop;
+    case 'local_florist': return Icons.local_florist;
+    case 'air': return Icons.air;
+    case 'check_circle': return Icons.check_circle;
+    case 'schedule': return Icons.schedule;
+    default: return fallback;
+  }
+}
+
 enum _Step { subcategories, items, detail }
 
 class MotivationFlowScreen extends StatefulWidget {
