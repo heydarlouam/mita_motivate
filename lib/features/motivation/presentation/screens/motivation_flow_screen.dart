@@ -281,66 +281,134 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   Widget _itemsView(MotivationProvider p) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    if (p.items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.inbox_outlined, size: 42),
-            const SizedBox(height: 10),
-            const Text("هنوز آیتمی در این بخش وجود نداره."),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: () => setState(() => _step = _Step.subcategories),
-              icon: const Icon(Icons.arrow_back_rounded),
-              label: const Text("انتخاب موضوع دیگه"),
-            ),
-          ],
-        ),
-      );
-    }
+    final selected = _selectedSub;
+    final details = selected == null
+        ? ("محتوای منتخب این مجموعه", Icons.auto_awesome_rounded)
+        : _subcategoryDetails(selected.id);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
       children: [
-        Row(
-          children: [
-            Expanded(
+        // A distinct collection header and an obvious route back to topics.
+        Material(
+          color: cs.surfaceContainerHighest.withOpacity(0.62),
+          borderRadius: BorderRadius.circular(26),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(26),
+            onTap: () => setState(() {
+              _step = _Step.subcategories;
+              _selectedItem = null;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_selectedSub?.title ?? widget.category.title,
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 4),
-                  Text("محتوای این مجموعه",
-                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  Row(
+                    children: [
+                      Icon(Icons.arrow_forward_rounded,
+                          size: 18, color: cs.primary),
+                      const SizedBox(width: 7),
+                      Text(
+                        "بازگشت به موضوع‌ها",
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: cs.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Spacer(),
+                      Icon(details.$2, size: 25, color: cs.primary),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    selected?.title ?? widget.category.title,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    details.$1,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      height: 1.55,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surface,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        "${p.items.length} مورد برای انتخاب",
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
-                color: cs.surfaceContainerHighest,
-              ),
-              child: Text("${p.items.length} مورد",
-                  style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 16),
-        ...List.generate(p.items.length, (index) {
-          final item = p.items[index];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: ItemCard(
-              title: item.title,
-              subtitle: item.content,
-              indexLabel: (index + 1).toString().padLeft(2, "0"),
-              onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+        const SizedBox(height: 24),
+        Text(
+          "انتخاب کن و ادامه بده",
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          "یکی از موارد زیر را باز کن.",
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: cs.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (p.items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 42),
+            child: Column(
+              children: [
+                Icon(Icons.inbox_outlined,
+                    size: 46, color: cs.onSurfaceVariant),
+                const SizedBox(height: 12),
+                const Text("هنوز آیتمی در این بخش وجود نداره."),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() {
+                    _step = _Step.subcategories;
+                    _selectedItem = null;
+                  }),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: const Text("بازگشت به موضوع‌ها"),
+                ),
+              ],
             ),
-          );
-        }),
+          )
+        else
+          ...List.generate(p.items.length, (index) {
+            final item = p.items[index];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _CollectionItemTile(
+                number: index + 1,
+                title: item.title,
+                preview: item.content,
+                onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+              ),
+            );
+          }),
       ],
     );
   }
@@ -443,6 +511,104 @@ class _SubcategoryTile extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.45, color: cs.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+ 
+class _CollectionItemTile extends StatelessWidget {
+  final int number;
+  final String title;
+  final String preview;
+  final VoidCallback onTap;
+
+  const _CollectionItemTile({
+    required this.number,
+    required this.title,
+    required this.preview,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: cs.outlineVariant.withOpacity(0.7)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: cs.primary.withOpacity(0.09),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  number.toString().padLeft(2, "0"),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: cs.primary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    if (preview.trim().isNotEmpty) ...[
+                      const SizedBox(height: 7),
+                      Text(
+                        preview,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          height: 1.55,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          "مشاهده",
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: cs.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Icon(Icons.arrow_back_rounded,
+                            size: 15, color: cs.primary),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
