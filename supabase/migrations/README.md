@@ -13,6 +13,9 @@
 | 20261222002351 | `20261222002351_profile_column_privileges.sql` | محدودکردن ستون‌های قابل ویرایش پروفایل | Applied |
 | 20261222010103 | `20261222010103_allow_free_audio_streaming.sql` | اجازه ساخت signed URL امن موسیقی رایگان؛ حفظ entitlement برای محتوای پولی | Applied |
 | 20261222010503 | `20261222010503_allow_shared_audio_asset_object_path.sql` | اجازه استفاده چند محتوای صوتی از یک object واحد در Storage | Applied |
+| 20261222164336 | `20261222164336_add_profile_daily_goal.sql` | افزودن هدف روزانه به پروفایل | Applied |
+| 20261222181011 | `20261222181011_add_growth_xp_system.sql` | ثبت XP روزانه و به‌روزرسانی مجموع XP پروفایل | Applied |
+| 20261222183708 | `20261222183708_add_user_content_views.sql` | ثبت بازدید روزانه از محتوا برای پیشنهادها و تحلیل فعالیت | Applied |
 
 ## Rules
 - فایل‌های اعمال‌شده immutable هستند؛ تغییر بعدی با migration جدید.
