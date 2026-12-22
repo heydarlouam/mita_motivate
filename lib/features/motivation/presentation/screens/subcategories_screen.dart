@@ -4,6 +4,7 @@ import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
 import "../widgets/circle_chip.dart";
+import "../widgets/motion_entrance.dart";
 import "items_screen.dart";
 
 
@@ -60,7 +61,9 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       spacing: 12,
       runSpacing: 12,
       children: p.subcategories.map((sub) {
-        return CircleChip(
+        return MotionEntrance(
+          delay: Duration(milliseconds: 65 * p.subcategories.indexOf(sub).clamp(0, 5).toInt()),
+          child: return CircleChip(
           title: sub.title,
           onTap: () {
             Navigator.push(
@@ -73,7 +76,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
               ),
             );
           },
-        );
+        )));
       }).toList(),
     );
   }
