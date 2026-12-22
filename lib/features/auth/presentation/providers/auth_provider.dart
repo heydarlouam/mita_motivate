@@ -66,7 +66,7 @@ class AuthProvider extends ChangeNotifier {
 
       if (response.session == null) {
         throw AuthException(
-          'ثبت‌نام انجام شد، اما تأیید ایمیل هنوز در تنظیمات پروژه فعال است. پس از غیرفعال‌کردن Confirm email دوباره وارد شوید.',
+          'ثبت‌نام انجام شد؛ برای فعال‌سازی حساب ایمیل خود را تأیید کنید و سپس وارد شوید.',
         );
       }
       _user = response.user;
@@ -176,7 +176,7 @@ class AuthProvider extends ChangeNotifier {
 
   String _friendlyMessage(String message) {
     final value = message.toLowerCase();
-    if (message.startsWith('ثبت‌نام انجام شد، اما تأیید ایمیل')) return message;
+    if (message.startsWith('ثبت‌نام انجام شد؛ برای فعال‌سازی حساب')) return message;
     if (value.contains('invalid login credentials')) {
       return 'ایمیل یا رمز عبور اشتباه است.';
     }
