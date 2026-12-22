@@ -136,11 +136,15 @@ class AuthProvider extends ChangeNotifier {
     isProfileLoading = true;
     notifyListeners();
     try {
-      _profile = await _client
+      final profile = await _client
           .from('profiles')
           .select('id, display_name, avatar_path, locale, timezone, created_at')
           .eq('id', currentUser.id)
           .maybeSingle();
+      // Ignore a late response from a previous session after account switching.
+      if (_user?.id == currentUser.id) {
+        _profile = profile;
+      }
     } catch (_) {
       // Auth remains usable if profile loading is temporarily unavailable.
       _profile = null;
