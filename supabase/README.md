@@ -3,11 +3,10 @@
 این پوشه مرجع نسخه‌بندی و مستندسازی تمام تغییرات دیتابیس Supabase پروژه Mita است.
 
 ## پروژه متصل
-
-- **Project:** `mita_motivate_db`
-- **Project ref:** `uayydykiiwydqecussvf`
-- **Region:** `ap-southeast-2`
-- **Dashboard:** https://supabase.com/dashboard/project/uayydykiiwydqecussvf
+- Project: `mita_motivate_db`
+- Project ref: `uayydykiiwydqecussvf`
+- Region: `ap-southeast-2`
+- Dashboard: https://supabase.com/dashboard/project/uayydykiiwydqecussvf
 
 هیچ رمز دیتابیس، access token، service role/secret key یا داده شخصی واقعی نباید در Git ذخیره شود.
 
@@ -19,39 +18,35 @@ supabase/
 └── migrations/
     ├── README.md
     ├── 20261222002058_mita_foundation.sql
-    └── 20261222002138_mita_catalog_seed_and_indexes.sql
+    ├── 20261222002138_mita_catalog_seed_and_indexes.sql
+    ├── 20261222002257_fix_public_catalog_rls.sql
+    ├── 20261222002323_consolidate_content_read_policy.sql
+    └── 20261222002351_profile_column_privileges.sql
 ```
 
 ## آنچه اکنون روی پروژه اجرا شده است
 
-### Migration 1 — Foundation
-- schema خصوصی `private` و نقش‌های کاربر
-- پروفایل و trigger ساخت خودکار پروفایل/نقش user بعد از ثبت‌نام Auth
-- دسته‌ها، زیردسته‌ها، محتوا و فایل‌های صوتی
-- محصولات، ارتباط محصول و محتوا، سفارش، خرید، تراکنش، اشتراک و entitlement
-- علاقه‌مندی، تاریخچه پخش، پیشرفت روزانه و audit log مدیریتی
-- RLS و سیاست‌های مالکیت و دسترسی
-- سه Storage bucket: `public-covers`، `private-audio` و `user-avatars`
-
-### Migration 2 — Catalog seed and indexes
-- وارد کردن داده‌های اولیه JSON فعلی: ۳ دسته، ۷ زیردسته و ۸ محتوا
-- حفظ شناسه‌های legacy مثل `q1`، `m1` و `t1`
-- همه موارد اولیه به‌صورت free و published seed شدند.
-- indexهای کلید خارجی و بهینه‌سازی policyهای مدیریتی
+1. **Foundation:** schema خصوصی `private`، پروفایل، نقش کاربر، trigger ایجاد پروفایل و نقش `user` پس از ثبت‌نام، جدول‌های محتوا/محصول/خرید/اشتراک/entitlement/فعالیت و audit.
+2. **Catalog seed and indexes:** ورود داده JSON فعلی شامل ۳ دسته، ۷ زیردسته و ۸ محتوا؛ حفظ legacy key؛ indexهای foreign key.
+3. **Fix public catalog RLS:** تفکیک policy مهمان و کاربر واردشده تا query محتوای رایگان مهمان به مجوز تابع خصوصی نیاز نداشته باشد؛ محدودکردن اجرای تابع event-trigger قدیمی از API roleها.
+4. **Consolidate content read policy:** ادغام policyهای SELECT کاربر واردشده برای جلوگیری از policyهای permissive تکراری.
+5. **Profile column privileges:** کاربر فقط می‌تواند display_name، avatar_path، locale و timezone پروفایل خودش را ویرایش کند.
 
 ### وضعیت تأییدشده پس از اجرا
 - ۱۵ جدول برنامه‌ای در schema `public`
-- ۴۳ policy برای جدول‌های public
-- ۳ Storage bucket
-- trigger ایجاد پروفایل پس از ثبت‌نام فعال است.
-- ۳ دسته، ۷ زیردسته، ۸ محتوای رایگان منتشرشده
-- هیچ محصول/اشتراک/خریدی seed نشده؛ SKUهای Myket باید از پنل واقعی فروشگاه تأیید شوند.
-- دو migration در تاریخچه Supabase ثبت شده‌اند.
-- فایل‌های migration در Git با version ثبت‌شده در Supabase هم‌نام شده‌اند.
+- ۳ Storage bucket: `public-covers`، `private-audio` و `user-avatars`
+- ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان و منتشرشده
+- ۴۳ policy جدول‌های public
+- trigger ایجاد پروفایل و نقش پیش‌فرض پس از ایجاد auth user نصب شده است.
+- anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
+- کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
+- بررسی Supabase Issues پس از اصلاح‌ها: هیچ warning یا issue بازگشتی نداشت.
+- پنج migration در تاریخچه Supabase ثبت شده و نام فایل‌ها با نسخه‌ها همگام است.
+- هیچ محصول Myket، خرید یا اشتراکی seed نشده؛ SKUها باید از پنل واقعی فروشگاه تأیید شوند.
 
 ## Auth — ایمیل و رمز عبور
 
-روش ورود اپ: **Email + Password**. ورود مهمان به محتوای رایگان همچنان می‌تواند بدون حساب بماند.
+روش موردنظر اپ: **Email + Password**. ورود مهمان به محتوای رایگان می‌تواند بدون حساب بماند.
 
 برای اینکه ثبت‌نام بلافاصله session ایجاد کند و منتظر لینک ایمیل نماند، در Supabase Dashboard:
 
@@ -60,13 +55,13 @@ supabase/
 3. گزینه **Confirm email** را خاموش کنید.
 4. ذخیره کنید.
 
-با خاموش بودن Confirm email، Supabase ایمیل ثبت‌نام را auto-confirm می‌کند. این تنظیم project-level است و از migration SQL قابل تنظیم نیست؛ ابزار متصل در این اجرا دسترسی تغییر Auth configuration را ارائه نکرد، بنابراین این مرحله هنوز در Dashboard انجام و verify نشده است. پس از فعال‌سازی، Flutter از `signUp(email, password)` و `signInWithPassword(email, password)` استفاده می‌کند. برای بازیابی رمز، جریان reset password جداگانه لازم است.
+با خاموش بودن Confirm email، Supabase ایمیل ثبت‌نام را auto-confirm می‌کند. این تنظیم project-level است و از migration SQL قابل تنظیم نیست. ابزار متصل در این اجرا امکان تغییر Auth configuration را ارائه نکرد؛ بنابراین این مرحله هنوز از طرف من انجام یا verify نشده است. پس از تغییر، جریان Flutter باید از `signUp(email, password)` و `signInWithPassword(email, password)` استفاده کند. بازیابی رمز نیز نیازمند مسیر جداگانه است.
 
-**توجه امنیتی:** auto-confirm به معنی اثبات مالکیت ایمیل نیست. این انتخاب عمداً friction ثبت‌نام را حذف می‌کند اما ریسک ثبت‌نام با ایمیل دیگران را می‌پذیرد. برای عرضه عمومی، CAPTCHA/rate limiting و مسیر امن بازیابی رمز را فعال کنید.
+**توجه امنیتی:** auto-confirm به معنی اثبات مالکیت ایمیل نیست؛ این تنظیم عمداً مرحله تأیید را حذف می‌کند. برای عرضه عمومی، CAPTCHA/rate limiting و بازیابی امن رمز را فعال کنید.
 
 ## نقش مدیر
 
-همه کاربران جدید به‌صورت خودکار نقش `user` می‌گیرند. هیچ کاربری از metadata قابل ویرایش خودش مدیر نمی‌شود.
+همه کاربران جدید به‌صورت خودکار نقش `user` می‌گیرند. هیچ کاربری از user metadata قابل ویرایش خودش مدیر نمی‌شود.
 
 پس از ثبت‌نام حساب مالک/مدیر، UUID همان کاربر را از Authentication → Users بردارید و فقط یک بار در SQL Editor اجرا کنید:
 
@@ -78,25 +73,23 @@ on conflict (user_id) do update set role = 'admin';
 
 UUID را با شناسه واقعی حساب مدیر جایگزین کنید. این کار را برای کاربران عادی انجام ندهید. نقش مدیر در جدول خصوصی نگهداری می‌شود.
 
-## نکات مهم تکمیل محصول
+## مواردی که هنوز نیازمند تکمیل هستند
 
-- فایل‌های صوتی فعلی در JSON به `asset://audio/...` اشاره می‌کنند؛ خود فایل‌ها هنوز در Storage بارگذاری نشده‌اند. تا زمان آپلود و ساخت رکوردهای `audio_assets`، این دو آیتم صرفاً metadata هستند.
-- جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما Myket Billing/receipt verification و Edge Functions هنوز پیاده‌سازی نشده‌اند.
-- migration دیتابیس، اتصال SDK Flutter یا صفحه‌های UI ثبت‌نام/ورود را به‌تنهایی ایجاد نمی‌کند.
-- کلید publishable در Flutter مجاز است؛ کلید secret/service role فقط سمت سرور.
-- نقش مدیر، خرید و entitlement نباید از کلاینت ساخته یا تغییر داده شوند.
+- فایل‌های صوتی JSON فعلی به `asset://audio/...` اشاره می‌کنند؛ خود فایل‌ها هنوز در Storage بارگذاری نشده‌اند و برایشان audio_assets ساخته نشده است.
+- جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما Myket Billing، receipt verification، restore و Edge Functions هنوز پیاده‌سازی نشده‌اند.
+- migration دیتابیس به‌تنهایی SDK Flutter یا صفحه‌های ثبت‌نام/ورود را به اپ اضافه نمی‌کند.
+- تنظیم Confirm email در Dashboard باید دستی خاموش و با یک ثبت‌نام واقعی تست شود.
+- CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای کار محلی بعدی Supabase CLI نصب و project link شود.
 
 ## قانون قطعی تغییر دیتابیس
-
-1. ابتدا schema و migration history بررسی شود.
+1. schema و migration history بررسی شود.
 2. SQL کامل در migration جدید ذخیره و بازبینی شود.
 3. همان SQL روی پروژه `uayydykiiwydqecussvf` اعمال شود.
-4. بعد از اجرا، schema، RLS، Storage و migration history verify شوند.
+4. schema، RLS، Storage و migration history verify شوند.
 5. migration اعمال‌شده immutable است؛ اصلاح با migration جدید انجام شود.
 6. هیچ secret یا داده واقعی کاربر در migration/seed/README قرار نگیرد.
 
 ## مستندات رسمی
-
 - [Supabase Flutter](https://supabase.com/docs/reference/dart/introduction)
 - [Supabase Auth](https://supabase.com/docs/guides/auth)
 - [Email and password authentication](https://supabase.com/docs/guides/auth/passwords)
