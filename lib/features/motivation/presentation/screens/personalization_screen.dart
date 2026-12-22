@@ -628,3 +628,44 @@ String _fontTitleFa(String family) {
     _ => family,
   };
 }
+
+class _ThemeCardModel {
+  final AppThemeMode mode;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  const _ThemeCardModel({
+    required this.mode,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+  });
+}
+
+const List<_ThemeCardModel> _themeCards = [
+  _ThemeCardModel(
+    mode: AppThemeMode.smart,
+    title: "هوشمند",
+    subtitle: "۹-۱۹ روز / ۱۹-۹ شب",
+    icon: Icons.auto_awesome,
+  ),
+  _ThemeCardModel(
+    mode: AppThemeMode.system,
+    title: "سیستم",
+    subtitle: "طبق تنظیم گوشی",
+    icon: Icons.settings_suggest,
+  ),
+  _ThemeCardModel(
+    mode: AppThemeMode.light,
+    title: "روشن",
+    subtitle: "همیشه روشن",
+    icon: Icons.light_mode,
+  ),
+  _ThemeCardModel(
+    mode: AppThemeMode.dark,
+    title: "تاریک",
+    subtitle: "همیشه تاریک",
+    icon: Icons.dark_mode,
+  ),
+];
