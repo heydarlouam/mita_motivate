@@ -266,13 +266,79 @@ class _CategoryCard extends StatelessWidget {
 class _JourneyCard extends StatelessWidget {
   const _JourneyCard();
 
+  Future<void> _chooseDailyGoal(
+    BuildContext context,
+    UserActivityProvider activity,
+  ) async {
+    const choices = [1, 2, 3, 5, 7, 10, 15, 20];
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                "هدف روزانه‌ات رو انتخاب کن",
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                "تعداد محتواهایی که دوست داری هر روز باز کنی.",
+                style: Theme.of(sheetContext).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 9,
+                runSpacing: 9,
+                children: [
+                  for (final value in choices)
+                    ChoiceChip(
+                      label: Text("$value فعالیت"),
+                      selected: activity.dailyGoal == value,
+                      onSelected: (_) => Navigator.pop(sheetContext, value),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !context.mounted) return;
+
+    final saved = await activity.updateDailyGoal(selected);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? "هدف روزانه روی $selected فعالیت تنظیم شد."
+              : "ذخیره هدف انجام نشد. دوباره تلاش کن.",
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final activity = context.watch<UserActivityProvider>();
     final favorites = context.watch<FavoritesProvider>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final stats = ActivityStats.fromRows(activity.dailyProgress);
+    final stats = ActivityStats.fromRows(
+      activity.dailyProgress,
+      dailyGoal: activity.dailyGoal,
+    );
     final streakLabel = stats.currentStreak >= 90
         ? "90+"
         : stats.currentStreak.toString();
@@ -325,6 +391,12 @@ class _JourneyCard extends StatelessWidget {
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
+                ),
+                IconButton(
+                  tooltip: "تنظیم هدف روزانه",
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.edit_rounded, size: 18),
+                  onPressed: () => _chooseDailyGoal(context, activity),
                 ),
                 const Spacer(),
                 Text(
