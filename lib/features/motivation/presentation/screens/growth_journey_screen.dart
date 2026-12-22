@@ -3,6 +3,7 @@ import "package:mita_motivate/features/motivation/data/models/activity_stats.dar
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:provider/provider.dart";
 import "package:shamsi_date/shamsi_date.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 
 class GrowthJourneyScreen extends StatelessWidget {
   const GrowthJourneyScreen({super.key});
@@ -40,23 +41,31 @@ class GrowthJourneyScreen extends StatelessWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: [
-                    _LevelCard(xp: activity.xpTotal),
+                    MotionEntrance(
+                      delay: const Duration(milliseconds: 40),
+                      child: _LevelCard(xp: activity.xpTotal))),
                     const SizedBox(height: 16),
-                    _GrowthCalendar(rows: activity.dailyProgress),
+                    MotionEntrance(
+                      delay: const Duration(milliseconds: 110),
+                      child: _GrowthCalendar(rows: activity.dailyProgress))),
                     const SizedBox(height: 16),
-                    _ChallengeSection(
+                    MotionEntrance(
+                      delay: const Duration(milliseconds: 180),
+                      child: _ChallengeSection(
                       rows: activity.dailyProgress,
                       playbackRows: activity.playbackHistory,
                       todayCount: stats.todayCount,
                       activeDaysLast7: stats.activeDaysLast7,
-                    ),
+                    ))),
                     const SizedBox(height: 16),
-                    _AchievementSection(
+                    MotionEntrance(
+                      delay: const Duration(milliseconds: 250),
+                      child: _AchievementSection(
                       xp: activity.xpTotal,
                       totalActivities: totalActivities,
                       currentStreak: stats.currentStreak,
                       activeDays: activeDays,
-                    ),
+                    ))),
                   ],
                 ),
               ),
