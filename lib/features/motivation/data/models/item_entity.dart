@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart';
-
 enum CategoryType { quotes, music, mantra }
 
 CategoryType categoryTypeFromId(String id) {
