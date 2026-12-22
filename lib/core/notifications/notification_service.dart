@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -69,7 +70,7 @@ class NotificationService {
       id: _nowPlayingNotificationId,
       title: title,
       body: '${_formatDuration(position)} / ${_formatDuration(duration)}',
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _nowPlayingChannelId, 'پخش صوتی',
           channelDescription: 'نمایش محتوای صوتی در حال پخش',
