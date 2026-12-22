@@ -41,6 +41,9 @@ class MotivationProvider extends ChangeNotifier {
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
 
+  /// Read-only snapshot used by the home screen for its daily featured item.
+  List<ItemEntity> get cachedItems => List<ItemEntity>.unmodifiable(_itemCache.values);
+
   late final StreamSubscription<AuthState> _authSubscription;
   String? _lastUserId;
 
