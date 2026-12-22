@@ -1,30 +1,37 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:mita_motivate/main.dart';
+import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
+import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
- //   await tester.pumpWidget(const MyApp());
+  group('Mita content models', () {
+    test('category maps the Supabase slug to its category type', () {
+      final category = CategoryModel.fromJson({
+        'id': 'music',
+        'title': 'Music',
+        'icon': 'music_note',
+      });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      expect(category.id, 'music');
+      expect(category.type, CategoryType.music);
+      expect(category.icon, 'music_note');
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('quote model preserves the legacy content identifier', () {
+      final quote = QuoteItemModel.fromJson(
+        {
+          'id': 'q1',
+          'title': 'A small step',
+          'content': 'One step at a time.',
+        },
+        categoryId: 'quotes',
+        subcategoryId: 'law_of_attraction',
+      );
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      expect(quote.id, 'q1');
+      expect(quote.categoryType, CategoryType.quotes);
+      expect(quote.subcategoryId, 'law_of_attraction');
+      expect(quote.content, 'One step at a time.');
+    });
   });
 }
