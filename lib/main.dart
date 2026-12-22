@@ -42,7 +42,11 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(
+            navigatorKey: locator<GlobalKey<NavigatorState>>(),
+          ),
+        ),
         Provider<NotificationService>.value(value: locator<NotificationService>()),
         ChangeNotifierProvider.value(value: locator<SettingsProvider>()),
         ChangeNotifierProvider.value(value: locator<MotivationProvider>()),
