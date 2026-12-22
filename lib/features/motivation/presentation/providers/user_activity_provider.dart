@@ -18,6 +18,7 @@ class UserActivityProvider extends ChangeNotifier {
       _userId = nextUserId;
       dailyProgress = const [];
       playbackHistory = const [];
+      contentViews = const [];
       dailyGoal = ActivityStats.defaultDailyGoal;
       xpTotal = 0;
       errorMessage = null;
@@ -39,6 +40,9 @@ class UserActivityProvider extends ChangeNotifier {
   String? errorMessage;
   List<Map<String, dynamic>> dailyProgress = const [];
   List<Map<String, dynamic>> playbackHistory = const [];
+  List<Map<String, dynamic>> contentViews = const [];
+
+  String? get currentUserId => _userId;
 
   bool get isSignedIn => _userId != null;
 
@@ -51,6 +55,9 @@ class UserActivityProvider extends ChangeNotifier {
     try {
       final activityWindowStart = ActivityStats.dateKey(
         DateTime.now().subtract(const Duration(days: 364)),
+      );
+      final recommendationWindowStart = ActivityStats.dateKey(
+        DateTime.now().subtract(const Duration(days: 45)),
       );
       final results = await Future.wait<dynamic>([
         _client
@@ -71,6 +78,13 @@ class UserActivityProvider extends ChangeNotifier {
             .select('daily_goal, xp_total')
             .eq('id', userId)
             .maybeSingle(),
+        _client
+            .from('user_content_views')
+            .select('content_item_id, viewed_on, last_viewed_at, content_items(legacy_key)')
+            .eq('user_id', userId)
+            .gte('viewed_on', recommendationWindowStart)
+            .order('last_viewed_at', ascending: false)
+            .limit(600),
       ]);
       if (_userId != userId) return;
       dailyProgress = (results[0] as List)
@@ -78,6 +92,21 @@ class UserActivityProvider extends ChangeNotifier {
           .toList(growable: false);
       playbackHistory = (results[1] as List)
           .cast<Map<String, dynamic>>()
+          .toList(growable: false);
+      contentViews = (results[3] as List)
+          .whereType<Map<String, dynamic>>()
+          .map((row) {
+            final relation = row['content_items'];
+            final legacyKey = relation is Map
+                ? relation['legacy_key']?.toString()
+                : null;
+            return <String, dynamic>{
+              'item_id': legacyKey,
+              'viewed_on': row['viewed_on'],
+              'last_viewed_at': row['last_viewed_at'],
+            };
+          })
+          .where((row) => row['item_id'] != null)
           .toList(growable: false);
       final profile = results[2] as Map<String, dynamic>?;
       final storedGoal = (profile?['daily_goal'] as num?)?.toInt();
@@ -131,6 +160,16 @@ class UserActivityProvider extends ChangeNotifier {
 
       final now = DateTime.now();
       final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      try {
+        await _client.from('user_content_views').upsert({
+          'user_id': userId,
+          'content_item_id': content['id'],
+          'viewed_on': date,
+          'last_viewed_at': now.toUtc().toIso8601String(),
+        }, onConflict: 'user_id,content_item_id,viewed_on');
+      } catch (_) {
+        // Recommendations are best-effort and must never block content access.
+      }
       final activityType = switch (item) {
         QuoteItemModel _ => 'quote_opened',
         MusicItemModel _ => 'audio_opened',
