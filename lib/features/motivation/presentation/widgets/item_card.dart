@@ -1,22 +1,19 @@
-
+import "dart:ui";
 import "package:flutter/material.dart";
-
-
-
-import 'dart:ui';
-
 
 class ItemCard extends StatefulWidget {
   final String title;
-
+  final String? subtitle;
+  final String? indexLabel;
   final VoidCallback onTap;
   final Widget? trailing;
 
   const ItemCard({
     super.key,
     required this.title,
-
     required this.onTap,
+    this.subtitle,
+    this.indexLabel,
     this.trailing,
   });
 
@@ -32,95 +29,101 @@ class _ItemCardState extends State<ItemCard> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-
     final bgColor = isDark
-        ? Color.alphaBlend(cs.primary.withOpacity(0.08), cs.surface)
-        : Color.alphaBlend(cs.primary.withOpacity(0.04), cs.surface);
-
-    final shadow = isDark
-        ? [
-      BoxShadow(
-        color: Colors.black.withOpacity(0.45),
-        blurRadius: 25,
-        offset: const Offset(0, 12),
-      ),
-    ]
-        : [
-      BoxShadow(
-        color: Colors.black.withOpacity(0.08),
-        blurRadius: 16,
-        offset: const Offset(0, 8),
-      ),
-    ];
+        ? Color.alphaBlend(cs.primary.withOpacity(0.055), cs.surface)
+        : cs.surface;
+    final hasSubtitle = widget.subtitle?.trim().isNotEmpty == true;
 
     return AnimatedScale(
-      scale: _pressed ? 0.98 : 1,
-      duration: const Duration(milliseconds: 120),
+      scale: _pressed ? 0.985 : 1,
+      duration: const Duration(milliseconds: 130),
       curve: Curves.easeOut,
       child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: shadow,
+          borderRadius: BorderRadius.circular(21),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.16 : 0.045),
+              blurRadius: 15,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
         child: Material(
           color: bgColor,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(21),
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onHighlightChanged: (v) => setState(() => _pressed = v),
+            borderRadius: BorderRadius.circular(21),
+            onHighlightChanged: (value) => setState(() => _pressed = value),
             onTap: widget.onTap,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? cs.onSurface.withOpacity(0.08)
-                      : cs.onSurface.withOpacity(0.05),
-                ),
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(color: cs.outlineVariant.withOpacity(0.65)),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Accent vertical line
-                  Container(
-                    width: 4,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      gradient: LinearGradient(
-                        colors: [
-                          cs.primary,
-                          cs.primary.withOpacity(0.5),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
+                  if (widget.indexLabel != null) ...[
+                    Container(
+                      width: 39,
+                      height: 39,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(13),
+                        color: cs.surfaceContainerHighest,
+                      ),
+                      child: Text(
+                        widget.indexLabel!,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: cs.primary,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-
-                  // Text section
+                    const SizedBox(width: 13),
+                  ] else ...[
+                    Container(
+                      width: 4,
+                      height: hasSubtitle ? 48 : 38,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        gradient: LinearGradient(
+                          colors: [cs.primary, cs.primary.withOpacity(0.45)],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           widget.title,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                         ),
-
-
+                        if (hasSubtitle) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            widget.subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              height: 1.5,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-
-                  if (widget.trailing != null) ...[
-                    const SizedBox(width: 12),
-                    widget.trailing!,
-                  ],
+                  const SizedBox(width: 10),
+                  widget.trailing ??
+                      Icon(Icons.arrow_forward_ios_rounded, size: 16, color: cs.onSurfaceVariant),
                 ],
               ),
             ),
