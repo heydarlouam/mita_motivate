@@ -29,5 +29,8 @@ class StorageKeys {
   static const textScale = "settings_text_scale_v1"; // double
   static const fontFamily = "settings_font_family_v1"; // string
   static const motionSlowdown = "settings_motion_slowdown_v1"; // double
+  static const colorPalette = "settings_color_palette_v1";
+  static const customPaletteColor = "settings_custom_palette_color_v1";
+  static const customPaletteTarget = "settings_custom_palette_target_v1";
 
 }
