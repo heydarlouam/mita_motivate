@@ -19,9 +19,59 @@ import "../providers/notifications_provider.dart";
 class PersonalizationScreen extends StatelessWidget {
   const PersonalizationScreen({super.key});
 
+  Future<void> _openSection(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required Widget child,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * 0.88,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+                child: Row(
+                  children: [
+                    Icon(icon, color: Theme.of(sheetContext).colorScheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w900,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  children: [child],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final s = context.watch<SettingsProvider>();
+    final settings = context.watch<SettingsProvider>();
+    final cs = Theme.of(context).colorScheme;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -33,104 +83,278 @@ class PersonalizationScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const _MotionSettingsCard(),
-              const SizedBox(height: 18),
-              const _ColorPaletteSettingsCard(),
-              const SizedBox(height: 18),
-              const Text("تم", style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-
-            SizedBox(
-              height: 96,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _themeCards.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) {
-                  final card = _themeCards[i];
-                  final selected = s.appThemeMode == card.mode;
-
-                  return MotionEntrance(
-                    delay: Duration(milliseconds: 55 * i.clamp(0, 5).toInt()),
-                    child: _ThemeCard(
-                    title: card.title,
-                    subtitle: card.subtitle,
-                    icon: card.icon,
-                    selected: selected,
-                    onTap: () => s.setAppThemeMode(card.mode),
-                  ));
-                },
+              Text(
+                "تنظیمات تجربه Mita",
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
               ),
-            ),
-
-            const SizedBox(height: 8),
-            const Divider(),
-
-            const SizedBox(height: 18),
-            const Text("سایز متن", style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-
-            Row(
-              children: [
-                const Text("کوچک"),
-                Expanded(
-                  child: Slider(
-                    min: 0.85,
-                    max: 1.30,
-                    divisions: 9,
-                    value: s.textScale,
-                    label: s.textScale.toStringAsFixed(2),
-                    onChanged: (v) => s.setTextScale(v),
-                  ),
+              const SizedBox(height: 6),
+              Text(
+                "هر بخش را جداگانه باز کن و مطابق سلیقه‌ات تنظیمش کن.",
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                    ),
+              ),
+              const SizedBox(height: 16),
+              _PersonalizationTile(
+                title: "اعلان‌ها",
+                subtitle: "یادآوری‌ها، زمان‌بندی و مدیریت اعلان‌ها",
+                icon: Icons.notifications_active_outlined,
+                accent: const Color(0xFF3676C8),
+                onTap: () => _openSection(
+                  context,
+                  title: "اعلان‌ها",
+                  icon: Icons.notifications_active_outlined,
+                  child: const _NotificationsSettingsCard(),
                 ),
-                const Text("بزرگ"),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Divider(),
-
-            const SizedBox(height: 18),
-
-            const Text("فونت", style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-
-            SizedBox(
-              height: 96,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: s.availableFonts.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) {
-                  final f = s.availableFonts[i];
-                  final selected = s.fontFamily == f;
-
-                  return _FontCard(
-                    title: _fontTitleFa(f),
-                    family: f,
-                    selected: selected,
-                    onTap: () => s.setFontFamily(f),
-                  );
-                },
               ),
-            ),
-
-            const SizedBox(height: 8),
-            const Text("پیش‌نمایش", style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            const Text("این یک متن نمونه است تا تغییرات را ببینی."),
-            const SizedBox(height: 8),
-            const Divider(),
-
-            const SizedBox(height: 18),
-
-            // ✅ بخش نوتیفیکیشن
-            const _NotificationsSettingsCard(),
-
-            const SizedBox(height: 18),
+              const SizedBox(height: 10),
+              _PersonalizationTile(
+                title: "ظاهر و رنگ‌بندی",
+                subtitle: "پالت‌ها و انتخاب رنگ مستقل برای قسمت‌های برنامه",
+                icon: Icons.palette_outlined,
+                accent: const Color(0xFF8962BE),
+                onTap: () => _openSection(
+                  context,
+                  title: "ظاهر و رنگ‌بندی",
+                  icon: Icons.palette_outlined,
+                  child: const _ColorPaletteSettingsCard(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _PersonalizationTile(
+                title: "تم برنامه",
+                subtitle: "هوشمند، روشن، تاریک یا هماهنگ با سیستم",
+                icon: Icons.dark_mode_outlined,
+                accent: const Color(0xFF43885B),
+                onTap: () => _openSection(
+                  context,
+                  title: "تم برنامه",
+                  icon: Icons.dark_mode_outlined,
+                  child: _ThemeSettingsContent(settings: settings),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _PersonalizationTile(
+                title: "انیمیشن و حرکت",
+                subtitle: "تنظیم سرعت و شدت حرکت‌ها در تمام صفحات",
+                icon: Icons.slow_motion_video_rounded,
+                accent: const Color(0xFFC27A43),
+                onTap: () => _openSection(
+                  context,
+                  title: "انیمیشن و حرکت",
+                  icon: Icons.slow_motion_video_rounded,
+                  child: const _MotionSettingsCard(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              _PersonalizationTile(
+                title: "متن و فونت",
+                subtitle: "اندازه نوشته‌ها، فونت و پیش‌نمایش",
+                icon: Icons.text_fields_rounded,
+                accent: const Color(0xFF328C8C),
+                onTap: () => _openSection(
+                  context,
+                  title: "متن و فونت",
+                  icon: Icons.text_fields_rounded,
+                  child: _TypographySettingsContent(settings: settings),
+                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PersonalizationTile extends StatelessWidget {
+  const _PersonalizationTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: accent),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left_rounded, color: cs.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeSettingsContent extends StatelessWidget {
+  const _ThemeSettingsContent({required this.settings});
+  final SettingsProvider settings;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text("تم موردنظرت را انتخاب کن.", style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          for (final card in _themeCards)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ThemeOptionTile(
+                title: card.title,
+                subtitle: card.subtitle,
+                icon: card.icon,
+                selected: settings.appThemeMode == card.mode,
+                onTap: () => settings.setAppThemeMode(card.mode),
+              ),
+            ),
+        ],
+      );
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  const _ThemeOptionTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      tileColor: selected ? cs.primaryContainer : cs.surfaceContainerLow,
+      leading: Icon(icon, color: selected ? cs.primary : cs.onSurfaceVariant),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+      subtitle: Text(subtitle),
+      trailing: selected ? Icon(Icons.check_circle, color: cs.primary) : null,
+      onTap: onTap,
+    );
+  }
+}
+
+class _TypographySettingsContent extends StatelessWidget {
+  const _TypographySettingsContent({required this.settings});
+  final SettingsProvider settings;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text("اندازه متن", style: TextStyle(fontWeight: FontWeight.w900)),
+          Row(
+            children: [
+              const Text("کوچک"),
+              Expanded(
+                child: Slider(
+                  min: 0.85,
+                  max: 1.30,
+                  divisions: 9,
+                  value: settings.textScale,
+                  label: settings.textScale.toStringAsFixed(2),
+                  onChanged: settings.setTextScale,
+                ),
+              ),
+              const Text("بزرگ"),
+            ],
+          ),
+          const Divider(height: 28),
+          const Text("فونت", style: TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          for (final family in settings.availableFonts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _FontOptionTile(
+                title: _fontTitleFa(family),
+                family: family,
+                selected: settings.fontFamily == family,
+                onTap: () => settings.setFontFamily(family),
+              ),
+            ),
+          const Divider(height: 28),
+          const Text("پیش‌نمایش", style: TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text(
+            "این یک متن نمونه است تا تغییر اندازه و فونت را ببینی.",
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ],
+      );
+}
+
+class _FontOptionTile extends StatelessWidget {
+  const _FontOptionTile({
+    required this.title,
+    required this.family,
+    required this.selected,
+    required this.onTap,
+  });
+  final String title;
+  final String family;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      tileColor: selected ? cs.primaryContainer : cs.surfaceContainerLow,
+      title: Text(title, style: TextStyle(fontFamily: family, fontWeight: FontWeight.w800)),
+      subtitle: Text("نمونه متن فارسی", style: TextStyle(fontFamily: family)),
+      trailing: selected ? Icon(Icons.check_circle, color: cs.primary) : null,
+      onTap: onTap,
     );
   }
 }
