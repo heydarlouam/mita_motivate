@@ -1,4 +1,4 @@
-package com.mita.mita_motivate
+package com.mita.motivate
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
@@ -8,12 +8,22 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "mita_motivate/media_session"
+        private const val MAX_PENDING_MEDIA_EVENTS = 16
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
         private var flutterHandlerReady = false
+        private val pendingMediaEvents = ArrayDeque<Pair<String, Any?>>()
 
         fun dispatchMediaEvent(method: String, arguments: Any?) {
-            mediaEvents?.invokeMethod(method, arguments)
+            val channel = mediaEvents
+            if (channel == null || !flutterHandlerReady) {
+                if (pendingMediaEvents.size >= MAX_PENDING_MEDIA_EVENTS) {
+                    pendingMediaEvents.removeFirst()
+                }
+                pendingMediaEvents.addLast(method to arguments)
+                return
+            }
+            channel.invokeMethod(method, arguments)
         }
     }
 
@@ -54,6 +64,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "markHandlerReady" -> {
                     flutterHandlerReady = true
+                    while (pendingMediaEvents.isNotEmpty()) {
+                        val (method, arguments) = pendingMediaEvents.removeFirst()
+                        mediaControlChannel.invokeMethod(method, arguments)
+                    }
                     result.success(null)
                 }
                 "getPendingItem" -> {
