@@ -1,5 +1,6 @@
 
 
+import 'dart:convert';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 
 class SettingsLocalDataSource {
@@ -36,6 +37,20 @@ class SettingsLocalDataSource {
       storage.setString(StorageKeys.customPaletteColor, value.toString());
   Future<void> saveCustomPaletteTarget(String value) =>
       storage.setString(StorageKeys.customPaletteTarget, value);
+
+  Map<String, int> loadSectionColors() {
+    try {
+      final raw = storage.getString(StorageKeys.sectionColors);
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((key, value) => MapEntry(key, (value as num).toInt()));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> saveSectionColors(Map<String, int> colors) =>
+      storage.setString(StorageKeys.sectionColors, jsonEncode(colors));
 
   double loadMotionSlowdown() {
     final value = storage.getString(StorageKeys.motionSlowdown);
