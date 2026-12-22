@@ -67,13 +67,21 @@ class MyApp extends StatelessWidget {
       child: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
           final font = settingsProvider.mapToThemeFontFamily(settingsProvider.fontFamily);
+          final seed = settingsProvider.paletteSeedColor;
+          final isCustom = settingsProvider.paletteId == "custom";
+          final target = settingsProvider.customPaletteTarget;
+          final lightScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
+          final darkScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
+          ColorScheme applyTarget(ColorScheme scheme) {
+            if (!isCustom || (target != "accent" && target != "all")) return scheme;
+            return scheme.copyWith(primary: seed, secondary: seed, tertiary: seed);
+          }
 
           final lightTheme = ThemeData(
             useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.indigo,
-              brightness: Brightness.light,
-            ),
+            colorScheme: applyTarget(lightScheme),
+            scaffoldBackgroundColor: isCustom && (target == "background" || target == "all") ? seed.withOpacity(0.055) : null,
+            cardColor: isCustom && (target == "surfaces" || target == "all") ? seed.withOpacity(0.10) : null,
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
@@ -89,10 +97,9 @@ class MyApp extends StatelessWidget {
 
           final darkTheme = ThemeData(
             useMaterial3: true,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: Colors.indigo,
-              brightness: Brightness.dark,
-            ),
+            colorScheme: applyTarget(darkScheme),
+            scaffoldBackgroundColor: isCustom && (target == "background" || target == "all") ? seed.withOpacity(0.12) : null,
+            cardColor: isCustom && (target == "surfaces" || target == "all") ? seed.withOpacity(0.18) : null,
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
