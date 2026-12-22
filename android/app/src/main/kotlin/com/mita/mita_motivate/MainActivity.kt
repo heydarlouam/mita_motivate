@@ -1,5 +1,77 @@
 package com.mita.mita_motivate
 
+import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    companion object {
+        private const val CHANNEL = "mita_motivate/media_session"
+        private var mediaEvents: MethodChannel? = null
+        private var pendingItemId: String? = null
+    }
+
+    private lateinit var mediaControlChannel: MethodChannel
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        mediaControlChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CHANNEL
+        )
+        mediaEvents = mediaControlChannel
+        mediaControlChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args == null) {
+                        result.error("invalid_args", "Missing media session data", null)
+                    } else {
+                        NativeMediaSession.update(
+                            applicationContext,
+                            args["itemId"] as? String ?: "",
+                            args["title"] as? String ?: "Mita Motivate",
+                            args["isPlaying"] as? Boolean ?: false,
+                            (args["positionMs"] as? Number)?.toLong() ?: 0L,
+                            (args["durationMs"] as? Number)?.toLong() ?: 0L
+                        )
+                        result.success(null)
+                    }
+                }
+                "release" -> {
+                    NativeMediaSession.release(applicationContext)
+                    result.success(null)
+                }
+                "getPendingItem" -> {
+                    result.success(pendingItemId)
+                    pendingItemId = null
+                }
+                else -> result.notImplemented()
+            }
+        }
+        dispatchLaunchIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchLaunchIntent(intent)
+    }
+
+    private fun dispatchLaunchIntent(intent: Intent?) {
+        val id = intent?.getStringExtra("mita_item_id") ?: return
+        val channel = mediaEvents
+        if (channel == null) {
+            pendingItemId = id
+        } else {
+            channel.invokeMethod("openItem", id)
+        }
+        intent.removeExtra("mita_item_id")
+    }
+
+    override fun onDestroy() {
+        if (mediaEvents === mediaControlChannel) mediaEvents = null
+        super.onDestroy()
+    }
+}
