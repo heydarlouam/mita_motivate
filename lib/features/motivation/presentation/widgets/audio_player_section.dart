@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 
@@ -22,11 +22,13 @@ class AudioPlayerSection extends StatefulWidget {
 }
 
 class _AudioPlayerSectionState extends State<AudioPlayerSection> {
-  late final AudioPlayer _player;
+  late final Player _player;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration>? _durationSubscription;
-  StreamSubscription<PlayerState>? _stateSubscription;
-  StreamSubscription<void>? _completionSubscription;
+  StreamSubscription<bool>? _playingSubscription;
+  StreamSubscription<bool>? _completionSubscription;
+  StreamSubscription<String>? _errorSubscription;
+
   Duration _position = Duration.zero;
   Duration? _duration;
   bool _loading = true;
@@ -41,19 +43,29 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   @override
   void initState() {
     super.initState();
-    _player = AudioPlayer();
-    _positionSubscription = _player.onPositionChanged.listen(_onPosition);
-    _durationSubscription = _player.onDurationChanged.listen((duration) {
-      if (mounted) setState(() => _duration = duration);
+    _player = Player();
+    _positionSubscription = _player.stream.position.listen(_onPosition);
+    _durationSubscription = _player.stream.duration.listen((duration) {
+      if (duration > Duration.zero && mounted) {
+        setState(() => _duration = duration);
+      }
     });
-    _stateSubscription = _player.onPlayerStateChanged.listen((state) {
-      if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
+    _playingSubscription = _player.stream.playing.listen((playing) {
+      if (mounted) setState(() => _isPlaying = playing);
     });
-    _completionSubscription = _player.onPlayerComplete.listen((_) {
+    _completionSubscription = _player.stream.completed.listen((completed) {
+      if (!completed) return;
       _completed = true;
       _position = _duration ?? _position;
       _saveProgress(completed: true, force: true);
       if (mounted) setState(() {});
+    });
+    _errorSubscription = _player.stream.error.listen((message) {
+      if (!mounted || message.isEmpty) return;
+      setState(() {
+        _loading = false;
+        _error = 'پخش فایل صوتی با مشکل مواجه شد.';
+      });
     });
     _prepare();
   }
@@ -71,8 +83,9 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     }
 
     try {
-      await _player.setSource(UrlSource(source));
-      final duration = await _player.getDuration();
+      await _player.open(Media(source), play: false);
+      final stateDuration = _player.state.duration;
+      final duration = stateDuration > Duration.zero ? stateDuration : null;
       final progress = await widget.activityProvider.getPlaybackProgress(
         legacyContentId: widget.item.id,
       );
@@ -143,7 +156,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           await _player.seek(Duration.zero);
           _completed = false;
         }
-        await _player.resume();
+        await _player.play();
       }
     } catch (_) {
       if (!mounted) return;
@@ -166,17 +179,16 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
     final hours = value.inHours;
-    return hours > 0
-        ? '$hours:$minutes:$seconds'
-        : '$minutes:$seconds';
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
   @override
   void dispose() {
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
-    _stateSubscription?.cancel();
+    _playingSubscription?.cancel();
     _completionSubscription?.cancel();
+    _errorSubscription?.cancel();
     if (_hasPlayed) {
       unawaited(_saveProgress(completed: _completed, force: true));
     }
@@ -226,9 +238,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
             const SizedBox(height: 12),
             Text(
               _error!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.error,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: colors.error),
             ),
             if (widget.item.source != null)
               Align(
@@ -274,9 +284,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
               child: FilledButton.tonalIcon(
                 onPressed: _loading ? null : _togglePlayback,
                 icon: Icon(
-                  _isPlaying
-                      ? Icons.pause_rounded
-                      : Icons.play_arrow_rounded,
+                  _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 ),
                 label: Text(_isPlaying ? 'توقف موقت' : 'پخش'),
               ),
