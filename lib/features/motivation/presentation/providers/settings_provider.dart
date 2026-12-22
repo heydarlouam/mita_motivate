@@ -59,21 +59,21 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setAppThemeMode(AppThemeMode mode) async {
     appThemeMode = mode;
-    await _local.saveThemeMode(_modeToString(mode));
     _syncSmartTimer();
     notifyListeners();
+    await _local.saveThemeMode(_modeToString(mode));
   }
 
   Future<void> setTextScale(double scale) async {
     textScale = scale.clamp(0.85, 1.30);
-    await _local.saveTextScale(textScale);
     notifyListeners();
+    await _local.saveTextScale(textScale);
   }
 
   Future<void> setFontFamily(String family) async {
     fontFamily = family;
-    await _local.saveFontFamily(family);
     notifyListeners();
+    await _local.saveFontFamily(family);
   }
 
   /// Updates the global animation speed immediately while the slider moves.
@@ -100,9 +100,9 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> selectPalette(String id) async {
     paletteId = id;
     sectionColors = {};
+    notifyListeners();
     await _local.savePaletteId(id);
     await _local.saveSectionColors(sectionColors);
-    notifyListeners();
   }
 
   Color sectionColor(String section) {
@@ -119,28 +119,28 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> setSectionColor(String section, Color color) async {
     sectionColors = {...sectionColors, section: color.toARGB32()};
-    await _local.saveSectionColors(sectionColors);
     notifyListeners();
+    await _local.saveSectionColors(sectionColors);
   }
 
   Future<void> resetSectionColor(String section) async {
     sectionColors = {...sectionColors}..remove(section);
-    await _local.saveSectionColors(sectionColors);
     notifyListeners();
+    await _local.saveSectionColors(sectionColors);
   }
 
   Future<void> setCustomPaletteColor(Color color) async {
     customPaletteColor = color.toARGB32();
     paletteId = "custom";
+    notifyListeners();
     await _local.saveCustomPaletteColor(customPaletteColor);
     await _local.savePaletteId(paletteId);
-    notifyListeners();
   }
 
   Future<void> setCustomPaletteTarget(String target) async {
     customPaletteTarget = target;
-    await _local.saveCustomPaletteTarget(target);
     notifyListeners();
+    await _local.saveCustomPaletteTarget(target);
   }
 
   ThemeMode get effectiveThemeMode {
