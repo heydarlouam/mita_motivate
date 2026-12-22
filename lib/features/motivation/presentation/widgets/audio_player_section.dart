@@ -70,14 +70,18 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       );
       final wasCompleted = progress?['completed'] == true;
       final savedSeconds = (progress?['position_seconds'] as num?)?.toInt() ?? 0;
-      if (!wasCompleted && savedSeconds > 0) {
-        await _player.seek(Duration(seconds: savedSeconds));
+      final maxSavedSeconds = duration?.inSeconds;
+      final resumeSeconds = maxSavedSeconds == null
+          ? savedSeconds
+          : savedSeconds.clamp(0, maxSavedSeconds);
+      if (!wasCompleted && resumeSeconds > 0) {
+        await _player.seek(Duration(seconds: resumeSeconds));
       }
       if (!mounted) return;
       setState(() {
         _duration = duration;
-        _position = !wasCompleted && savedSeconds > 0
-            ? Duration(seconds: savedSeconds)
+        _position = !wasCompleted && resumeSeconds > 0
+            ? Duration(seconds: resumeSeconds)
             : Duration.zero;
         _completed = wasCompleted;
         _loading = false;
