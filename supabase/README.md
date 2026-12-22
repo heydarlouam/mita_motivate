@@ -36,7 +36,7 @@ supabase/
 - ۱۵ جدول برنامه‌ای در schema `public`
 - ۳ Storage bucket: `public-covers`، `private-audio` و `user-avatars`
 - ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان و منتشرشده
-- ۴۳ policy جدول‌های public
+- ۴۴ policy جدول‌های public
 - trigger ایجاد پروفایل و نقش پیش‌فرض پس از ایجاد auth user نصب شده است.
 - anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
 - کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
