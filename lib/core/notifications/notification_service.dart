@@ -23,11 +23,41 @@ class NotificationService {
 
   bool _initialized = false;
   String? _pendingItemId;
+  Future<void> Function()? _nowPlayingActionHandler;
+  bool _pendingNowPlayingAction = false;
+
+  void setNowPlayingActionHandler(Future<void> Function()? handler) {
+    _nowPlayingActionHandler = handler;
+    if (handler != null && _pendingNowPlayingAction) {
+      _pendingNowPlayingAction = false;
+      unawaited(handler());
+    }
+  }
+
+  Future<void> _handleNotificationResponse(NotificationResponse response) async {
+    if (response.actionId == 'toggle_playback') {
+      final handler = _nowPlayingActionHandler;
+      if (handler == null) {
+        _pendingNowPlayingAction = true;
+      } else {
+        await handler();
+      }
+      return;
+    }
+    await _handleTap(response.payload);
+  }
+
   static const int _nowPlayingNotificationId = 0x4D495441;
   static const String _nowPlayingChannelId = 'mita_now_playing';
 
 
-  Future<void> showNowPlaying({required String itemId, required String title, required bool isPlaying}) async {
+  Future<void> showNowPlaying({
+    required String itemId,
+    required String title,
+    required bool isPlaying,
+    required Duration position,
+    required Duration duration,
+  }) async {
     await ensureInitialized();
     final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     await android?.createNotificationChannel(const AndroidNotificationChannel(
@@ -38,7 +68,7 @@ class NotificationService {
     await _plugin.show(
       id: _nowPlayingNotificationId,
       title: title,
-      body: isPlaying ? 'در حال پخش • برای باز کردن لمس کن' : 'متوقف شده • برای باز کردن لمس کن',
+      body: '${_formatDuration(position)} / ${_formatDuration(duration)}',
       notificationDetails: const NotificationDetails(
         android: AndroidNotificationDetails(
           _nowPlayingChannelId, 'پخش صوتی',
@@ -50,10 +80,29 @@ class NotificationService {
           onlyAlertOnce: true,
           category: AndroidNotificationCategory.transport,
           visibility: NotificationVisibility.public,
+          showProgress: duration > Duration.zero,
+          maxProgress: duration.inSeconds > 0 ? duration.inSeconds : 1,
+          progress: position.inSeconds.clamp(0, duration.inSeconds > 0 ? duration.inSeconds : 1),
+          actions: <AndroidNotificationAction>[
+            AndroidNotificationAction(
+              'toggle_playback',
+              isPlaying ? 'Pause' : 'Play',
+              showsUserInterface: true,
+              cancelNotification: false,
+            ),
+          ],
         ),
       ),
       payload: jsonEncode({'itemId': itemId, 'type': 'now_playing'}),
     );
+  }
+
+  String _formatDuration(Duration value) {
+    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return value.inHours > 0
+        ? '${value.inHours}:$minutes:$seconds'
+        : '$minutes:$seconds';
   }
 
   Future<void> hideNowPlaying() async {
@@ -87,10 +136,7 @@ class NotificationService {
     // );
     await _plugin.initialize(
       settings: initSettings,
-      onDidReceiveNotificationResponse: (resp) async {
-        print('📱 Notification tapped! Payload: ${resp.payload}'); // ✅ این خط باید چاپ بشه
-        await _handleTap(resp.payload);
-      },
+      onDidReceiveNotificationResponse: _handleNotificationResponse,
     );
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -108,7 +154,7 @@ class NotificationService {
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();
     final launchPayload = launchDetails?.notificationResponse?.payload;
     if (launchDetails?.didNotificationLaunchApp == true && launchPayload != null && launchPayload.isNotEmpty) {
-      await _handleTap(launchPayload);
+      await _handleNotificationResponse(launchDetails!.notificationResponse!);
     }
   }
 
