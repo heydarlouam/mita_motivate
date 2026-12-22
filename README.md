@@ -2,7 +2,7 @@
 
 > این سند مرجع فنی پیاده‌سازی Mita است تا توسعه‌دهندگان Flutter، Backend و پنل مدیریت بتوانند معماری، دیتابیس، APIها، امنیت، پرداخت و ترتیب توسعه را بدون حدس‌زدن اجرا کنند.
 >
-> **وضعیت:** این سند مشخصات هدف و برنامه اجرایی است، نه ادعای پیاده‌سازی‌شدن بک‌اند. در زمان نگارش، اپ فعلی از JSON محلی استفاده می‌کند. این تغییر فقط مستندات را به‌روزرسانی می‌کند و هیچ migration یا قابلیت اجرایی Supabase ایجاد نمی‌کند.
+> **وضعیت:** این سند مشخصات هدف و برنامه اجرایی است، نه ادعای پیاده‌سازی‌شدن بک‌اند. اپ فعلی از Supabase برای کاتالوگ و حساب کاربری استفاده می‌کند و JSONها fallback آفلاین هستند. وضعیت migrationهای اجرایی در `supabase/README.md` ثبت شده است.
 
 ## 1. هدف محصول و تصمیم‌های قطعی
 
@@ -58,7 +58,7 @@ Supabase Project
   |-- Realtime
   |-- scheduled jobs / external scheduler where required
 
-Admin Web App
+Admin Web App (separate repository)
   |-- Supabase Auth (admin accounts)
   |-- Admin Edge Functions for privileged operations
   |-- Database + Storage through controlled access
@@ -111,7 +111,16 @@ lib/features/motivation/
 
 مدل‌های فعلی سه نوع محتوا را می‌شناسند: quote، music و mantra. آیتم صوتی فیلدهایی مانند durationSec و source دارد. دیتاسورس فعلی MotivationLocalDataSource داده‌ها را با rootBundle از assets/data/motivation.json می‌خواند و cache می‌کند. فایل‌های JSON جداگانه نیز وجود دارند. در pubspec فعلی فقط assets/data/motivation.json ثبت شده است.
 
-### 3.1 قانون مهاجرت
+### 3.1 وضعیت پیاده‌سازی فعلی اپ کاربران
+
+- Supabase Flutter در `main.dart` مقداردهی می‌شود؛ URL و publishable key قابلیت override در زمان build دارند.
+- ورود/ثبت‌نام ایمیل و رمز عبور، خروج، بازیابی رمز و صفحه حساب کاربری پیاده‌سازی شده‌اند.
+- کاتالوگ منتشرشده از Supabase خوانده می‌شود و در صورت خطا JSON محلی fallback است.
+- علاقه‌مندی مهمان محلی است و پس از ورود به جدول `favorites` همگام می‌شود.
+- بخش مدیر در این اپ وجود ندارد و در مخزن جداگانه ساخته می‌شود.
+- فایل‌های صوتی و خرید Myket هنوز نیازمند تکمیل زیرساخت و تست عملی هستند.
+
+### 3.2 قانون مهاجرت
 
 - UI و تجربه کاربری موجود بدون نیاز محصولی بازطراحی نشود.
 - مدل‌های Domain تا حد امکان پایدار بمانند؛ mapping ردیف‌های Supabase به Entityهای فعلی در Data Model/Mapper انجام شود.
