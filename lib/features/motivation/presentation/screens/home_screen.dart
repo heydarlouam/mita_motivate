@@ -8,6 +8,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/favorit
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/growth_journey_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/activity_week_chart.dart";
@@ -441,6 +442,30 @@ class _JourneyCard extends StatelessWidget {
                   child: _Metric(
                     value: stats.activeDaysLast7.toString(),
                     label: "روز فعال در ۷ روز",
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: _Metric(
+                    value: activity.xpTotal.toString(),
+                    label: "امتیاز رشد XP",
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const GrowthJourneyScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.explore_rounded, size: 18),
+                    label: const Text("مسیر رشد من"),
                   ),
                 ),
               ],
