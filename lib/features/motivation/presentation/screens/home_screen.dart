@@ -118,7 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _DailyQuoteCard(
                   item: recommendation.item,
                   sourceLabel: recommendation.reason,
-                ))),
+                )),
               ],
               const SizedBox(height: 26),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
