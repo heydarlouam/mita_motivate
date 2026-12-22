@@ -48,8 +48,18 @@ class NotificationService {
     await _handleTap(response.payload);
   }
 
-  static const int _nowPlayingNotificationId = 0x4D495441;
-  static const String _nowPlayingChannelId = 'mita_now_playing';
+  static const MethodChannel _mediaChannel = MethodChannel('mita_motivate/media_session');
+  Future<void> Function(Duration)? _nowPlayingSeekHandler;
+  Duration? _pendingSeekPosition;
+
+  void setNowPlayingSeekHandler(Future<void> Function(Duration)? handler) {
+    _nowPlayingSeekHandler = handler;
+    final pending = _pendingSeekPosition;
+    if (handler != null && pending != null) {
+      _pendingSeekPosition = null;
+      unawaited(handler(pending));
+    }
+  }
 
 
   Future<void> showNowPlaying({
@@ -60,40 +70,19 @@ class NotificationService {
     required Duration duration,
   }) async {
     await ensureInitialized();
-    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    await android?.createNotificationChannel(const AndroidNotificationChannel(
-      _nowPlayingChannelId, 'پخش صوتی',
-      description: 'نمایش محتوای صوتی در حال پخش',
-      importance: Importance.low,
-    ));
-    await _plugin.show(
-      id: _nowPlayingNotificationId,
-      title: title,
-      body: 'Mita Motivate  •  ${_formatDuration(position)} / ${_formatDuration(duration)}',
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          _nowPlayingChannelId, 'پخش صوتی',
-          channelDescription: 'نمایش محتوای صوتی در حال پخش',
-          importance: Importance.low,
-          priority: Priority.low,
-          ongoing: true,
-          autoCancel: false,
-          onlyAlertOnce: true,
-          category: AndroidNotificationCategory.transport,
-          visibility: NotificationVisibility.public,
-          styleInformation: const MediaStyleInformation(),
-          actions: <AndroidNotificationAction>[
-            AndroidNotificationAction(
-              'toggle_playback',
-              isPlaying ? 'Pause' : 'Play',
-              showsUserInterface: true,
-              cancelNotification: false,
-            ),
-          ],
-        ),
-      ),
-      payload: jsonEncode({'itemId': itemId, 'type': 'now_playing'}),
-    );
+    try {
+      await _mediaChannel.invokeMethod<void>('update', {
+        'itemId': itemId,
+        'title': title,
+        'isPlaying': isPlaying,
+        'positionMs': position.inMilliseconds,
+        'durationMs': duration.inMilliseconds,
+      });
+    } on PlatformException catch (error) {
+      debugPrint('Native media session update failed: ${error.code}');
+    } on MissingPluginException {
+      debugPrint('Native media session channel is unavailable on this platform.');
+    }
   }
 
   String _formatDuration(Duration value) {
@@ -105,7 +94,13 @@ class NotificationService {
   }
 
   Future<void> hideNowPlaying() async {
-    await _plugin.cancel(id: _nowPlayingNotificationId);
+    try {
+      await _mediaChannel.invokeMethod<void>('release');
+    } on PlatformException catch (error) {
+      debugPrint('Native media session release failed: ${error.code}');
+    } on MissingPluginException {
+      // The native Android channel is unavailable on non-Android platforms.
+    }
   }
 
   Future<void> openPendingNotification() async {
@@ -117,6 +112,35 @@ class NotificationService {
 
   Future<void> _init() async {
     if (_initialized) return;
+
+    _mediaChannel.setMethodCallHandler((call) async {
+      switch (call.method) {
+        case 'togglePlayback':
+          final handler = _nowPlayingActionHandler;
+          if (handler == null) {
+            _pendingNowPlayingAction = true;
+          } else {
+            await handler();
+          }
+          return;
+        case 'seekTo':
+          final milliseconds = (call.arguments as num?)?.toInt() ?? 0;
+          final handler = _nowPlayingSeekHandler;
+          final position = Duration(milliseconds: milliseconds);
+          if (handler == null) {
+            _pendingSeekPosition = position;
+          } else {
+            await handler(position);
+          }
+          return;
+        case 'openItem':
+          final itemId = call.arguments as String?;
+          if (itemId != null && itemId.isNotEmpty) {
+            await _openItem(itemId);
+          }
+          return;
+      }
+    });
 
     tz.initializeTimeZones();
 
@@ -150,6 +174,16 @@ class NotificationService {
     );
 
     _initialized = true;
+    try {
+      final pendingItemId = await _mediaChannel.invokeMethod<String>('getPendingItem');
+      if (pendingItemId != null && pendingItemId.isNotEmpty) {
+        await _openItem(pendingItemId);
+      }
+    } on PlatformException {
+      // Native media channel may not be available on non-Android platforms.
+    } on MissingPluginException {
+      // Native media channel may not be available on non-Android platforms.
+    }
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();
     final launchPayload = launchDetails?.notificationResponse?.payload;
     if (launchDetails?.didNotificationLaunchApp == true && launchPayload != null && launchPayload.isNotEmpty) {
