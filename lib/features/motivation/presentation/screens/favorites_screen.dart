@@ -56,7 +56,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     final it = filtered[index];
                     return MotionEntrance(
                       delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
-                      child: return ItemCard(
+                      child: ItemCard(
                       title: it.title,
                       trailing: Icon(
                         fav.isFavorite(it.id)
@@ -77,7 +77,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               .clearSelectedItem();
                         }
                       },
-                    )));
+                    ));
                   },
                 ),
               ),
