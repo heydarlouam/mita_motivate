@@ -177,7 +177,7 @@ class PersonalizedRecommendationEngine {
         timeScore * 0.10;
   }
 
-  static double _exposure(
+  static int _exposure(
     ItemEntity item,
     Map<String, int> categoryViews,
     Map<String, int> subcategoryViews,
