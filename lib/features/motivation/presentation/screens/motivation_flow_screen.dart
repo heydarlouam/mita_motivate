@@ -6,6 +6,7 @@ import "package:mita_motivate/features/motivation/data/models/music_item_model.d
 import "package:mita_motivate/features/motivation/data/models/quote_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/screen_skeletons.dart";
 import "package:provider/provider.dart";
@@ -310,6 +311,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Widget _itemsView(MotivationProvider p) {
+    final favorites = context.watch<FavoritesProvider>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final selected = _selectedSub;
@@ -438,6 +440,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                   number: index + 1,
                   title: item.title,
                   preview: item.content,
+                  isFavorite: favorites.isFavorite(item.id),
                   onTap: () => ItemDetailSheet.show(context, itemId: item.id),
                 ),
               ),
@@ -568,12 +571,14 @@ class _CollectionItemTile extends StatelessWidget {
   final int number;
   final String title;
   final String preview;
+  final bool isFavorite;
   final VoidCallback onTap;
 
   const _CollectionItemTile({
     required this.number,
     required this.title,
     required this.preview,
+    required this.isFavorite,
     required this.onTap,
   });
 
@@ -654,6 +659,23 @@ class _CollectionItemTile extends StatelessWidget {
                   ],
                 ),
               ),
+              if (isFavorite) ...[
+                const SizedBox(width: 10),
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: Colors.red.withValues(alpha: 0.10),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.favorite_rounded,
+                    color: Colors.redAccent,
+                    size: 19,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
