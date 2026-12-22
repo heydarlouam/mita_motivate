@@ -7,6 +7,7 @@ import "package:mita_motivate/features/motivation/data/models/quote_item_model.d
 import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 
 import "../providers/motivation_provider.dart";
 
@@ -171,11 +172,30 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       );
     }
 
-    return switch (_step) {
-      _Step.subcategories => _subcategoriesView(p),
-      _Step.items => _itemsView(p),
-      _Step.detail => _detailView(p),
-    };
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      reverseDuration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.025, 0),
+            end: Offset.zero,
+          ).animate(animation),
+          child: child,
+        ),
+      ),
+      child: KeyedSubtree(
+        key: ValueKey(_step),
+        child: switch (_step) {
+          _Step.subcategories => _subcategoriesView(p),
+          _Step.items => _itemsView(p),
+          _Step.detail => _detailView(p),
+        },
+      ),
+    );
   }
 
   Widget _subcategoriesView(MotivationProvider p) {
