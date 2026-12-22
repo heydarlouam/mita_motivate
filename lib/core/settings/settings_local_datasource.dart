@@ -24,6 +24,19 @@ class SettingsLocalDataSource {
     return storage.getString(StorageKeys.fontFamily) ?? "vazir"; // دیفالت وزیر
   }
 
+  String loadPaletteId() => storage.getString(StorageKeys.colorPalette) ?? "classic";
+  int loadCustomPaletteColor() => int.tryParse(
+      storage.getString(StorageKeys.customPaletteColor) ?? "") ?? 0xFF3F51B5;
+  String loadCustomPaletteTarget() =>
+      storage.getString(StorageKeys.customPaletteTarget) ?? "accent";
+
+  Future<void> savePaletteId(String value) =>
+      storage.setString(StorageKeys.colorPalette, value);
+  Future<void> saveCustomPaletteColor(int value) =>
+      storage.setString(StorageKeys.customPaletteColor, value.toString());
+  Future<void> saveCustomPaletteTarget(String value) =>
+      storage.setString(StorageKeys.customPaletteTarget, value);
+
   double loadMotionSlowdown() {
     final value = storage.getString(StorageKeys.motionSlowdown);
     final parsed = double.tryParse(value ?? "");
