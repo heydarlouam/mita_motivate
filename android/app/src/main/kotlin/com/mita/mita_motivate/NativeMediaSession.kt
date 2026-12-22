@@ -90,7 +90,7 @@ object NativeMediaSession {
             .setContentIntent(contentIntent)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_TRANSPORT)
-            .setOngoing(playing)
+            .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .addAction(
