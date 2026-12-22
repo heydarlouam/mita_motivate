@@ -31,6 +31,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   bool _seeking = false;
   String? _error;
   DateTime _lastProgressSave = DateTime.fromMillisecondsSinceEpoch(0);
+  int _lastSavedPositionSeconds = 0;
   bool _completed = false;
 
   @override
@@ -43,8 +44,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         _completed = true;
         _position = _duration ?? _position;
         _saveProgress(completed: true, force: true);
-        if (mounted) setState(() {});
       }
+      if (mounted) setState(() {});
     });
     _prepare();
   }
@@ -82,7 +83,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     if (!_seeking) {
       setState(() => _position = value);
     }
-    if (value.inSeconds - _lastProgressSave.inSeconds >= 15) {
+    if (value.inSeconds - _lastSavedPositionSeconds >= 15) {
       _saveProgress(completed: false);
     }
   }
@@ -97,6 +98,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       return;
     }
     _lastProgressSave = DateTime.now();
+    _lastSavedPositionSeconds = _position.inSeconds;
     await widget.activityProvider.savePlaybackProgress(
       legacyContentId: widget.item.id,
       positionSeconds: _position.inSeconds,
