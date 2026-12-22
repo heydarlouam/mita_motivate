@@ -70,7 +70,6 @@ class PersonalizationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
     final cs = Theme.of(context).colorScheme;
 
     return Directionality(
