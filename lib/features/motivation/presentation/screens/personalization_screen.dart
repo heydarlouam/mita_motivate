@@ -132,7 +132,7 @@ class PersonalizationScreen extends StatelessWidget {
                   context,
                   title: "تم برنامه",
                   icon: Icons.dark_mode_outlined,
-                  child: _ThemeSettingsContent(settings: settings),
+                  child: const _ThemeSettingsContent(),
                 ),
               ),
               const SizedBox(height: 10),
@@ -158,7 +158,7 @@ class PersonalizationScreen extends StatelessWidget {
                   context,
                   title: "متن و فونت",
                   icon: Icons.text_fields_rounded,
-                  child: _TypographySettingsContent(settings: settings),
+                  child: const _TypographySettingsContent(),
                 ),
               ),
             ],
@@ -231,11 +231,12 @@ class _PersonalizationTile extends StatelessWidget {
 }
 
 class _ThemeSettingsContent extends StatelessWidget {
-  const _ThemeSettingsContent({required this.settings});
-  final SettingsProvider settings;
+  const _ThemeSettingsContent();
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text("تم موردنظرت را انتخاب کن.", style: TextStyle(fontWeight: FontWeight.w700)),
@@ -253,6 +254,7 @@ class _ThemeSettingsContent extends StatelessWidget {
             ),
         ],
       );
+  }
 }
 
 class _ThemeOptionTile extends StatelessWidget {
@@ -285,8 +287,7 @@ class _ThemeOptionTile extends StatelessWidget {
 }
 
 class _TypographySettingsContent extends StatelessWidget {
-  const _TypographySettingsContent({required this.settings});
-  final SettingsProvider settings;
+  const _TypographySettingsContent();
 
   @override
   Widget build(BuildContext context) {
