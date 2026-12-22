@@ -7,6 +7,7 @@ import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/settings/settings_local_datasource.dart";
+import "package:mita_motivate/core/navigation/motion_timing.dart";
 
 
 enum AppThemeMode { system, light, dark, smart }
@@ -19,6 +20,7 @@ class SettingsProvider extends ChangeNotifier {
   AppThemeMode appThemeMode = AppThemeMode.system;
   double textScale = 1.0;
   String fontFamily = "vazir";
+  double motionSlowdown = 1.0;
 
   Timer? _smartTimer;
 
@@ -38,6 +40,8 @@ class SettingsProvider extends ChangeNotifier {
 
     textScale = _local.loadTextScale().clamp(0.85, 1.30);
     fontFamily = _local.loadFontFamily();
+    motionSlowdown = _local.loadMotionSlowdown();
+    MotionTiming.scale = motionSlowdown;
 
     isReady = true;
 
@@ -62,6 +66,19 @@ class SettingsProvider extends ChangeNotifier {
     fontFamily = family;
     await _local.saveFontFamily(family);
     notifyListeners();
+  }
+
+  /// Updates the global animation speed immediately while the slider moves.
+  void previewMotionSlowdown(double value) {
+    motionSlowdown = value.clamp(0.7, 2.0).toDouble();
+    MotionTiming.scale = motionSlowdown;
+    notifyListeners();
+  }
+
+  /// Persists the selected global animation speed on the device.
+  Future<void> setMotionSlowdown(double value) async {
+    previewMotionSlowdown(value);
+    await _local.saveMotionSlowdown(motionSlowdown);
   }
 
   ThemeMode get effectiveThemeMode {
