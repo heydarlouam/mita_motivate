@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion_timing.dart';
 
 /// Shared slower route transition used by app-wide page navigation.
 class SlowMaterialPageRoute<T> extends MaterialPageRoute<T> {
@@ -10,8 +11,10 @@ class SlowMaterialPageRoute<T> extends MaterialPageRoute<T> {
   });
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 620);
+  Duration get transitionDuration =>
+      Duration(milliseconds: MotionTiming.milliseconds(620));
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 480);
+  Duration get reverseTransitionDuration =>
+      Duration(milliseconds: MotionTiming.milliseconds(480));
 }
