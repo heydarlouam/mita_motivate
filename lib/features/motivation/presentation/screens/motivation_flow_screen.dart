@@ -221,31 +221,41 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 border: Border.all(color: cs.outlineVariant.withOpacity(0.55)),
               ),
               child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: cs.surface,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Icon(_categoryIcon, size: 29, color: cs.primary),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Icon(_categoryIcon, size: 29, color: cs.primary),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.category.title,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          _categoryDescription,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.65,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(widget.category.title,
-                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 7),
-                    Text(_categoryDescription,
-                        style: theme.textTheme.bodyMedium?.copyWith(height: 1.65, color: cs.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-              ],
             ),
           ),
         ),
