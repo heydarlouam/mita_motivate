@@ -21,7 +21,20 @@ class SettingsLocalDataSource {
   }
 
   String loadFontFamily() {
-    return storage.getString(StorageKeys.fontFamily) ?? "vazir"; // ✅ دیفالت وزیر
+    return storage.getString(StorageKeys.fontFamily) ?? "vazir"; // دیفالت وزیر
+  }
+
+  double loadMotionSlowdown() {
+    final value = storage.getString(StorageKeys.motionSlowdown);
+    final parsed = double.tryParse(value ?? "");
+    return (parsed ?? 1.0).clamp(0.7, 2.0).toDouble();
+  }
+
+  Future<void> saveMotionSlowdown(double value) {
+    return storage.setString(
+      StorageKeys.motionSlowdown,
+      value.toStringAsFixed(1),
+    );
   }
 
 
