@@ -73,7 +73,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     setState(() {
       _step = _Step.subcategories;
       _selectedSub = null;
-      _selectedItem = null;
       _isLoadingStep = false;
     });
   }
@@ -85,7 +84,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     setState(() {
       _selectedSub = sub;
       _step = _Step.items;
-      _selectedItem = null;
       _isLoadingStep = false;
     });
   }
@@ -98,7 +96,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     if (_step == _Step.items) {
       setState(() {
         _step = _Step.subcategories;
-        _selectedItem = null;
       });
       return false;
     }
@@ -417,7 +414,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 OutlinedButton.icon(
                   onPressed: () => setState(() {
                     _step = _Step.subcategories;
-                    _selectedItem = null;
                   }),
                   icon: const Icon(Icons.arrow_forward_rounded),
                   label: const Text("بازگشت به موضوع‌ها"),
