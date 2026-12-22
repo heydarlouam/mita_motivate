@@ -1,6 +1,7 @@
 
 
 import "package:flutter/material.dart";
+import "core/navigation/slow_material_page_route.dart";
 import "package:media_kit/media_kit.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
 import "features/auth/presentation/providers/auth_provider.dart";
@@ -51,7 +52,7 @@ class MyApp extends StatelessWidget {
           create: (_) => AuthProvider(
             onPasswordRecovery: () {
               locator<GlobalKey<NavigatorState>>().currentState?.push(
-                MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
+                SlowMaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
               );
             },
           ),
