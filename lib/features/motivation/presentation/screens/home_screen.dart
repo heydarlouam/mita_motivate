@@ -108,7 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
             children: [
-              _welcome(theme),
               if (recommendation != null) ...[
                 const SizedBox(height: 24),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
@@ -143,34 +142,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _welcome(ThemeData theme) {
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12 ? "صبح بخیر" : hour < 17 ? "روز بخیر" : "عصر بخیر";
-    final message = hour < 12 ? "امروز را با یک فکر خوب شروع کن."
-        : hour < 17 ? "چند لحظه مکث کن و به خودت فرصت بده."
-        : "امروز هر طور که گذشت، برای آرامش وقت هست.";
-    final cs = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
-          colors: [cs.primaryContainer, cs.secondaryContainer.withOpacity(0.75)]),
-      ),
-      child: Row(children: [
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text("یک مکث برای خودت", style: theme.textTheme.labelLarge?.copyWith(color: cs.onPrimaryContainer.withOpacity(0.8), fontWeight: FontWeight.w700)),
-          const SizedBox(height: 8),
-          Text(greeting + " ✨", style: theme.textTheme.headlineSmall?.copyWith(color: cs.onPrimaryContainer, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 7),
-          Text(message, style: theme.textTheme.bodyMedium?.copyWith(color: cs.onPrimaryContainer, height: 1.55)),
-        ])),
-        const SizedBox(width: 12),
-        Container(width: 58, height: 58, decoration: BoxDecoration(color: cs.surface.withOpacity(0.55), shape: BoxShape.circle),
-          child: Icon(Icons.spa_rounded, size: 31, color: cs.onPrimaryContainer)),
-      ]),
-    );
-  }
 
   Widget _heading(String title, String eyebrow) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(eyebrow, style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.3, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
