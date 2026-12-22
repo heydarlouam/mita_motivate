@@ -97,7 +97,6 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
       return const Center(child: Text("جزئیات یافت نشد."));
     }
 
-    final theme = Theme.of(context);
 
     final header = switch (item) {
       QuoteItemModel _ => "جمله انگیزشی",
