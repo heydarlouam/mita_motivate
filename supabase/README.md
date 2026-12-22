@@ -42,7 +42,7 @@ supabase/
 ### وضعیت تأییدشده پس از اجرا
 - ۱۷ جدول برنامه‌ای در schema `public`
 - ۳ Storage bucket: `public-covers`، `private-audio` و `user-avatars`
-- ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان و منتشرشده
+- ۳ دسته، ۷ زیردسته و ۲۵ محتوای رایگان و منتشرشده (۱۳ quote، ۱۰ mantra و ۲ audio)
 - ۴۷ policy در schema `public` و ۱۲ policy برای Storage
 - trigger ایجاد پروفایل و نقش پیش‌فرض پس از ایجاد auth user نصب شده است.
 - anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
