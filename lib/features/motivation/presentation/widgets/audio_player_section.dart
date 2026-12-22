@@ -35,7 +35,6 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   bool _seeking = false;
   String? _error;
   DateTime _lastProgressSave = DateTime.fromMillisecondsSinceEpoch(0);
-  int _lastSavedPositionSeconds = 0;
   bool _completed = false;
   bool _hasPlayed = false;
   bool _isPlaying = false;
@@ -85,7 +84,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     try {
       await _player.open(Media(source), play: false);
       final stateDuration = _player.state.duration;
-      final duration = stateDuration > Duration.zero ? stateDuration : null;
+      final duration = stateDuration > Duration.zero
+          ? stateDuration
+          : (widget.item.durationSec != null && widget.item.durationSec! > 0
+              ? Duration(seconds: widget.item.durationSec!)
+              : null);
       final progress = await widget.activityProvider.getPlaybackProgress(
         legacyContentId: widget.item.id,
       );
@@ -97,13 +100,15 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           : savedSeconds.clamp(0, maxSavedSeconds);
       if (!wasCompleted && resumeSeconds > 0) {
         await _player.seek(Duration(seconds: resumeSeconds));
+      } else if (wasCompleted && duration != null) {
+        await _player.seek(duration);
       }
       if (!mounted) return;
       setState(() {
         _duration = duration;
-        _position = !wasCompleted && resumeSeconds > 0
-            ? Duration(seconds: resumeSeconds)
-            : Duration.zero;
+        _position = wasCompleted && duration != null
+            ? duration
+            : Duration(seconds: resumeSeconds);
         _completed = wasCompleted;
         _loading = false;
       });
@@ -121,8 +126,13 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     if (!_seeking) {
       setState(() => _position = value);
     }
-    if (value.inSeconds - _lastSavedPositionSeconds >= 15) {
-      _saveProgress(completed: false);
+    // Use elapsed wall-clock time rather than position delta: seeking backwards
+    // must not prevent subsequent periodic progress saves.
+    if (_hasPlayed &&
+        _isPlaying &&
+        DateTime.now().difference(_lastProgressSave) >=
+            const Duration(seconds: 15)) {
+      unawaited(_saveProgress(completed: false));
     }
   }
 
@@ -136,7 +146,6 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       return;
     }
     _lastProgressSave = DateTime.now();
-    _lastSavedPositionSeconds = _position.inSeconds;
     await widget.activityProvider.savePlaybackProgress(
       legacyContentId: widget.item.id,
       positionSeconds: _position.inSeconds,
@@ -167,7 +176,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   }
 
   Future<void> _seek(double seconds) async {
-    final target = Duration(seconds: seconds.round());
+    final requestedSeconds = seconds.round().clamp(0, _duration?.inSeconds ?? seconds.round());
+    final target = Duration(seconds: requestedSeconds);
     await _player.seek(target);
     _position = target;
     _seeking = false;
