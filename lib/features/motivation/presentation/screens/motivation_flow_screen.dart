@@ -208,14 +208,19 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
+        Material(
+          color: cs.surfaceContainerHighest.withOpacity(0.58),
+          borderRadius: BorderRadius.circular(26),
+          child: InkWell(
             borderRadius: BorderRadius.circular(26),
-            color: cs.surfaceContainerHighest.withOpacity(0.58),
-            border: Border.all(color: cs.outlineVariant.withOpacity(0.55)),
-          ),
-          child: Row(
+            onTap: () => Navigator.of(context).pop(),
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: cs.outlineVariant.withOpacity(0.55)),
+              ),
+              child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
@@ -240,7 +245,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                   ],
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 26),
