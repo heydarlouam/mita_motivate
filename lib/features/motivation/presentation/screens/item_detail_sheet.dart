@@ -4,6 +4,7 @@ import "dart:ui";
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/audio_player_section.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
@@ -151,19 +152,9 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
                 if (item is MusicItemModel)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: _MetaRow(
-                      items: [
-                        _MetaChip(
-                          label: "مدت",
-                          value: "${item.durationSec ?? "-"} ثانیه",
-                        ),
-                        _MetaChip(
-                          label: "فایل صوتی",
-                          value: item.source == null
-                              ? "هنوز بارگذاری نشده"
-                              : "آماده پخش",
-                        ),
-                      ],
+                    child: AudioPlayerSection(
+                      item: item,
+                      activityProvider: context.read<UserActivityProvider>(),
                     ),
                   ),
 
