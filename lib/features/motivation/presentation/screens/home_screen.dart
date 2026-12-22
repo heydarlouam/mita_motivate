@@ -10,6 +10,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/user_ac
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/activity_week_chart.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
 
@@ -444,6 +445,8 @@ class _JourneyCard extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 22),
+            ActivityWeekChart(rows: activity.dailyProgress),
           ] else ...[
             const SizedBox(height: 12),
             Text(
