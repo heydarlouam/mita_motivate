@@ -52,7 +52,7 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted || _loaded) return;
       _loaded = true;
       final motivation = context.read<MotivationProvider>();
