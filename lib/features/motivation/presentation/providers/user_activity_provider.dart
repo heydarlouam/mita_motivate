@@ -19,6 +19,7 @@ class UserActivityProvider extends ChangeNotifier {
       dailyProgress = const [];
       playbackHistory = const [];
       dailyGoal = ActivityStats.defaultDailyGoal;
+      xpTotal = 0;
       errorMessage = null;
       isLoading = false;
       notifyListeners();
@@ -34,6 +35,7 @@ class UserActivityProvider extends ChangeNotifier {
 
   bool isLoading = false;
   int dailyGoal = ActivityStats.defaultDailyGoal;
+  int xpTotal = 0;
   String? errorMessage;
   List<Map<String, dynamic>> dailyProgress = const [];
   List<Map<String, dynamic>> playbackHistory = const [];
@@ -48,7 +50,7 @@ class UserActivityProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final activityWindowStart = ActivityStats.dateKey(
-        DateTime.now().subtract(const Duration(days: 89)),
+        DateTime.now().subtract(const Duration(days: 364)),
       );
       final results = await Future.wait<dynamic>([
         _client
@@ -57,7 +59,7 @@ class UserActivityProvider extends ChangeNotifier {
             .eq('user_id', userId)
             .gte('progress_date', activityWindowStart)
             .order('progress_date', ascending: false)
-            .limit(400),
+            .limit(1200),
         _client
             .from('playback_history')
             .select('id, content_item_id, position_seconds, completed, last_played_at, content_items(title, legacy_key, content_type)')
@@ -66,7 +68,7 @@ class UserActivityProvider extends ChangeNotifier {
             .limit(50),
         _client
             .from('profiles')
-            .select('daily_goal')
+            .select('daily_goal, xp_total')
             .eq('id', userId)
             .maybeSingle(),
       ]);
@@ -82,6 +84,7 @@ class UserActivityProvider extends ChangeNotifier {
       dailyGoal = storedGoal != null && storedGoal >= 1 && storedGoal <= 20
           ? storedGoal
           : ActivityStats.defaultDailyGoal;
+      xpTotal = (profile?['xp_total'] as num?)?.toInt() ?? 0;
     } catch (_) {
       errorMessage = 'دریافت سابقه فعالیت انجام نشد. اتصال اینترنت را بررسی کنید.';
     } finally {
