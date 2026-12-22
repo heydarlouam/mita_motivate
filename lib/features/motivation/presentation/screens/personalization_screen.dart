@@ -5,6 +5,7 @@ import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 
 import "../providers/settings_provider.dart";
+import "../widgets/motion_entrance.dart";
 
 
 import "package:uuid/uuid.dart";
@@ -42,13 +43,15 @@ class PersonalizationScreen extends StatelessWidget {
                   final card = _themeCards[i];
                   final selected = s.appThemeMode == card.mode;
 
-                  return _ThemeCard(
+                  return MotionEntrance(
+                    delay: Duration(milliseconds: 55 * i.clamp(0, 5).toInt()),
+                    child: return _ThemeCard(
                     title: card.title,
                     subtitle: card.subtitle,
                     icon: card.icon,
                     selected: selected,
                     onTap: () => s.setAppThemeMode(card.mode),
-                  );
+                  )));
                 },
               ),
             ),
