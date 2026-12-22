@@ -67,21 +67,33 @@ class MyApp extends StatelessWidget {
       child: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
           final font = settingsProvider.mapToThemeFontFamily(settingsProvider.fontFamily);
-          final seed = settingsProvider.paletteSeedColor;
-          final isCustom = settingsProvider.paletteId == "custom";
-          final target = settingsProvider.customPaletteTarget;
-          final lightScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
-          final darkScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
-          ColorScheme applyTarget(ColorScheme scheme) {
-            if (!isCustom || (target != "accent" && target != "all")) return scheme;
-            return scheme.copyWith(primary: seed, secondary: seed, tertiary: seed);
-          }
+          final bgColor = settingsProvider.sectionColor("background");
+          final appBarColor = settingsProvider.sectionColor("appBar");
+          final navColor = settingsProvider.sectionColor("navigation");
+          final cardColor = settingsProvider.sectionColor("cards");
+          final buttonColor = settingsProvider.sectionColor("buttons");
+          final iconColor = settingsProvider.sectionColor("icons");
+          final textColor = settingsProvider.sectionColor("text");
+          final lightBase = ColorScheme.fromSeed(seedColor: settingsProvider.paletteSeedColor, brightness: Brightness.light);
+          final darkBase = ColorScheme.fromSeed(seedColor: settingsProvider.paletteSeedColor, brightness: Brightness.dark);
+          ColorScheme buildScheme(ColorScheme base, {required bool dark}) => base.copyWith(
+            primary: buttonColor,
+            secondary: iconColor,
+            tertiary: iconColor,
+            surface: cardColor,
+            onSurface: dark ? Colors.white : textColor,
+            onPrimary: Colors.white,
+          );
 
           final lightTheme = ThemeData(
             useMaterial3: true,
-            colorScheme: applyTarget(lightScheme),
-            scaffoldBackgroundColor: isCustom && (target == "background" || target == "all") ? seed.withOpacity(0.055) : null,
-            cardColor: isCustom && (target == "surfaces" || target == "all") ? seed.withOpacity(0.10) : null,
+            colorScheme: buildScheme(lightBase, dark: false),
+            scaffoldBackgroundColor: bgColor,
+            cardColor: cardColor,
+            iconTheme: IconThemeData(color: iconColor),
+            appBarTheme: AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
+            navigationBarTheme: NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withOpacity(0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
+            elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
@@ -97,9 +109,13 @@ class MyApp extends StatelessWidget {
 
           final darkTheme = ThemeData(
             useMaterial3: true,
-            colorScheme: applyTarget(darkScheme),
-            scaffoldBackgroundColor: isCustom && (target == "background" || target == "all") ? seed.withOpacity(0.12) : null,
-            cardColor: isCustom && (target == "surfaces" || target == "all") ? seed.withOpacity(0.18) : null,
+            colorScheme: buildScheme(darkBase, dark: true),
+            scaffoldBackgroundColor: bgColor.withOpacity(0.18),
+            cardColor: cardColor.withOpacity(0.16),
+            iconTheme: IconThemeData(color: iconColor),
+            appBarTheme: AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
+            navigationBarTheme: NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withOpacity(0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
+            elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
