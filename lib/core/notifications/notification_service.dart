@@ -69,7 +69,7 @@ class NotificationService {
     await _plugin.show(
       id: _nowPlayingNotificationId,
       title: title,
-      body: '${_formatDuration(position)} / ${_formatDuration(duration)}',
+      body: 'Mita Motivate  •  ${_formatDuration(position)} / ${_formatDuration(duration)}',
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _nowPlayingChannelId, 'پخش صوتی',
@@ -81,9 +81,7 @@ class NotificationService {
           onlyAlertOnce: true,
           category: AndroidNotificationCategory.transport,
           visibility: NotificationVisibility.public,
-          showProgress: duration > Duration.zero,
-          maxProgress: duration.inSeconds > 0 ? duration.inSeconds : 1,
-          progress: position.inSeconds.clamp(0, duration.inSeconds > 0 ? duration.inSeconds : 1),
+          styleInformation: const MediaStyleInformation(),
           actions: <AndroidNotificationAction>[
             AndroidNotificationAction(
               'toggle_playback',
