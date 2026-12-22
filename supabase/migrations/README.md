@@ -1,25 +1,19 @@
 # Migration log
 
-این پوشه فقط شامل فایل‌های SQL نسخه‌بندی‌شده است که تغییرات دیتابیس Mita را ثبت می‌کنند.
+تمام تغییرات schema و داده seed اولیه Mita باید در این پوشه ثبت شوند.
 
-## Naming
+## Migration history
 
-فرمت نام فایل:
+| Version | File | Purpose | Status |
+|---|---|---|---|
+| 20261222002058 | `20261222002058_mita_foundation.sql` | Schema، Auth profile trigger، RLS، Storage و جداول اصلی | Applied |
+| 20261222002138 | `20261222002138_mita_catalog_seed_and_indexes.sql` | داده اولیه JSON، indexها و بهینه‌سازی policyها | Applied |
 
-`YYYYMMDDHHMMSS_short_description.sql`
+## Rules
 
-نام timestamp باید هنگام ساخت migration از ابزار رسمی Supabase CLI تولید شود؛ timestamp ساختگی وارد نکنید.
-
-## قواعد
-
-- هر فایل فقط یک تغییر منطقی و مرتبط را پیاده‌سازی کند.
-- فایل‌های اعمال‌شده immutable هستند؛ اصلاح بعدی با migration جدید انجام شود.
-- قبل از اعمال روی پروژه remote، SQL بازبینی شود.
-- بعد از اعمال، migration history و schema بررسی شوند.
-- ترتیب اجرا بر اساس timestamp فایل‌ها است.
-- migrationهای destructive باید قبل از اجرا صریحاً بررسی و تأیید شوند.
-- migrationها نباید شامل secret یا داده واقعی کاربران باشند.
-
-## وضعیت فعلی
-
-تا تاریخ 2026-12-22، migration ثبت‌شده‌ای در پروژه `mita_motivate_db` وجود نداشت؛ بنابراین هنوز فایل SQL اجرایی در این پوشه نیست.
+- فایل‌های اعمال‌شده immutable هستند؛ تغییر بعدی با migration جدید.
+- فایل باید پیش از اجرا در Git commit شود و همان محتوا روی پروژه اعمال شود.
+- نسخه فایل باید با version ثبت‌شده در `supabase_migrations.schema_migrations` تطابق داشته باشد.
+- قبل از production migration، SQL و اثرات destructive بازبینی شود.
+- secret و داده شخصی واقعی در migration/seed قرار نگیرد.
+- Supabase CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای کار محلی بعدی CLI نصب و project link شود.
