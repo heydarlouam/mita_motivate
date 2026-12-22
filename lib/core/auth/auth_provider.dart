@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/features/auth/presentation/screens/password_recovery_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -176,6 +175,7 @@ class AuthProvider extends ChangeNotifier {
 
   String _friendlyMessage(String message) {
     final value = message.toLowerCase();
+    if (message.startsWith('ثبت‌نام انجام شد، اما تأیید ایمیل')) return message;
     if (value.contains('invalid login credentials')) {
       return 'ایمیل یا رمز عبور اشتباه است.';
     }
