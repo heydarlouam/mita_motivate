@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,6 +15,7 @@ class MantraDataSourceImpl implements MantraDataSource {
   List<MantraItemModel>? _cache;
 
   Future<List<MantraItemModel>> _fetch({String? subcategoryId}) async {
+    try {
     var query = _client
         .from('content_items')
         .select('legacy_key, id, title, body, description, categories!inner(slug), subcategories!inner(slug)')
@@ -37,6 +40,21 @@ class MantraDataSourceImpl implements MantraDataSource {
         subcategoryId: subcategory['slug'].toString(),
       );
     }).toList(growable: false);
+    } catch (_) {
+      final jsonString = await rootBundle.loadString('assets/data/mantra.json');
+      final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
+      final items = (jsonData['items'] as List).map((value) {
+        final item = value as Map<String, dynamic>;
+        return MantraItemModel(
+          id: item['id'].toString(), title: item['title'].toString(),
+          content: item['content'].toString(), categoryId: 'mantra',
+          subcategoryId: item['subcategoryId'].toString(),
+        );
+      }).toList();
+      return subcategoryId == null
+          ? items
+          : items.where((item) => item.subcategoryId == subcategoryId).toList(growable: false);
+    }
   }
 
   @override
