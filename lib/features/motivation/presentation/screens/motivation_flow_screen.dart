@@ -274,7 +274,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
               child: _SubcategoryTile(
                 title: sub.title,
                 description: details.$1,
-                icon: details.$2,
+                icon: _catalogIconData(sub.iconKey, details.$2),
                 onTap: () => _loadItems(sub),
               ),
             ),
@@ -433,6 +433,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 child: _CollectionItemTile(
                   number: index + 1,
                   title: item.title,
+                  icon: _catalogIconData(item.iconKey, Icons.article_outlined),
                   preview: item.content,
                   isFavorite: favorites.isFavorite(item.id),
                   onTap: () => ItemDetailSheet.show(context, itemId: item.id),
@@ -564,6 +565,7 @@ class _SubcategoryTile extends StatelessWidget {
 class _CollectionItemTile extends StatelessWidget {
   final int number;
   final String title;
+  final IconData? icon;
   final String preview;
   final bool isFavorite;
   final VoidCallback onTap;
@@ -571,6 +573,7 @@ class _CollectionItemTile extends StatelessWidget {
   const _CollectionItemTile({
     required this.number,
     required this.title,
+    this.icon,
     required this.preview,
     required this.isFavorite,
     required this.onTap,
@@ -603,13 +606,9 @@ class _CollectionItemTile extends StatelessWidget {
                   color: cs.primary.withOpacity(0.09),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(
-                  number.toString().padLeft(2, "0"),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: cs.primary,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                child: icon == null
+                    ? Text(number.toString().padLeft(2, "0"), style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w900))
+                    : Icon(icon, color: cs.primary, size: 22),
               ),
               const SizedBox(width: 13),
               Expanded(
