@@ -3,6 +3,7 @@ import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
 import 'package:mita_motivate/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -84,6 +85,20 @@ class AccountScreen extends StatelessWidget {
                         onTap: () => _editName(context, auth.displayName),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.tune_rounded),
+                        title: const Text('تنظیمات و شخصی‌سازی'),
+                        subtitle: const Text('اعلان‌ها، ظاهر، رنگ‌ها و تجربه برنامه'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          SlowMaterialPageRoute(
+                            builder: (_) => const PersonalizationScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
                     if (auth.isProfileLoading)
                       const Padding(
                         padding: EdgeInsets.all(16),
@@ -130,6 +145,20 @@ class AccountScreen extends StatelessWidget {
                           'برای همگام‌سازی علاقه‌مندی‌ها و اطلاعاتت بین دستگاه‌ها وارد شو یا حساب بساز.',
                           textAlign: TextAlign.center,
                         ),
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.tune_rounded),
+                            title: const Text('تنظیمات و شخصی‌سازی'),
+                            subtitle: const Text('اعلان‌ها، ظاهر، رنگ‌ها و تجربه برنامه'),
+                            trailing: const Icon(Icons.chevron_left_rounded),
+                            onTap: () => Navigator.of(context).push(
+                              SlowMaterialPageRoute(
+                                builder: (_) => const PersonalizationScreen(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
                         const SizedBox(height: 20),
                         FilledButton(
                           onPressed: () => Navigator.of(context).push(
