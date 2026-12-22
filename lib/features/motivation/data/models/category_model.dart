@@ -49,13 +49,11 @@ class CategoryModel {
     }
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'title': title,
-      'icon': icon,
-      'type': type.name,
-      'dataFile': dataFile,
-    };
-  }
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'icon': icon,
+    'type': type.name,
+    'dataFile': dataFile,
+  };
 }
