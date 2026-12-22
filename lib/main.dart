@@ -2,7 +2,8 @@
 
 import "package:flutter/material.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
-import "core/auth/auth_provider.dart";
+import "features/auth/presentation/providers/auth_provider.dart";
+import "features/auth/presentation/screens/password_recovery_screen.dart";
 
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart";
@@ -44,7 +45,11 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(
-            navigatorKey: locator<GlobalKey<NavigatorState>>(),
+            onPasswordRecovery: () {
+              locator<GlobalKey<NavigatorState>>().currentState?.push(
+                MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
+              );
+            },
           ),
         ),
         Provider<NotificationService>.value(value: locator<NotificationService>()),
