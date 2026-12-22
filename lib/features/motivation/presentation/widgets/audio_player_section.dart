@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 
@@ -24,6 +24,9 @@ class AudioPlayerSection extends StatefulWidget {
 class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   late final AudioPlayer _player;
   StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<Duration>? _durationSubscription;
+  StreamSubscription<PlayerState>? _stateSubscription;
+  StreamSubscription<void>? _completionSubscription;
   StreamSubscription<PlayerState>? _playerStateSubscription;
   Duration _position = Duration.zero;
   Duration? _duration;
@@ -34,14 +37,20 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   int _lastSavedPositionSeconds = 0;
   bool _completed = false;
   bool _hasPlayed = false;
+  bool _isPlaying = false;
 
   @override
   void initState() {
     super.initState();
     _player = AudioPlayer();
-    _positionSubscription = _player.positionStream.listen(_onPosition);
-    _playerStateSubscription = _player.playerStateStream.listen((state) {
-      if (state.processingState == ProcessingState.completed) {
+    _positionSubscription = _player.onPositionChanged.listen(_onPosition);
+    _durationSubscription = _player.onDurationChanged.listen((duration) {
+      if (mounted) setState(() => _duration = duration);
+    });
+    _stateSubscription = _player.onPlayerStateChanged.listen((state) {
+      if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
+    });
+    _completionSubscription = _player.onPlayerComplete.listen((_) {
         _completed = true;
         _position = _duration ?? _position;
         _saveProgress(completed: true, force: true);
@@ -64,7 +73,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     }
 
     try {
-      final duration = await _player.setUrl(source);
+      await _player.setSource(UrlSource(source));
+      final duration = await _player.getDuration();
       final progress = await widget.activityProvider.getPlaybackProgress(
         legacyContentId: widget.item.id,
       );
@@ -126,7 +136,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   Future<void> _togglePlayback() async {
     if (_loading || _error != null) return;
     try {
-      if (_player.playing) {
+      if (_isPlaying) {
         await _player.pause();
         await _saveProgress(completed: false, force: true);
       } else {
@@ -135,7 +145,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           await _player.seek(Duration.zero);
           _completed = false;
         }
-        await _player.play();
+        await _player.resume();
       }
     } catch (_) {
       if (!mounted) return;
@@ -166,11 +176,13 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   @override
   void dispose() {
     _positionSubscription?.cancel();
-    _playerStateSubscription?.cancel();
+    _durationSubscription?.cancel();
+    _stateSubscription?.cancel();
+    _completionSubscription?.cancel();
     if (_hasPlayed) {
       unawaited(_saveProgress(completed: _completed, force: true));
     }
-    _player.dispose();
+    unawaited(_player.dispose());
     super.dispose();
   }
 
@@ -264,11 +276,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
               child: FilledButton.tonalIcon(
                 onPressed: _loading ? null : _togglePlayback,
                 icon: Icon(
-                  _player.playing
+                  _isPlaying
                       ? Icons.pause_rounded
                       : Icons.play_arrow_rounded,
                 ),
-                label: Text(_player.playing ? 'توقف موقت' : 'پخش'),
+                label: Text(_isPlaying ? 'توقف موقت' : 'پخش'),
               ),
             ),
           ],
