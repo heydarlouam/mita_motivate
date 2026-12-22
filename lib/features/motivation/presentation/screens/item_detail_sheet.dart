@@ -1,6 +1,7 @@
 
 
 import "dart:ui";
+import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
@@ -54,7 +55,13 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _loaded) return;
       _loaded = true;
-      context.read<MotivationProvider>().loadItemDetail(widget.itemId);
+      final motivation = context.read<MotivationProvider>();
+      await motivation.loadItemDetail(widget.itemId);
+      if (!mounted) return;
+      final item = motivation.selectedItem;
+      if (item != null) {
+        await context.read<UserActivityProvider>().recordContentOpened(item);
+      }
     });
   }
 
