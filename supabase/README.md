@@ -21,7 +21,9 @@ supabase/
     ├── 20261222002138_mita_catalog_seed_and_indexes.sql
     ├── 20261222002257_fix_public_catalog_rls.sql
     ├── 20261222002323_consolidate_content_read_policy.sql
-    └── 20261222002351_profile_column_privileges.sql
+    ├── 20261222002351_profile_column_privileges.sql
+    ├── 20261222010103_allow_free_audio_streaming.sql
+    └── 20261222010503_allow_shared_audio_asset_object_path.sql
 ```
 
 ## آنچه اکنون روی پروژه اجرا شده است
@@ -31,6 +33,8 @@ supabase/
 3. **Fix public catalog RLS:** تفکیک policy مهمان و کاربر واردشده تا query محتوای رایگان مهمان به مجوز تابع خصوصی نیاز نداشته باشد؛ محدودکردن اجرای تابع event-trigger قدیمی از API roleها.
 4. **Consolidate content read policy:** ادغام policyهای SELECT کاربر واردشده برای جلوگیری از policyهای permissive تکراری.
 5. **Profile column privileges:** کاربر فقط می‌تواند display_name، avatar_path، locale و timezone پروفایل خودش را ویرایش کند.
+6. **Free audio streaming:** اجازه ساخت signed URL موقت برای محتوای رایگان و حفظ کنترل entitlement برای محتوای پولی.
+7. **Shared audio object:** امکان اتصال یک فایل Storage به چند محتوای صوتی بدون تکرار فایل.
 
 ### وضعیت تأییدشده پس از اجرا
 - ۱۵ جدول برنامه‌ای در schema `public`
@@ -40,8 +44,9 @@ supabase/
 - trigger ایجاد پروفایل و نقش پیش‌فرض پس از ایجاد auth user نصب شده است.
 - anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
 - کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
-- بررسی Supabase Issues پس از اصلاح‌ها: هیچ warning یا issue بازگشتی نداشت.
-- پنج migration در تاریخچه Supabase ثبت شده و نام فایل‌ها با نسخه‌ها همگام است.
+- بررسی زنده Supabase Issues: یک هشدار امنیتی برای خاموش بودن Leaked Password Protection، دو مورد info برای جدول‌های خصوصی بدون policy (با دسترسی مستقیم بسته)، و ۱۷ index استفاده‌نشده در دیتابیس کم‌ترافیک.
+- هفت migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261222010503` است.
+- در حال حاضر هیچ Edge Function در پروژه deploy نشده است.
 - هیچ محصول Myket، خرید یا اشتراکی seed نشده؛ SKUها باید از پنل واقعی فروشگاه تأیید شوند.
 
 ## Flutter user app — پیاده‌سازی فعلی
@@ -54,7 +59,7 @@ supabase/
 - دسته‌بندی، زیردسته و محتوا مستقیماً از Supabase خوانده می‌شود؛ در خطای سرور یا RLS دیگر به JSON محلی fallback نمی‌شود تا محتوای خارج از سطح دسترسی نمایش داده نشود.
 - علاقه‌مندی مهمان در دستگاه ذخیره می‌شود؛ پس از ورود با UUID محتوا به حساب همگام و staging محلی پاک می‌شود تا به حساب بعدی روی همان دستگاه منتقل نشود. علاقه‌مندی حساب واردشده فقط از جدول `favorites` خوانده/نوشته می‌شود.
 - با تغییر حساب، cache محتوای قبلی پاک و محتوا با RLS کاربر جدید دوباره دریافت می‌شود.
-- بازشدن محتوا برای کاربر واردشده در `daily_progress` ثبت می‌شود. Provider مربوط به `playback_history` و ذخیره موقعیت/تکمیل پخش نیز اضافه شده؛ اما تا وقتی player callback در رابط صوتی متصل نشود، سابقه پخش واقعی ثبت نخواهد شد.
+- بازشدن محتوا برای کاربر واردشده در `daily_progress` ثبت می‌شود. پخش صوت به `playback_history` متصل است و موقعیت پخش هر ۱۵ ثانیه و هنگام pause/seek/completion ذخیره می‌شود.
 - Android و iOS برای callback بازیابی رمز scheme مربوط به `mita` را ثبت کرده‌اند؛ مجوز INTERNET نیز در Android اضافه شده است.
 
 برای بازیابی رمز، در Authentication → URL Configuration → Redirect URLs مقدار `mita://auth-callback` را به allow list اضافه کنید. برای اجرای محلی، `flutter pub get` سپس `flutter run` را اجرا کنید. در صورت نیاز URL و کلید عمومی با `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` قابل override هستند. تست build و `flutter analyze`/`flutter test` در این محیط اجرا نشده‌اند؛ workflow مربوط به CI نیز به مخزن اضافه شده است.
@@ -67,10 +72,8 @@ Bucket موسیقی آماده استفاده است:
 - حداکثر اندازه هر فایل در سطح Bucket: ۱۰۰ MiB
 - MIMEهای مجاز: `audio/mpeg` (MP3)، `audio/mp4` (M4A)، `audio/aac`، `audio/ogg`، `audio/wav` و `audio/x-wav`.
 - فایل‌های این Bucket فقط با signed URL موقت قابل پخش هستند. اپ لینک امضاشده ۶ ساعته را فقط پس از بررسی RLS دریافت می‌کند؛ محتوای رایگان برای مهمان و کاربر واردشده، و محتوای پولی فقط برای کاربر دارای entitlement فعال قابل دسترسی است.
-- برای بارگذاری، در Dashboard به Storage → `private-audio` بروید. مسیرهای پیشنهادی:
-  - `music/m1/rain.mp3` برای «صدای باران»
-  - `music/m2/focus.mp3` برای «فوکوس آرام»
-- بعد از آپلود، مسیر دقیق فایل (Object path) را ارسال کنید؛ URL عمومی نسازید. مسیر را به رکورد `audio_assets` همان `content_item_id` وصل می‌کنیم.
+- یک فایل واقعی `MeditationMusics.mp3` با حجم حدود ۲٫۴۸ MB در این bucket وجود دارد و دو رکورد `audio_assets` برای محتواهای `m1` و `m2` به همین object متصل‌اند.
+- فایل جدید را در Dashboard بارگذاری و object path دقیق را به رکورد `audio_assets` متصل کنید؛ URL عمومی نسازید.
 - محدودیت سراسری پروژه بر محدودیت Bucket اولویت دارد: در پلن Free حداکثر هر فایل ۵۰ MB است؛ در Pro/Team می‌توان Global file size limit را تا ۵۰۰ GB تنظیم کرد. برای فایل‌های بزرگ‌تر از ۵۰ MB، ابتدا Storage → Settings → Global file size limit و نوع پلن پروژه را بررسی کنید.
 
 ## Auth — ایمیل و رمز عبور
@@ -104,11 +107,11 @@ UUID را با شناسه واقعی حساب مدیر جایگزین کنید. 
 
 ## مواردی که هنوز نیازمند تکمیل هستند
 
-- فایل‌های صوتی هنوز در Storage بارگذاری نشده‌اند و جدول `audio_assets` هنوز برای دو محتوای اولیه رکورد ندارد؛ پس از دریافت مسیر فایل‌ها این رکوردها ثبت می‌شوند.
-- جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما Myket Billing، receipt verification، restore و Edge Functions هنوز پیاده‌سازی نشده‌اند.
+- برای محتوای فعلی دو رکورد `audio_assets` و یک فایل Storage مشترک ثبت شده‌اند؛ بارگذاری بقیه فایل‌های صوتی و تکمیل metadata (مدت، اندازه و checksum) باقی مانده است.
+- جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما محصولات/SKUهای واقعی Myket ثبت نشده‌اند و Myket Billing، receipt verification، restore و Edge Functions هنوز پیاده‌سازی نشده‌اند.
 - صفحه‌های ثبت‌نام/ورود/حساب کاربری، اتصال catalog، همگام‌سازی علاقه‌مندی و ثبت فعالیت روزانه در Flutter پیاده شده‌اند. وضعیت build و تست باید از آخرین اجرای GitHub Actions همین branch بررسی شود.
 - طبق اعلام مالک پروژه، Confirm email خاموش و `mita://auth-callback` به Redirect URLs اضافه شده است؛ تست end-to-end ثبت‌نام و بازیابی رمز هنوز باید روی دستگاه انجام شود.
-- فایل‌های صوتی واقعی هنوز در Storage بارگذاری نشده‌اند؛ آیتم‌های صوتی فعلی placeholder هستند.
+- تأیید نهایی ثبت‌نام و بازیابی رمز روی دستگاه، فعال‌سازی Leaked Password Protection، و تست سناریوهای دسترسی مهمان/کاربر برای محتوای رایگان و پولی باقی مانده است.
 - CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای کار محلی بعدی Supabase CLI نصب و project link شود.
 
 ## قانون قطعی تغییر دیتابیس

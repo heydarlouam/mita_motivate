@@ -10,7 +10,9 @@
 | 20261222002138 | `20261222002138_mita_catalog_seed_and_indexes.sql` | داده اولیه JSON، indexها و بهینه‌سازی policyها | Applied |
 | 20261222002257 | `20261222002257_fix_public_catalog_rls.sql` | جداسازی RLS مهمان و authenticated؛ بستن اجرای helper قدیمی | Applied |
 | 20261222002323 | `20261222002323_consolidate_content_read_policy.sql` | ادغام policy خواندن محتوا برای کاربر واردشده | Applied |
-| 20261222002351 | `20261222002351_profile_column_privileges.sql` | محدودکردن ستون‌های قابل ویرایش پروفایل | Applied |\n| 20261222010103 | `20261222010000_allow_free_audio_streaming.sql` | اجازه ساخت لینک امن موسیقی رایگان برای مهمان و کاربر واردشده؛ حفظ entitlement برای محتوای پولی | Applied |
+| 20261222002351 | `20261222002351_profile_column_privileges.sql` | محدودکردن ستون‌های قابل ویرایش پروفایل | Applied |
+| 20261222010103 | `20261222010103_allow_free_audio_streaming.sql` | اجازه ساخت signed URL امن موسیقی رایگان؛ حفظ entitlement برای محتوای پولی | Applied |
+| 20261222010503 | `20261222010503_allow_shared_audio_asset_object_path.sql` | اجازه استفاده چند محتوای صوتی از یک object واحد در Storage | Applied |
 
 ## Rules
 - فایل‌های اعمال‌شده immutable هستند؛ تغییر بعدی با migration جدید.
