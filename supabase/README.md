@@ -23,7 +23,10 @@ supabase/
     ├── 20261222002323_consolidate_content_read_policy.sql
     ├── 20261222002351_profile_column_privileges.sql
     ├── 20261222010103_allow_free_audio_streaming.sql
-    └── 20261222010503_allow_shared_audio_asset_object_path.sql
+    ├── 20261222010503_allow_shared_audio_asset_object_path.sql
+    ├── 20261222164336_add_profile_daily_goal.sql
+    ├── 20261222181011_add_growth_xp_system.sql
+    └── 20261222183708_add_user_content_views.sql
 ```
 
 ## آنچه اکنون روی پروژه اجرا شده است
@@ -37,16 +40,17 @@ supabase/
 7. **Shared audio object:** امکان اتصال یک فایل Storage به چند محتوای صوتی بدون تکرار فایل.
 
 ### وضعیت تأییدشده پس از اجرا
-- ۱۵ جدول برنامه‌ای در schema `public`
+- ۱۷ جدول برنامه‌ای در schema `public`
 - ۳ Storage bucket: `public-covers`، `private-audio` و `user-avatars`
 - ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان و منتشرشده
-- ۴۴ policy جدول‌های public
+- ۴۷ policy در schema `public` و ۱۲ policy برای Storage
 - trigger ایجاد پروفایل و نقش پیش‌فرض پس از ایجاد auth user نصب شده است.
 - anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
 - کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
 - بررسی زنده Supabase Issues: یک هشدار امنیتی برای خاموش بودن Leaked Password Protection، دو مورد info برای جدول‌های خصوصی بدون policy (با دسترسی مستقیم بسته)، و ۱۷ index استفاده‌نشده در دیتابیس کم‌ترافیک.
-- هفت migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261222010503` است.
+- ۱۰ migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261222183708` است. نام فایل‌های سه migration اخیر با version واقعی ثبت‌شده در دیتابیس همسان‌سازی شده‌اند.
 - در حال حاضر هیچ Edge Function در پروژه deploy نشده است.
+- ممیزی مجوزها نشان داده جدول `public.user_content_views` به‌صورت پیش‌فرض امتیازهای اضافی `DELETE`، `TRUNCATE`، `REFERENCES` و `TRIGGER` را برای `authenticated` دارد؛ این مورد باید در migration بعدی با `REVOKE ALL` و اعطای مجدد فقط `SELECT, INSERT, UPDATE` اصلاح شود. هنوز روی دیتابیس تغییری اعمال نشده است.
 - هیچ محصول Myket، خرید یا اشتراکی seed نشده؛ SKUها باید از پنل واقعی فروشگاه تأیید شوند.
 
 ## Flutter user app — پیاده‌سازی فعلی
@@ -111,7 +115,7 @@ UUID را با شناسه واقعی حساب مدیر جایگزین کنید. 
 - جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما محصولات/SKUهای واقعی Myket ثبت نشده‌اند و Myket Billing، receipt verification، restore و Edge Functions هنوز پیاده‌سازی نشده‌اند.
 - صفحه‌های ثبت‌نام/ورود/حساب کاربری، اتصال catalog، همگام‌سازی علاقه‌مندی و ثبت فعالیت روزانه در Flutter پیاده شده‌اند. وضعیت build و تست باید از آخرین اجرای GitHub Actions همین branch بررسی شود.
 - طبق اعلام مالک پروژه، Confirm email خاموش و `mita://auth-callback` به Redirect URLs اضافه شده است؛ تست end-to-end ثبت‌نام و بازیابی رمز هنوز باید روی دستگاه انجام شود.
-- تأیید نهایی ثبت‌نام و بازیابی رمز روی دستگاه، فعال‌سازی Leaked Password Protection، و تست سناریوهای دسترسی مهمان/کاربر برای محتوای رایگان و پولی باقی مانده است.
+- تأیید نهایی ثبت‌نام و بازیابی رمز روی دستگاه، فعال‌سازی Leaked Password Protection، محدودسازی امتیازهای اضافی جدول `user_content_views` و تست سناریوهای دسترسی مهمان/کاربر برای محتوای رایگان و پولی باقی مانده است.
 - CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای کار محلی بعدی Supabase CLI نصب و project link شود.
 
 ## قانون قطعی تغییر دیتابیس
