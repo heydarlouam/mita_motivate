@@ -28,6 +28,7 @@ class UserActivityProvider extends ChangeNotifier {
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
   String? _userId;
+  final Map<String, String> _contentIdCache = <String, String>{};
 
   bool isLoading = false;
   String? errorMessage;
@@ -132,7 +133,47 @@ class UserActivityProvider extends ChangeNotifier {
     }
   }
 
-  /// Call this from the audio player's position/completion callbacks.
+  Future<String?> _resolveAudioContentId(String legacyContentId) async {
+    final cached = _contentIdCache[legacyContentId];
+    if (cached != null) return cached;
+
+    final content = await _client
+        .from('content_items')
+        .select('id')
+        .eq('legacy_key', legacyContentId)
+        .eq('content_type', 'audio')
+        .maybeSingle();
+    final contentId = content?['id']?.toString();
+    if (contentId != null && contentId.isNotEmpty) {
+      _contentIdCache[legacyContentId] = contentId;
+    }
+    return contentId;
+  }
+
+  /// Returns the last saved position for an audio item, if the user is signed in.
+  Future<Map<String, dynamic>?> getPlaybackProgress({
+    required String legacyContentId,
+  }) async {
+    final userId = _userId;
+    if (userId == null) return null;
+
+    try {
+      final contentId = await _resolveAudioContentId(legacyContentId);
+      if (contentId == null || _userId != userId) return null;
+
+      final row = await _client
+          .from('playback_history')
+          .select('position_seconds, completed')
+          .eq('user_id', userId)
+          .eq('content_item_id', contentId)
+          .maybeSingle();
+      return row;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Persists progress without reloading the entire activity dashboard.
   Future<void> savePlaybackProgress({
     required String legacyContentId,
     required int positionSeconds,
@@ -142,25 +183,42 @@ class UserActivityProvider extends ChangeNotifier {
     if (userId == null) return;
 
     try {
-      final content = await _client
-          .from('content_items')
-          .select('id')
-          .eq('legacy_key', legacyContentId)
-          .eq('content_type', 'audio')
-          .maybeSingle();
-      if (content == null || _userId != userId) return;
+      final contentId = await _resolveAudioContentId(legacyContentId);
+      if (contentId == null || _userId != userId) return;
 
+      final safePosition = positionSeconds < 0 ? 0 : positionSeconds;
+      final playedAt = DateTime.now().toUtc().toIso8601String();
       await _client.from('playback_history').upsert({
         'user_id': userId,
-        'content_item_id': content['id'],
-        'position_seconds': positionSeconds < 0 ? 0 : positionSeconds,
+        'content_item_id': contentId,
+        'position_seconds': safePosition,
         'completed': completed,
-        'last_played_at': DateTime.now().toUtc().toIso8601String(),
+        'last_played_at': playedAt,
       }, onConflict: 'user_id,content_item_id');
-      await load();
-    } catch (_) {
-      errorMessage = 'ذخیره سابقه پخش انجام نشد.';
+
+      if (_userId != userId) return;
+      final updated = <String, dynamic>{
+        'content_item_id': contentId,
+        'position_seconds': safePosition,
+        'completed': completed,
+        'last_played_at': playedAt,
+      };
+      final index = playbackHistory.indexWhere(
+        (row) => row['content_item_id']?.toString() == contentId,
+      );
+      if (index >= 0) {
+        final next = List<Map<String, dynamic>>.from(playbackHistory);
+        next[index] = {...next[index], ...updated};
+        playbackHistory = next;
+      } else {
+        playbackHistory = [updated, ...playbackHistory];
+      }
       notifyListeners();
+    } catch (_) {
+      if (_userId == userId) {
+        errorMessage = 'ذخیره سابقه پخش انجام نشد.';
+        notifyListeners();
+      }
     }
   }
 
