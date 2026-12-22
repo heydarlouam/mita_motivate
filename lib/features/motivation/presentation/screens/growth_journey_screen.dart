@@ -43,11 +43,11 @@ class GrowthJourneyScreen extends StatelessWidget {
                   children: [
                     MotionEntrance(
                       delay: const Duration(milliseconds: 40),
-                      child: _LevelCard(xp: activity.xpTotal))),
+                      child: _LevelCard(xp: activity.xpTotal)),
                     const SizedBox(height: 16),
                     MotionEntrance(
                       delay: const Duration(milliseconds: 110),
-                      child: _GrowthCalendar(rows: activity.dailyProgress))),
+                      child: _GrowthCalendar(rows: activity.dailyProgress)),
                     const SizedBox(height: 16),
                     MotionEntrance(
                       delay: const Duration(milliseconds: 180),
@@ -56,7 +56,7 @@ class GrowthJourneyScreen extends StatelessWidget {
                       playbackRows: activity.playbackHistory,
                       todayCount: stats.todayCount,
                       activeDaysLast7: stats.activeDaysLast7,
-                    ))),
+                    )),
                     const SizedBox(height: 16),
                     MotionEntrance(
                       delay: const Duration(milliseconds: 250),
@@ -65,7 +65,7 @@ class GrowthJourneyScreen extends StatelessWidget {
                       totalActivities: totalActivities,
                       currentStreak: stats.currentStreak,
                       activeDays: activeDays,
-                    ))),
+                    )),
                   ],
                 ),
               ),
