@@ -59,6 +59,20 @@ supabase/
 
 برای بازیابی رمز، در Authentication → URL Configuration → Redirect URLs مقدار `mita://auth-callback` را به allow list اضافه کنید. برای اجرای محلی، `flutter pub get` سپس `flutter run` را اجرا کنید. در صورت نیاز URL و کلید عمومی با `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` قابل override هستند. تست build و `flutter analyze`/`flutter test` در این محیط اجرا نشده‌اند؛ workflow مربوط به CI نیز به مخزن اضافه شده است.
 
+## Storage — بارگذاری و پخش موسیقی
+
+Bucket موسیقی آماده استفاده است:
+- نام: `private-audio`
+- دسترسی: Private؛ آن را Public نکنید.
+- حداکثر اندازه هر فایل در سطح Bucket: ۱۰۰ MiB
+- MIMEهای مجاز: `audio/mpeg` (MP3)، `audio/mp4` (M4A)، `audio/aac`، `audio/ogg`، `audio/wav` و `audio/x-wav`.
+- فایل‌های این Bucket فقط با signed URL موقت قابل پخش هستند. اپ لینک امضاشده ۶ ساعته را فقط پس از بررسی RLS دریافت می‌کند؛ محتوای رایگان برای مهمان و کاربر واردشده، و محتوای پولی فقط برای کاربر دارای entitlement فعال قابل دسترسی است.
+- برای بارگذاری، در Dashboard به Storage → `private-audio` بروید. مسیرهای پیشنهادی:
+  - `music/m1/rain.mp3` برای «صدای باران»
+  - `music/m2/focus.mp3` برای «فوکوس آرام»
+- بعد از آپلود، مسیر دقیق فایل (Object path) را ارسال کنید؛ URL عمومی نسازید. مسیر را به رکورد `audio_assets` همان `content_item_id` وصل می‌کنیم.
+- محدودیت سراسری پروژه بر محدودیت Bucket اولویت دارد: در پلن Free حداکثر هر فایل ۵۰ MB است؛ در Pro/Team می‌توان Global file size limit را تا ۵۰۰ GB تنظیم کرد. برای فایل‌های بزرگ‌تر از ۵۰ MB، ابتدا Storage → Settings → Global file size limit و نوع پلن پروژه را بررسی کنید.
+
 ## Auth — ایمیل و رمز عبور
 
 روش موردنظر اپ: **Email + Password**. ورود مهمان به محتوای رایگان می‌تواند بدون حساب بماند.
@@ -90,7 +104,7 @@ UUID را با شناسه واقعی حساب مدیر جایگزین کنید. 
 
 ## مواردی که هنوز نیازمند تکمیل هستند
 
-- فایل‌های صوتی JSON فعلی به `asset://audio/...` اشاره می‌کنند؛ خود فایل‌ها هنوز در Storage بارگذاری نشده‌اند و برایشان audio_assets ساخته نشده است.
+- فایل‌های صوتی هنوز در Storage بارگذاری نشده‌اند و جدول `audio_assets` هنوز برای دو محتوای اولیه رکورد ندارد؛ پس از دریافت مسیر فایل‌ها این رکوردها ثبت می‌شوند.
 - جدول‌های پرداخت و اشتراک ساخته شده‌اند، اما Myket Billing، receipt verification، restore و Edge Functions هنوز پیاده‌سازی نشده‌اند.
 - صفحه‌های ثبت‌نام/ورود/حساب کاربری، اتصال catalog، همگام‌سازی علاقه‌مندی و ثبت فعالیت روزانه در Flutter پیاده شده‌اند. وضعیت build و تست باید از آخرین اجرای GitHub Actions همین branch بررسی شود.
 - تنظیم Confirm email در Dashboard باید دستی خاموش و با یک ثبت‌نام واقعی تست شود.
