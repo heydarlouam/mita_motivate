@@ -270,7 +270,11 @@ class _JourneyCard extends StatelessWidget {
     final favorites = context.watch<FavoritesProvider>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final opened = activity.dailyProgress.fold<int>(0, (sum, row) => sum + ((row["count"] as num?)?.toInt() ?? 0));
+    final now = DateTime.now();
+    final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final opened = activity.dailyProgress
+        .where((row) => row["progress_date"]?.toString() == today)
+        .fold<int>(0, (sum, row) => sum + ((row["count"] as num?)?.toInt() ?? 0));
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant)),
