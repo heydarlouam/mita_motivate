@@ -7,6 +7,7 @@ import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
+import "package:mita_motivate/features/motivation/data/models/personalized_recommendation.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/growth_journey_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
@@ -64,7 +65,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final provider = context.watch<MotivationProvider>();
     final theme = Theme.of(context);
     final categories = provider.categories;
-    final quote = _dailyQuote(provider.cachedItems);
+    final favorites = context.watch<FavoritesProvider>();
+    final activity = context.watch<UserActivityProvider>();
+    final recommendation = PersonalizedRecommendationEngine.recommend(
+      items: provider.cachedItems,
+      favoriteIds: favorites.items.map((item) => item.id).toSet(),
+      views: activity.contentViews,
+      now: DateTime.now(),
+      userId: activity.currentUserId,
+    );
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -88,11 +97,14 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
             children: [
               _welcome(theme),
-              if (quote != null) ...[
+              if (recommendation != null) ...[
                 const SizedBox(height: 24),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
                 const SizedBox(height: 10),
-                _DailyQuoteCard(item: quote),
+                _DailyQuoteCard(
+                  item: recommendation.item,
+                  sourceLabel: recommendation.reason,
+                ),
               ],
               const SizedBox(height: 26),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -117,14 +129,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-  }
-
-  ItemEntity? _dailyQuote(List<ItemEntity> items) {
-    final quotes = items.where((item) => item.categoryId == "quotes").toList();
-    if (quotes.isEmpty) return null;
-    final now = DateTime.now();
-    final day = now.difference(DateTime(now.year, 1, 1)).inDays;
-    return quotes[day % quotes.length];
   }
 
   Widget _welcome(ThemeData theme) {
@@ -195,7 +199,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 class _DailyQuoteCard extends StatelessWidget {
   final ItemEntity item;
-  const _DailyQuoteCard({required this.item});
+  final String sourceLabel;
+  const _DailyQuoteCard({required this.item, required this.sourceLabel});
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -208,16 +213,38 @@ class _DailyQuoteCard extends StatelessWidget {
         onTap: () => ItemDetailSheet.show(context, itemId: item.id),
         child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.format_quote_rounded, color: cs.primary, size: 25),
+            Icon(
+              switch (item.categoryType) {
+                CategoryType.quotes => Icons.format_quote_rounded,
+                CategoryType.mantra => Icons.self_improvement_rounded,
+                CategoryType.music => Icons.headphones_rounded,
+              },
+              color: cs.primary,
+              size: 25,
+            ),
             const SizedBox(width: 7),
-            Text("جمله امروز", style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w800)),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                sourceLabel,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: cs.primary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
             Icon(Icons.open_in_new_rounded, size: 17, color: cs.onSurfaceVariant),
           ]),
           const SizedBox(height: 14),
           Text(item.content, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
-          Text("برای خواندن بیشتر لمس کن", style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+          Text(
+            switch (item.categoryType) {
+              CategoryType.quotes => "جمله انگیزشی • برای خواندن بیشتر لمس کن",
+              CategoryType.mantra => "مانترا • برای تجربه این لحظه لمس کن",
+              CategoryType.music => "صدای آرامش • برای شنیدن لمس کن",
+            },
+            style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+          ),
         ])),
       ),
     );
