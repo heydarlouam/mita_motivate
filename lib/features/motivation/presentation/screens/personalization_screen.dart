@@ -45,13 +45,13 @@ class PersonalizationScreen extends StatelessWidget {
 
                   return MotionEntrance(
                     delay: Duration(milliseconds: 55 * i.clamp(0, 5).toInt()),
-                    child: return _ThemeCard(
+                    child: _ThemeCard(
                     title: card.title,
                     subtitle: card.subtitle,
                     icon: card.icon,
                     selected: selected,
                     onTap: () => s.setAppThemeMode(card.mode),
-                  )));
+                  ));
                 },
               ),
             ),
