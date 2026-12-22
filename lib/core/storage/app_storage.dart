@@ -32,5 +32,6 @@ class StorageKeys {
   static const colorPalette = "settings_color_palette_v1";
   static const customPaletteColor = "settings_custom_palette_color_v1";
   static const customPaletteTarget = "settings_custom_palette_target_v1";
+  static const sectionColors = "settings_section_colors_v1";
 
 }
