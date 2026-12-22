@@ -1,20 +1,15 @@
-
-
 import "package:flutter/material.dart";
-import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
-import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
-import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
-import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
-import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
-import 'package:mita_motivate/features/motivation/data/models/subcategory_model.dart';
+import "package:mita_motivate/features/motivation/data/models/category_model.dart";
+import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
+import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
+import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
+import "package:mita_motivate/features/motivation/data/models/quote_item_model.dart";
+import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
-import "../widgets/circle_chip.dart";
 import "../widgets/item_card.dart";
-
-
 
 enum _Step { subcategories, items, detail }
 
@@ -29,11 +24,35 @@ class MotivationFlowScreen extends StatefulWidget {
 
 class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   _Step _step = _Step.subcategories;
-
   SubcategoryModel? _selectedSub;
   ItemEntity? _selectedItem;
-
   bool _loadedSubcategories = false;
+
+  String get _categoryDescription {
+    switch (widget.category.id) {
+      case "mantra":
+        return "با تکرار جمله‌های کوتاه و مثبت، روزت رو با تمرکز و آرامش بیشتری شروع کن.";
+      case "quotes":
+        return "برای هر حال‌وهوا و هر هدف، جمله‌ای پیدا کن که بهت انگیزه حرکت بده.";
+      case "music":
+        return "چند دقیقه از شلوغی فاصله بگیر و با موسیقی، ذهنت رو آروم‌تر کن.";
+      default:
+        return "محتوای مورد علاقه‌ات رو انتخاب کن و از همین‌جا شروع کن.";
+    }
+  }
+
+  IconData get _categoryIcon {
+    switch (widget.category.id) {
+      case "mantra":
+        return Icons.self_improvement_rounded;
+      case "quotes":
+        return Icons.format_quote_rounded;
+      case "music":
+        return Icons.headphones_rounded;
+      default:
+        return Icons.auto_awesome_rounded;
+    }
+  }
 
   @override
   void initState() {
@@ -46,9 +65,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Future<void> _loadSubcategories() async {
-    final p = context.read<MotivationProvider>();
-    await p.loadSubcategories(widget.category.id);
-
+    await context.read<MotivationProvider>().loadSubcategories(widget.category.id);
+    if (!mounted) return;
     setState(() {
       _step = _Step.subcategories;
       _selectedSub = null;
@@ -57,9 +75,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Future<void> _loadItems(SubcategoryModel sub) async {
-    final p = context.read<MotivationProvider>();
-    await p.loadItems(widget.category.id, sub.id);
-
+    await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
+    if (!mounted) return;
     setState(() {
       _selectedSub = sub;
       _step = _Step.items;
@@ -85,7 +102,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<MotivationProvider>();
-
     return WillPopScope(
       onWillPop: _onWillPop,
       child: Directionality(
@@ -94,7 +110,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
           appBar: AppBar(
             title: Text(_title()),
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () async {
                 final allow = await _onWillPop();
                 if (allow && context.mounted) Navigator.pop(context);
@@ -103,48 +119,57 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
             actions: [
               if (_step != _Step.subcategories)
                 IconButton(
-                  tooltip: "بازگشت به زیر‌دسته‌ها",
-                  icon: const Icon(Icons.grid_view),
-                  onPressed: () {
-                    setState(() {
-                      _step = _Step.subcategories;
-                      _selectedItem = null;
-                    });
-                  },
+                  tooltip: "بازگشت به دسته‌بندی‌ها",
+                  icon: const Icon(Icons.grid_view_rounded),
+                  onPressed: () => setState(() {
+                    _step = _Step.subcategories;
+                    _selectedItem = null;
+                  }),
                 ),
             ],
           ),
-          body: Padding(
-            padding: const EdgeInsets.all(16),
-            child: _body(p),
-          ),
+          body: _body(p),
         ),
       ),
     );
   }
 
-  String _title() {
-    final cat = widget.category.title;
-    return switch (_step) {
-      _Step.subcategories => cat,
-      _Step.items => "$cat • ${_selectedSub?.title ?? ""}",
-      _Step.detail => _selectedItem?.title ?? "جزئیات",
-    };
-  }
+  String _title() => switch (_step) {
+        _Step.subcategories => widget.category.title,
+        _Step.items => _selectedSub?.title ?? widget.category.title,
+        _Step.detail => _selectedItem?.title ?? "جزئیات",
+      };
 
   Widget _body(MotivationProvider p) {
-    if (p.isLoading &&
+    final waiting = p.isLoading &&
         ((_step == _Step.subcategories && p.subcategories.isEmpty) ||
-            (_step == _Step.items && p.items.isEmpty) ||
-            (_step == _Step.detail && p.selectedItem == null))) {
-      return const Center(child: CircularProgressIndicator());
-    }
+            (_step == _Step.items && p.items.isEmpty));
+    if (waiting) return const Center(child: CircularProgressIndicator());
 
     if (p.error != null &&
         ((_step == _Step.subcategories && p.subcategories.isEmpty) ||
-            (_step == _Step.items && p.items.isEmpty) ||
-            (_step == _Step.detail && p.selectedItem == null))) {
-      return Center(child: Text("خطا: ${p.error}"));
+            (_step == _Step.items && p.items.isEmpty))) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off_rounded, size: 38),
+              const SizedBox(height: 12),
+              Text(p.error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _step == _Step.subcategories
+                    ? _loadSubcategories
+                    : () => _selectedSub == null ? null : _loadItems(_selectedSub!),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text("تلاش دوباره"),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     return switch (_step) {
@@ -156,46 +181,173 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
 
   Widget _subcategoriesView(MotivationProvider p) {
     if (p.subcategories.isEmpty) {
-      return const Center(child: Text("زیر‌دسته‌ای پیدا نشد."));
+      return const Center(child: Text("هنوز محتوایی در این دسته ثبت نشده."));
     }
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: p.subcategories.map((sub) {
-        return CircleChip(
-          title: sub.title,
-          onTap: () => _loadItems(sub),
-        );
-      }).toList(),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            color: cs.surfaceContainerHighest.withOpacity(0.58),
+            border: Border.all(color: cs.outlineVariant.withOpacity(0.55)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(_categoryIcon, size: 29, color: cs.primary),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.category.title,
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 7),
+                    Text(_categoryDescription,
+                        style: theme.textTheme.bodyMedium?.copyWith(height: 1.65, color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 26),
+        Text("از کجا شروع کنیم؟",
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        Text("موضوعی رو انتخاب کن تا محتواهای مرتبط رو ببینی.",
+            style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 560 ? 3 : 2;
+            final tileWidth = (constraints.maxWidth - (columns - 1) * 12) / columns;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: p.subcategories.map((sub) {
+                final details = _subcategoryDetails(sub.id);
+                return SizedBox(
+                  width: tileWidth,
+                  child: _SubcategoryTile(
+                    title: sub.title,
+                    description: details.$1,
+                    icon: details.$2,
+                    onTap: () => _loadItems(sub),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
     );
   }
 
+  (String, IconData) _subcategoryDetails(String id) {
+    switch (id) {
+      case "morning":
+        return ("شروعی پرانرژی برای روزت", Icons.wb_sunny_outlined);
+      case "calm":
+        return ("آرام کردن ذهن و رها شدن از تنش", Icons.spa_outlined);
+      case "law_of_attraction":
+        return ("تمرکز روی باورها و خواسته‌ها", Icons.auto_awesome_outlined);
+      case "wealth":
+        return ("ذهنیت رشد و فراوانی", Icons.trending_up_rounded);
+      case "love":
+        return ("عشق، پذیرش و ارزشمندی", Icons.favorite_border_rounded);
+      case "nature":
+        return ("آرامش با صدای طبیعت", Icons.nature_outlined);
+      case "study":
+        return ("همراهی برای تمرکز و مطالعه", Icons.menu_book_outlined);
+      default:
+        return ("محتوای منتخب این موضوع", Icons.arrow_forward_rounded);
+    }
+  }
+
   Widget _itemsView(MotivationProvider p) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     if (p.items.isEmpty) {
-      return const Center(child: Text("آیتمی پیدا نشد."));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.inbox_outlined, size: 42),
+            const SizedBox(height: 10),
+            const Text("هنوز آیتمی در این بخش وجود نداره."),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: () => setState(() => _step = _Step.subcategories),
+              icon: const Icon(Icons.arrow_back_rounded),
+              label: const Text("انتخاب موضوع دیگه"),
+            ),
+          ],
+        ),
+      );
     }
 
-    return ListView.builder(
-      itemCount: p.items.length,
-      itemBuilder: (context, index) {
-        final it = p.items[index];
-        return ItemCard(
-          title: it.title,
-          onTap: () {
-            // برای دیتیل از BottomSheet استفاده می‌کنیم
-            ItemDetailSheet.show(context, itemId: it.id);
-          },
-        );
-      },
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_selectedSub?.title ?? widget.category.title,
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 4),
+                  Text("محتوای این مجموعه",
+                      style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                color: cs.surfaceContainerHighest,
+              ),
+              child: Text("${p.items.length} مورد",
+                  style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ...List.generate(p.items.length, (index) {
+          final item = p.items[index];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: ItemCard(
+              title: item.title,
+              subtitle: item.content,
+              indexLabel: (index + 1).toString().padLeft(2, "0"),
+              onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+            ),
+          );
+        }),
+      ],
     );
   }
 
   Widget _detailView(MotivationProvider p) {
     final item = p.selectedItem;
-    if (item == null) {
-      return const Center(child: Text("جزئیات یافت نشد."));
-    }
+    if (item == null) return const Center(child: Text("جزئیات یافت نشد."));
 
     final header = switch (item) {
       QuoteItemModel _ => "جمله انگیزشی",
@@ -205,6 +357,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     };
 
     return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -213,28 +366,88 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(
-                item.content,
-                style: const TextStyle(fontSize: 18, height: 1.6),
-              ),
+              child: Text(item.content, style: const TextStyle(fontSize: 18, height: 1.7)),
             ),
           ),
-          const SizedBox(height: 12),
-
-          if (item is MusicItemModel)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Column(
-                children: [
-                  Text("مدت: ${item.durationSec ?? "-"} ثانیه"),
-                  const SizedBox(height: 4),
-                  Text("منبع: ${item.source ?? "-"}"),
-                ],
-              ),
-            ),
+          if (item is MusicItemModel) ...[
+            const SizedBox(height: 12),
+            Text("مدت: ${item.durationSec ?? "-"} ثانیه"),
+            const SizedBox(height: 4),
+            Text("منبع: ${item.source ?? "-"}"),
+          ],
         ],
       ),
     );
   }
 }
 
+class _SubcategoryTile extends StatelessWidget {
+  final String title;
+  final String description;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _SubcategoryTile({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Material(
+      color: cs.surface,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 150),
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: cs.outlineVariant.withOpacity(0.7)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(theme.brightness == Brightness.dark ? 0.12 : 0.035),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      color: cs.surfaceContainerHighest,
+                    ),
+                    child: Icon(icon, color: cs.primary),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.arrow_outward_rounded, size: 18, color: cs.onSurfaceVariant),
+                ],
+              ),
+              const Spacer(),
+              const SizedBox(height: 14),
+              Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text(description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(height: 1.45, color: cs.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
