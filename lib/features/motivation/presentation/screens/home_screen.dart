@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
@@ -94,9 +95,9 @@ class _HomeScreenState extends State<HomeScreen> {
           title: const Text("mita", style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
           actions: [
             IconButton(tooltip: "علاقه‌مندی‌ها", icon: const Icon(Icons.favorite_border_rounded),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen()))),
+              onPressed: () => Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()))),
             IconButton(tooltip: "حساب کاربری", icon: const Icon(Icons.account_circle_outlined),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen()))),
+              onPressed: () => Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const AccountScreen()))),
           ],
         ),
         drawer: _drawer(context, provider),
@@ -139,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       category: entry.value,
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        SlowMaterialPageRoute(
                           builder: (_) => MotivationFlowScreen(category: entry.value),
                         ),
                       ),
@@ -173,17 +174,17 @@ class _HomeScreenState extends State<HomeScreen> {
         for (final category in provider.categories)
           ListTile(leading: Icon(_iconFor(category.type)), title: Text(category.title), onTap: () {
             Navigator.pop(context);
-            Navigator.push(context, MaterialPageRoute(builder: (_) => MotivationFlowScreen(category: category)));
+            Navigator.push(context, SlowMaterialPageRoute(builder: (_) => MotivationFlowScreen(category: category)));
           }),
         const Divider(),
         ListTile(leading: const Icon(Icons.favorite_border_rounded), title: const Text("علاقه‌مندی‌ها"), onTap: () {
-          Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const FavoritesScreen()));
+          Navigator.pop(context); Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()));
         }),
         ListTile(leading: const Icon(Icons.tune_rounded), title: const Text("شخصی‌سازی"), onTap: () {
-          Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PersonalizationScreen()));
+          Navigator.pop(context); Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const PersonalizationScreen()));
         }),
         ListTile(leading: const Icon(Icons.account_circle_outlined), title: const Text("حساب کاربری"), onTap: () {
-          Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen()));
+          Navigator.pop(context); Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const AccountScreen()));
         }),
       ])),
     ])),
@@ -610,7 +611,7 @@ class _JourneyCard extends StatelessWidget {
                   child: FilledButton.tonalIcon(
                     onPressed: () => Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      SlowMaterialPageRoute(
                         builder: (_) => const GrowthJourneyScreen(),
                       ),
                     ),
