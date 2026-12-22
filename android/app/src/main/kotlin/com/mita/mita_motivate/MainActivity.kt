@@ -1,4 +1,4 @@
-package com.mita.motivate
+package com.mita.mita_motivate
 
 import android.content.Intent
 import io.flutter.embedding.android.FlutterActivity
