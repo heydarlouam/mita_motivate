@@ -7,6 +7,7 @@ import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
 import "../widgets/item_card.dart";
+import "../widgets/motion_entrance.dart";
 
 
 
@@ -88,7 +89,9 @@ class _ItemsScreenState extends State<ItemsScreen> {
           color: isFav ? Colors.redAccent : null,
         );
 
-        return AnimatedOpacity(
+        return MotionEntrance(
+          delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
+          child: return AnimatedOpacity(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           opacity: (_activeItemId == it.id) ? 0.35 : 1.0,
@@ -105,7 +108,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
               setState(() => _activeItemId = null);
             },
           ),
-        );
+        )));
       },
     );
   }
