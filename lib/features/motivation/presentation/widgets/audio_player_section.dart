@@ -33,6 +33,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   DateTime _lastProgressSave = DateTime.fromMillisecondsSinceEpoch(0);
   int _lastSavedPositionSeconds = 0;
   bool _completed = false;
+  bool _hasPlayed = false;
 
   @override
   void initState() {
@@ -113,6 +114,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         await _player.pause();
         await _saveProgress(completed: false, force: true);
       } else {
+        _hasPlayed = true;
         if (_completed) {
           await _player.seek(Duration.zero);
           _completed = false;
@@ -149,7 +151,9 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   void dispose() {
     _positionSubscription?.cancel();
     _playerStateSubscription?.cancel();
-    unawaited(_saveProgress(completed: _completed, force: true));
+    if (_hasPlayed) {
+      unawaited(_saveProgress(completed: _completed, force: true));
+    }
     _player.dispose();
     super.dispose();
   }
