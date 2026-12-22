@@ -63,7 +63,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       children: p.subcategories.map((sub) {
         return MotionEntrance(
           delay: Duration(milliseconds: 65 * p.subcategories.indexOf(sub).clamp(0, 5).toInt()),
-          child: return CircleChip(
+          child: CircleChip(
           title: sub.title,
           onTap: () {
             Navigator.push(
@@ -76,7 +76,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
               ),
             );
           },
-        )));
+        ));
       }).toList(),
     );
   }
