@@ -84,7 +84,7 @@ class HomeScreenSkeleton extends StatelessWidget {
 class CategoryListSkeleton extends StatelessWidget {
   const CategoryListSkeleton({super.key});
   @override
-  Widget build(BuildContext context) => const ListView(
+  Widget build(BuildContext context) =>  ListView(
     padding: EdgeInsets.fromLTRB(18, 12, 18, 28),
     children: [
       _SkeletonCard(height: 128),
@@ -107,7 +107,7 @@ class CategoryListSkeleton extends StatelessWidget {
 class ContentListSkeleton extends StatelessWidget {
   const ContentListSkeleton({super.key});
   @override
-  Widget build(BuildContext context) => const ListView(
+  Widget build(BuildContext context) =>  ListView(
     padding: EdgeInsets.fromLTRB(18, 12, 18, 30),
     children: [
       _SkeletonCard(height: 142),
