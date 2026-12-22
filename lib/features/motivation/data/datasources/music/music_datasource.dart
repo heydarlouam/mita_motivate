@@ -18,14 +18,13 @@ class MusicDataSourceImpl implements MusicDataSource {
         .select('legacy_key, id, title, body, description, metadata, categories!inner(slug), subcategories!inner(slug)')
         .eq('content_type', 'audio')
         .eq('is_published', true)
-        .eq('categories.slug', 'music')
-        .order('display_order');
+        .eq('categories.slug', 'music');
 
     if (subcategoryId != null) {
       query = query.eq('subcategories.slug', subcategoryId);
     }
 
-    final rows = await query;
+    final rows = await query.order('display_order');
     return (rows as List).map((value) {
       final row = value as Map<String, dynamic>;
       final category = row['categories'] as Map<String, dynamic>;
