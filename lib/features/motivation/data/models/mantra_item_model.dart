@@ -7,6 +7,7 @@ class MantraItemModel extends ItemEntity {
     required super.content,
     required super.categoryId,
     required super.subcategoryId,
+    super.iconKey,
   });
 
   factory MantraItemModel.fromJson(Map<String, dynamic> json, {
