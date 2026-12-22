@@ -119,12 +119,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     );
   }
 
-  String _title() => switch (_step) {
-        _Step.subcategories => widget.category.title,
-        _Step.items => _selectedSub?.title ?? widget.category.title,
-        _Step.detail => _selectedItem?.title ?? "جزئیات",
-      };
-
   Widget _body(MotivationProvider p) {
     if (_isLoadingStep) {
       return _step == _Step.items
