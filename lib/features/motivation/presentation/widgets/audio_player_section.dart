@@ -376,8 +376,16 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
             Center(
               child: FilledButton.tonalIcon(
                 onPressed: _loading ? null : _togglePlayback,
-                icon: Icon(
-                  _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                icon: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  transitionBuilder: (child, animation) => ScaleTransition(
+                    scale: animation,
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: Icon(
+                    _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    key: ValueKey(_isPlaying),
+                  ),
                 ),
                 label: Text(_isPlaying ? 'توقف موقت' : 'پخش'),
               ),
