@@ -1,6 +1,8 @@
 
 
 import "package:flutter/material.dart";
+import "package:supabase_flutter/supabase_flutter.dart";
+import "core/auth/auth_provider.dart";
 
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart";
@@ -19,6 +21,16 @@ import 'core/notifications/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Supabase.initialize(
+    url: const String.fromEnvironment(
+      "SUPABASE_URL",
+      defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
+    ),
+    publishableKey: const String.fromEnvironment(
+      "SUPABASE_PUBLISHABLE_KEY",
+      defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
+    ),
+  );
   await setupLocator();
   runApp(const MyApp());
 }
@@ -30,6 +42,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<AuthProvider>(create: (_) => AuthProvider()),
         Provider<NotificationService>.value(value: locator<NotificationService>()),
         ChangeNotifierProvider.value(value: locator<SettingsProvider>()),
         ChangeNotifierProvider.value(value: locator<MotivationProvider>()),
