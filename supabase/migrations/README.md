@@ -8,12 +8,14 @@
 |---|---|---|---|
 | 20261222002058 | `20261222002058_mita_foundation.sql` | Schema، Auth profile trigger، RLS، Storage و جداول اصلی | Applied |
 | 20261222002138 | `20261222002138_mita_catalog_seed_and_indexes.sql` | داده اولیه JSON، indexها و بهینه‌سازی policyها | Applied |
+| 20261222002257 | `20261222002257_fix_public_catalog_rls.sql` | جداسازی RLS مهمان و authenticated؛ بستن اجرای helper قدیمی | Applied |
+| 20261222002323 | `20261222002323_consolidate_content_read_policy.sql` | ادغام policy خواندن محتوا برای کاربر واردشده | Applied |
+| 20261222002351 | `20261222002351_profile_column_privileges.sql` | محدودکردن ستون‌های قابل ویرایش پروفایل | Applied |
 
 ## Rules
-
 - فایل‌های اعمال‌شده immutable هستند؛ تغییر بعدی با migration جدید.
 - فایل باید پیش از اجرا در Git commit شود و همان محتوا روی پروژه اعمال شود.
 - نسخه فایل باید با version ثبت‌شده در `supabase_migrations.schema_migrations` تطابق داشته باشد.
 - قبل از production migration، SQL و اثرات destructive بازبینی شود.
 - secret و داده شخصی واقعی در migration/seed قرار نگیرد.
-- Supabase CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای کار محلی بعدی CLI نصب و project link شود.
+- Supabase CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای توسعه محلی بعدی CLI نصب و پروژه link شود.
