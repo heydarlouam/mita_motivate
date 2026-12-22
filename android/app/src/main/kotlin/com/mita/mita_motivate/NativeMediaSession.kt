@@ -1,22 +1,20 @@
 package com.mita.mita_motivate
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.media.app.NotificationCompat.MediaStyle
-import android.support.v4.media.MediaMetadataCompat
-import android.support.v4.media.session.MediaSessionCompat
-import android.support.v4.media.session.PlaybackStateCompat
 
 object NativeMediaSession {
     private const val CHANNEL_ID = "mita_now_playing"
     private const val NOTIFICATION_ID = 0x4D495441
-    private var session: MediaSessionCompat? = null
+    private var session: MediaSession? = null
     private var itemId: String = ""
     private var title: String = "Mita Motivate"
     private var playing = false
@@ -37,23 +35,23 @@ object NativeMediaSession {
 
         val mediaSession = ensureSession(app)
         mediaSession.setMetadata(
-            MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, "Mita Motivate")
-                .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs.coerceAtLeast(0L))
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Mita Motivate")
+                .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs.coerceAtLeast(0L))
                 .build()
         )
-        val actions = PlaybackStateCompat.ACTION_PLAY or
-            PlaybackStateCompat.ACTION_PAUSE or
-            PlaybackStateCompat.ACTION_PLAY_PAUSE or
-            PlaybackStateCompat.ACTION_SEEK_TO or
-            PlaybackStateCompat.ACTION_STOP
+        val actions = PlaybackState.ACTION_PLAY or
+            PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SEEK_TO or
+            PlaybackState.ACTION_STOP
         mediaSession.setPlaybackState(
-            PlaybackStateCompat.Builder()
+            PlaybackState.Builder()
                 .setActions(actions)
                 .setState(
-                    if (playing) PlaybackStateCompat.STATE_PLAYING
-                    else PlaybackStateCompat.STATE_PAUSED,
+                    if (playing) PlaybackState.STATE_PLAYING
+                    else PlaybackState.STATE_PAUSED,
                     positionMs.coerceAtLeast(0L),
                     if (playing) 1.0f else 0.0f
                 )
@@ -79,37 +77,49 @@ object NativeMediaSession {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(app, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(app, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(app)
+        }
+        val notification = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
             .setContentText("Mita Motivate")
             .setContentIntent(contentIntent)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory(Notification.CATEGORY_TRANSPORT)
             .setOngoing(playing)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .addAction(
-                if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                if (playing) "Pause" else "Play",
-                toggleIntent
+                Notification.Action.Builder(
+                    if (playing) android.R.drawable.ic_media_pause
+                    else android.R.drawable.ic_media_play,
+                    if (playing) "Pause" else "Play",
+                    toggleIntent
+                ).build()
             )
             .setStyle(
-                MediaStyle()
+                Notification.MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
                     .setShowActionsInCompactView(0)
             )
             .build()
 
         try {
-            NotificationManagerCompat.from(app).notify(NOTIFICATION_ID, notification)
+            val manager = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.notify(NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // Notifications may be disabled by the user on Android 13+.
         }
     }
 
     fun release(context: Context) {
-        NotificationManagerCompat.from(context.applicationContext).cancel(NOTIFICATION_ID)
+        val manager = context.applicationContext
+            .getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.cancel(NOTIFICATION_ID)
         session?.isActive = false
         session?.release()
         session = null
@@ -125,10 +135,10 @@ object NativeMediaSession {
         MainActivity.dispatchMediaEvent("seekTo", positionMs)
     }
 
-    private fun ensureSession(context: Context): MediaSessionCompat {
+    private fun ensureSession(context: Context): MediaSession {
         session?.let { return it }
-        return MediaSessionCompat(context, "MitaMotivateMediaSession").also { created ->
-            created.setCallback(object : MediaSessionCompat.Callback() {
+        return MediaSession(context, "MitaMotivateMediaSession").also { created ->
+            created.setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = dispatchToggle()
                 override fun onPause() = dispatchToggle()
                 override fun onPlayFromMediaId(mediaId: String?, extras: android.os.Bundle?) =
@@ -137,8 +147,8 @@ object NativeMediaSession {
                 override fun onStop() = dispatchToggle()
             })
             created.setFlags(
-                MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS or
-                    MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS
+                MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or
+                    MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS
             )
             session = created
         }
