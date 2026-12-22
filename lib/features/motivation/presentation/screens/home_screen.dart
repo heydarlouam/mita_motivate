@@ -4,7 +4,6 @@ import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
-import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
