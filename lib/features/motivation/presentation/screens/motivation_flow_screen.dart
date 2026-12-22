@@ -113,7 +113,11 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          body: _body(p),
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: _body(p),
+          ),
         ),
       ),
     );
