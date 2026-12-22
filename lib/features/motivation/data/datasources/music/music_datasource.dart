@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'package:flutter/services.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,7 +13,6 @@ class MusicDataSourceImpl implements MusicDataSource {
   List<MusicItemModel>? _cache;
 
   Future<List<MusicItemModel>> _fetch({String? subcategoryId}) async {
-    try {
     var query = _client
         .from('content_items')
         .select('legacy_key, id, title, body, description, metadata, categories!inner(slug), subcategories!inner(slug)')
@@ -45,22 +42,6 @@ class MusicDataSourceImpl implements MusicDataSource {
             : metadata['source']?.toString() ?? metadata['legacy_source']?.toString(),
       );
     }).toList(growable: false);
-    } catch (_) {
-      final jsonString = await rootBundle.loadString('assets/data/music.json');
-      final jsonData = jsonDecode(jsonString) as Map<String, dynamic>;
-      final items = (jsonData['items'] as List).map((value) {
-        final item = value as Map<String, dynamic>;
-        return MusicItemModel(
-          id: item['id'].toString(), title: item['title'].toString(),
-          content: item['content'].toString(), categoryId: 'music',
-          subcategoryId: item['subcategoryId'].toString(),
-          durationSec: item['durationSec'] as int?, source: item['source']?.toString(),
-        );
-      }).toList();
-      return subcategoryId == null
-          ? items
-          : items.where((item) => item.subcategoryId == subcategoryId).toList(growable: false);
-    }
   }
 
   @override
@@ -79,9 +60,8 @@ class MusicDataSourceImpl implements MusicDataSource {
   }
 
   @override
-  Future<List<MusicItemModel>> getBySubcategoryId(String subcategoryId) async {
-    return _fetch(subcategoryId: subcategoryId);
-  }
+  Future<List<MusicItemModel>> getBySubcategoryId(String subcategoryId) =>
+      _fetch(subcategoryId: subcategoryId);
 
   @override
   Future<void> clearCache() async {
