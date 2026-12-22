@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
+import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
@@ -180,6 +181,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
                 const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.account_circle_outlined),
+                  title: const Text("حساب کاربری"),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AccountScreen()),
+                    );
+                  },
+                ),
               ],
             ),
           ),
