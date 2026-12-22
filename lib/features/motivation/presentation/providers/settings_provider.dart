@@ -2,6 +2,7 @@
 
 
 import "dart:async";
+import "dart:convert";
 
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
@@ -24,6 +25,7 @@ class SettingsProvider extends ChangeNotifier {
   String paletteId = "classic";
   int customPaletteColor = 0xFF3F51B5;
   String customPaletteTarget = "accent";
+  Map<String, int> sectionColors = {};
 
   Timer? _smartTimer;
 
@@ -48,6 +50,7 @@ class SettingsProvider extends ChangeNotifier {
     paletteId = _local.loadPaletteId();
     customPaletteColor = _local.loadCustomPaletteColor();
     customPaletteTarget = _local.loadCustomPaletteTarget();
+    sectionColors = _local.loadSectionColors();
 
     isReady = true;
 
@@ -97,7 +100,33 @@ class SettingsProvider extends ChangeNotifier {
 
   Future<void> selectPalette(String id) async {
     paletteId = id;
+    sectionColors = {};
     await _local.savePaletteId(id);
+    await _local.saveSectionColors(sectionColors);
+    notifyListeners();
+  }
+
+  Color sectionColor(String section) {
+    final override = sectionColors[section];
+    if (override != null) return Color(override);
+    final palettes = {
+      "classic": {"background": 0xFFF2F3FA, "appBar": 0xFF303F9F, "navigation": 0xFF303F9F, "cards": 0xFFFFFFFF, "buttons": 0xFF3F51B5, "icons": 0xFF3949AB, "text": 0xFF20243A},
+      "ocean": {"background": 0xFFEAF5F5, "appBar": 0xFF006D75, "navigation": 0xFF006D75, "cards": 0xFFF7FFFF, "buttons": 0xFF008C95, "icons": 0xFF007780, "text": 0xFF183B3D},
+      "forest": {"background": 0xFFEEF4EE, "appBar": 0xFF315B3D, "navigation": 0xFF315B3D, "cards": 0xFFF9FCF8, "buttons": 0xFF477A55, "icons": 0xFF3D704B, "text": 0xFF263B2B},
+      "sunset": {"background": 0xFFFFF1EB, "appBar": 0xFF9D4939, "navigation": 0xFF9D4939, "cards": 0xFFFFFAF7, "buttons": 0xFFCE6B55, "icons": 0xFFB65A46, "text": 0xFF4A302B},
+    };
+    return Color(palettes[paletteId]?[section] ?? palettes["classic"]![section]!);
+  }
+
+  Future<void> setSectionColor(String section, Color color) async {
+    sectionColors = {...sectionColors, section: color.value};
+    await _local.saveSectionColors(sectionColors);
+    notifyListeners();
+  }
+
+  Future<void> resetSectionColor(String section) async {
+    sectionColors = {...sectionColors}..remove(section);
+    await _local.saveSectionColors(sectionColors);
     notifyListeners();
   }
 
