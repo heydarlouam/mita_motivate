@@ -2,7 +2,15 @@
 
 
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mita_motivate/features/motivation/data/datasources/category/category_datasource.dart';
+import 'package:mita_motivate/features/motivation/data/datasources/subcategory/subcategory_datasource.dart';
+import 'package:mita_motivate/features/motivation/data/datasources/quote/quote_datasource.dart';
+import 'package:mita_motivate/features/motivation/data/datasources/music/music_datasource.dart';
+import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/category/category_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
@@ -33,12 +41,43 @@ class MotivationProvider extends ChangeNotifier {
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
 
+  late final StreamSubscription<AuthState> _authSubscription;
+  String? _lastUserId;
+
   MotivationProvider() {
     _categoryRepo = locator.get<CategoryRepository>();
     _subcategoryRepo = locator.get<SubcategoryRepository>();
     _quoteRepo = locator.get<QuoteRepository>();
     _musicRepo = locator.get<MusicRepository>();
     _mantraRepo = locator.get<MantraRepository>();
+
+    final client = Supabase.instance.client;
+    _lastUserId = client.auth.currentUser?.id;
+    _authSubscription = client.auth.onAuthStateChange.listen((_) {
+      final nextUserId = client.auth.currentUser?.id;
+      if (nextUserId == _lastUserId) return;
+      _lastUserId = nextUserId;
+      unawaited(_refreshForAccountChange());
+    });
+  }
+
+  Future<void> _refreshForAccountChange() async {
+    // Drop every previously visible item before requesting the new RLS view.
+    _itemCache.clear();
+    categories = [];
+    subcategories = [];
+    items = [];
+    selectedItem = null;
+    notifyListeners();
+
+    await Future.wait<void>([
+      locator<CategoryDataSource>().clearCache(),
+      locator<SubcategoryDataSource>().clearCache(),
+      locator<QuoteDataSource>().clearCache(),
+      locator<MusicDataSource>().clearCache(),
+      locator<MantraDataSource>().clearCache(),
+    ]);
+    await loadAllData();
   }
 
   void _cacheItem(ItemEntity it) {
@@ -140,13 +179,19 @@ class MotivationProvider extends ChangeNotifier {
 
     try {
       await action();
-    } catch (e) {
-      error = e.toString();
+    } catch (_) {
+      error = 'دریافت اطلاعات انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
     } finally {
       isLoading = false;
       notifyListeners();
     }
   }
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
+  }
+
   ItemEntity? getItemById(String id) {
     print('🔍 getItemById called for: $id'); // دیباگ
     print('🔍 _itemCache size: ${_itemCache.length}');
