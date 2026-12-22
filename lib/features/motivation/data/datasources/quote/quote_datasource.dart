@@ -15,7 +15,7 @@ class QuoteDataSourceImpl implements QuoteDataSource {
   Future<List<QuoteItemModel>> _fetch({String? subcategoryId}) async {
     var query = _client
         .from('content_items')
-        .select('legacy_key, id, title, body, description, categories!inner(slug), subcategories!inner(slug)')
+        .select('legacy_key, id, title, body, description, icon_key, categories!inner(slug), subcategories!inner(slug)')
         .eq('content_type', 'quote')
         .eq('is_published', true)
         .eq('categories.slug', 'quotes');
@@ -35,6 +35,7 @@ class QuoteDataSourceImpl implements QuoteDataSource {
         content: (row['body'] ?? row['description'] ?? '').toString(),
         categoryId: category['slug'].toString(),
         subcategoryId: subcategory['slug'].toString(),
+        iconKey: row['icon_key']?.toString(),
       );
     }).toList(growable: false);
   }
