@@ -2,7 +2,6 @@
 
 
 import "dart:async";
-import "dart:convert";
 
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
@@ -119,7 +118,7 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   Future<void> setSectionColor(String section, Color color) async {
-    sectionColors = {...sectionColors, section: color.value};
+    sectionColors = {...sectionColors, section: color.toARGB32()};
     await _local.saveSectionColors(sectionColors);
     notifyListeners();
   }
@@ -131,7 +130,7 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   Future<void> setCustomPaletteColor(Color color) async {
-    customPaletteColor = color.value;
+    customPaletteColor = color.toARGB32();
     paletteId = "custom";
     await _local.saveCustomPaletteColor(customPaletteColor);
     await _local.savePaletteId(paletteId);
