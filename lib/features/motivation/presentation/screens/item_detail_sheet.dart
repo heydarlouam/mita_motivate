@@ -5,6 +5,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/user_ac
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/audio_player_section.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
@@ -81,7 +82,11 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
         maxChildSize: 0.95,
         builder: (context, sc) {
           return _GlassSheetShell(
-            child: _body(context, p, item, sc, fav),
+            child: MotionEntrance(
+              duration: const Duration(milliseconds: 360),
+              offset: const Offset(0, 0.025),
+              child: _body(context, p, item, sc, fav),
+            ),
           );
         },
       ),
