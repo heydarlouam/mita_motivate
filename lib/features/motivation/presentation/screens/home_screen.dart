@@ -15,6 +15,7 @@ import "package:mita_motivate/features/motivation/presentation/screens/item_deta
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/activity_week_chart.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/screen_skeletons.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
 
@@ -128,7 +129,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ]),
               const SizedBox(height: 12),
               if (provider.isLoading && categories.isEmpty)
-                const Padding(padding: EdgeInsets.all(28), child: Center(child: CircularProgressIndicator()))
+                const HomeScreenSkeleton()
               else if (provider.error != null && categories.isEmpty)
                 _HomeError(message: provider.error!, onRetry: provider.loadCategories)
               else
