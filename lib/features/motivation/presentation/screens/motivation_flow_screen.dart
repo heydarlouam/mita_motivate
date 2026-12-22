@@ -113,27 +113,6 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          appBar: AppBar(
-            title: Text(_title()),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_rounded),
-              onPressed: () async {
-                final allow = await _onWillPop();
-                if (allow && context.mounted) Navigator.pop(context);
-              },
-            ),
-            actions: [
-              if (_step != _Step.subcategories)
-                IconButton(
-                  tooltip: "بازگشت به دسته‌بندی‌ها",
-                  icon: const Icon(Icons.grid_view_rounded),
-                  onPressed: () => setState(() {
-                    _step = _Step.subcategories;
-                    _selectedItem = null;
-                  }),
-                ),
-            ],
-          ),
           body: _body(p),
         ),
       ),
@@ -258,6 +237,21 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                             color: cs.onSurfaceVariant,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.home_rounded, size: 17, color: cs.primary),
+                            const SizedBox(width: 6),
+                            Text(
+                              "بازگشت به صفحه اصلی",
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: cs.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
                   ),
@@ -334,10 +328,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
           borderRadius: BorderRadius.circular(26),
           child: InkWell(
             borderRadius: BorderRadius.circular(26),
-            onTap: () => setState(() {
-              _step = _Step.subcategories;
-              _selectedItem = null;
-            }),
+            onTap: () => Navigator.of(context).pop(),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -345,11 +336,11 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.arrow_forward_rounded,
+                      Icon(Icons.home_rounded,
                           size: 18, color: cs.primary),
                       const SizedBox(width: 7),
                       Text(
-                        "بازگشت به موضوع‌ها",
+                        "بازگشت به صفحه اصلی",
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: cs.primary,
                           fontWeight: FontWeight.w800,
