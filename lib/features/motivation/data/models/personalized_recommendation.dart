@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'item_entity.dart';
 
 class DailyRecommendation {
@@ -117,7 +115,10 @@ class PersonalizedRecommendationEngine {
     } else {
       final maxCategory = _maxCount(categoryViews, favoriteCategories);
       final maxSubcategory = _maxCount(subcategoryViews, favoriteSubcategories);
-      final maxItemViews = itemViews.values.fold<int>(0, math.max);
+      final maxItemViews = itemViews.values.fold<int>(
+        0,
+        (maximum, value) => value > maximum ? value : maximum,
+      );
       candidates.sort((a, b) {
         final scoreA = _preferenceScore(
           a, now, favoriteIds, itemViews, categoryViews, subcategoryViews,
