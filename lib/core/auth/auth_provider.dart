@@ -1,0 +1,180 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AuthProvider extends ChangeNotifier {
+  AuthProvider() {
+    _user = _client.auth.currentUser;
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      _user = state.session?.user;
+      unawaited(_loadProfile());
+      notifyListeners();
+    });
+    unawaited(_loadProfile());
+  }
+
+  final SupabaseClient _client = Supabase.instance.client;
+  late final StreamSubscription<AuthState> _authSubscription;
+
+  User? _user;
+  Map<String, dynamic>? _profile;
+  bool isLoading = false;
+  bool isProfileLoading = false;
+  String? errorMessage;
+
+  User? get user => _user;
+  Map<String, dynamic>? get profile => _profile;
+  bool get isAuthenticated => _user != null;
+  String get email => _user?.email ?? '';
+  String get displayName =>
+      (_profile?['display_name'] as String?)?.trim().isNotEmpty == true
+          ? (_profile!['display_name'] as String).trim()
+          : email;
+
+  Future<bool> signIn({
+    required String email,
+    required String password,
+  }) async {
+    return _run(() async {
+      await _client.auth.signInWithPassword(
+        email: email.trim().toLowerCase(),
+        password: password,
+      );
+      await _loadProfile();
+    });
+  }
+
+  Future<bool> signUp({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    return _run(() async {
+      final response = await _client.auth.signUp(
+        email: email.trim().toLowerCase(),
+        password: password,
+        data: {
+          if (displayName != null && displayName.trim().isNotEmpty)
+            'display_name': displayName.trim(),
+        },
+      );
+
+      if (response.session == null) {
+        throw const AuthException(
+          'ثبت‌نام انجام شد، اما تأیید ایمیل هنوز در تنظیمات پروژه فعال است. پس از غیرفعال‌کردن Confirm email دوباره وارد شوید.',
+        );
+      }
+      _user = response.user;
+      await _loadProfile();
+    });
+  }
+
+  Future<bool> resetPassword(String email) async {
+    return _run(() async {
+      await _client.auth.resetPasswordForEmail(email.trim().toLowerCase());
+    });
+  }
+
+  Future<bool> updateDisplayName(String value) async {
+    final clean = value.trim();
+    if (clean.isEmpty) {
+      errorMessage = 'نام نمایشی نمی‌تواند خالی باشد.';
+      notifyListeners();
+      return false;
+    }
+    if (_user == null) return false;
+
+    return _run(() async {
+      await _client
+          .from('profiles')
+          .update({'display_name': clean})
+          .eq('id', _user!.id);
+      await _loadProfile();
+    });
+  }
+
+  Future<void> signOut() async {
+    errorMessage = null;
+    try {
+      await _client.auth.signOut();
+      _profile = null;
+    } on AuthException catch (error) {
+      errorMessage = _friendlyMessage(error.message);
+    } catch (_) {
+      errorMessage = 'خروج از حساب انجام نشد. اتصال اینترنت را بررسی کنید.';
+    }
+    notifyListeners();
+  }
+
+  Future<void> _loadProfile() async {
+    final currentUser = _user;
+    if (currentUser == null) {
+      _profile = null;
+      notifyListeners();
+      return;
+    }
+
+    isProfileLoading = true;
+    notifyListeners();
+    try {
+      _profile = await _client
+          .from('profiles')
+          .select('id, display_name, avatar_path, locale, timezone, created_at')
+          .eq('id', currentUser.id)
+          .maybeSingle();
+    } catch (_) {
+      // Auth remains usable if profile loading is temporarily unavailable.
+      _profile = null;
+    } finally {
+      isProfileLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> _run(Future<void> Function() action) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await action();
+      return true;
+    } on AuthException catch (error) {
+      errorMessage = _friendlyMessage(error.message);
+    } on PostgrestException catch (error) {
+      errorMessage = _friendlyMessage(error.message);
+    } catch (_) {
+      errorMessage = 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+    return false;
+  }
+
+  String _friendlyMessage(String message) {
+    final value = message.toLowerCase();
+    if (value.contains('invalid login credentials')) {
+      return 'ایمیل یا رمز عبور اشتباه است.';
+    }
+    if (value.contains('user already registered')) {
+      return 'این ایمیل قبلاً ثبت‌نام کرده است.';
+    }
+    if (value.contains('password should be at least')) {
+      return 'رمز عبور کوتاه است.';
+    }
+    if (value.contains('email not confirmed')) {
+      return 'تأیید ایمیل این حساب هنوز انجام نشده است.';
+    }
+    if (value.contains('rate limit')) {
+      return 'تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.';
+    }
+    return 'درخواست انجام نشد. اطلاعات واردشده و اتصال اینترنت را بررسی کنید.';
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
+  }
+}
