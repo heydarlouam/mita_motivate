@@ -31,7 +31,7 @@ class ActivityWeekChart extends StatelessWidget {
     );
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    const dayNames = ["د", "س", "چ", "پ", "ج", "ش", "ی"];
+    const dayNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -88,7 +88,7 @@ class ActivityWeekChart extends StatelessWidget {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          dayNames[point.date.weekday % 7],
+                          dayNames[(point.date.weekday + 1) % 7],
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
