@@ -1,6 +1,5 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
-import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/quote_item_model.dart";
