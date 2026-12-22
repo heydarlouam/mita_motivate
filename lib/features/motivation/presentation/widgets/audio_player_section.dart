@@ -43,10 +43,12 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   bool _isPlaying = false;
   Duration _resumePosition = Duration.zero;
   bool _resumeAppliedOnPlay = false;
+  DateTime _lastNotificationUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
+    widget.notificationService.setNowPlayingActionHandler(_togglePlayback);
     _player = Player();
     _positionSubscription = _player.stream.position.listen(_onPosition);
     _durationSubscription = _player.stream.duration.listen((duration) {
@@ -61,6 +63,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           itemId: widget.item.id,
           title: widget.item.title,
           isPlaying: playing,
+          position: _position,
+          duration: _duration ?? Duration.zero,
         ));
       }
     });
@@ -144,6 +148,18 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     if (!_seeking) {
       setState(() => _position = value);
     }
+    if (_hasPlayed &&
+        DateTime.now().difference(_lastNotificationUpdate) >=
+            const Duration(seconds: 1)) {
+      _lastNotificationUpdate = DateTime.now();
+      unawaited(widget.notificationService.showNowPlaying(
+        itemId: widget.item.id,
+        title: widget.item.title,
+        isPlaying: _isPlaying,
+        position: value,
+        duration: _duration ?? Duration.zero,
+      ));
+    }
     // Use elapsed wall-clock time rather than position delta: seeking backwards
     // must not prevent subsequent periodic progress saves.
     if (_hasPlayed &&
@@ -198,6 +214,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           itemId: widget.item.id,
           title: widget.item.title,
           isPlaying: true,
+          position: _position,
+          duration: _duration ?? Duration.zero,
         );
       }
     } catch (_) {
@@ -232,6 +250,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
 
   @override
   void dispose() {
+    widget.notificationService.setNowPlayingActionHandler(null);
     _positionSubscription?.cancel();
     _durationSubscription?.cancel();
     _playingSubscription?.cancel();
