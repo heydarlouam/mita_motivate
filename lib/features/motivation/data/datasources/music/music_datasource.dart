@@ -15,7 +15,11 @@ class MusicDataSourceImpl implements MusicDataSource {
   Future<List<MusicItemModel>> _fetch({String? subcategoryId}) async {
     var query = _client
         .from('content_items')
-        .select('legacy_key, id, title, body, description, metadata, categories!inner(slug), subcategories!inner(slug)')
+        .select(
+          'legacy_key, id, title, body, description, metadata, '
+          'categories!inner(slug), subcategories!inner(slug), '
+          'audio_assets(bucket_id, object_path, mime_type, duration_seconds)',
+        )
         .eq('content_type', 'audio')
         .eq('is_published', true)
         .eq('categories.slug', 'music');
@@ -25,23 +29,57 @@ class MusicDataSourceImpl implements MusicDataSource {
     }
 
     final rows = await query.order('display_order');
-    return (rows as List).map((value) {
+    final items = <MusicItemModel>[];
+
+    for (final value in rows as List) {
       final row = value as Map<String, dynamic>;
       final category = row['categories'] as Map<String, dynamic>;
       final subcategory = row['subcategories'] as Map<String, dynamic>;
       final metadata = (row['metadata'] as Map?)?.cast<String, dynamic>() ?? {};
-      return MusicItemModel(
-        id: (row['legacy_key'] ?? row['id']).toString(),
-        title: row['title']?.toString() ?? '',
-        content: (row['body'] ?? row['description'] ?? '').toString(),
-        categoryId: category['slug'].toString(),
-        subcategoryId: subcategory['slug'].toString(),
-        durationSec: (metadata['duration_seconds'] as num?)?.toInt(),
-        source: metadata['audio_file_pending'] == true
-            ? null
-            : metadata['source']?.toString() ?? metadata['legacy_source']?.toString(),
+
+      final rawAssets = row['audio_assets'];
+      Map<String, dynamic>? audioAsset;
+      if (rawAssets is List && rawAssets.isNotEmpty) {
+        audioAsset = (rawAssets.first as Map).cast<String, dynamic>();
+      } else if (rawAssets is Map) {
+        audioAsset = rawAssets.cast<String, dynamic>();
+      }
+
+      String? source;
+      if (audioAsset != null) {
+        final bucketId = audioAsset['bucket_id']?.toString() ?? 'private-audio';
+        final objectPath = audioAsset['object_path']?.toString();
+        if (objectPath != null && objectPath.isNotEmpty) {
+          try {
+            // Private bucket URLs are temporary and are only issued after
+            // Storage RLS confirms free access or an active entitlement.
+            source = await _client.storage
+                .from(bucketId)
+                .createSignedUrl(objectPath, 21600);
+          } catch (_) {
+            // Keep the catalog visible; playback stays unavailable when the
+            // current session cannot access this audio asset.
+            source = null;
+          }
+        }
+      }
+
+      items.add(
+        MusicItemModel(
+          id: (row['legacy_key'] ?? row['id']).toString(),
+          title: row['title']?.toString() ?? '',
+          content: (row['body'] ?? row['description'] ?? '').toString(),
+          categoryId: category['slug'].toString(),
+          subcategoryId: subcategory['slug'].toString(),
+          durationSec:
+              (audioAsset?['duration_seconds'] as num?)?.toInt() ??
+              (metadata['duration_seconds'] as num?)?.toInt(),
+          source: source,
+        ),
       );
-    }).toList(growable: false);
+    }
+
+    return items;
   }
 
   @override
