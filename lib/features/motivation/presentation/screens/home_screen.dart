@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
+import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
@@ -264,38 +265,125 @@ class _CategoryCard extends StatelessWidget {
 
 class _JourneyCard extends StatelessWidget {
   const _JourneyCard();
+
   @override
   Widget build(BuildContext context) {
     final activity = context.watch<UserActivityProvider>();
     final favorites = context.watch<FavoritesProvider>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final now = DateTime.now();
-    final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    final opened = activity.dailyProgress
-        .where((row) => row["progress_date"]?.toString() == today)
-        .fold<int>(0, (sum, row) => sum + ((row["count"] as num?)?.toInt() ?? 0));
+    final stats = ActivityStats.fromRows(activity.dailyProgress);
+    final streakLabel = stats.currentStreak >= 90
+        ? "90+"
+        : stats.currentStreak.toString();
+
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.auto_awesome_rounded, color: cs.primary),
-          const SizedBox(width: 8),
-          Text("مسیر تو در Mita", style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-        ]),
-        const SizedBox(height: 14),
-        Row(children: [
-          Expanded(child: _Metric(value: activity.isSignedIn ? opened.toString() : "—", label: "فعالیت امروز")),
-          Container(width: 1, height: 36, color: cs.outlineVariant),
-          Expanded(child: _Metric(value: favorites.items.length.toString(), label: "علاقه‌مندی‌ها")),
-        ]),
-        if (!activity.isSignedIn) ...[
-          const SizedBox(height: 10),
-          Text("برای ذخیره و مشاهده پیشرفتت در دستگاه‌های مختلف، وارد حساب کاربری شو.",
-            style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.5)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, color: cs.primary),
+              const SizedBox(width: 8),
+              Text(
+                "مسیر تو در Mita",
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _Metric(
+                  value: activity.isSignedIn ? stats.todayCount.toString() : "—",
+                  label: "فعالیت امروز",
+                ),
+              ),
+              Container(width: 1, height: 38, color: cs.outlineVariant),
+              Expanded(
+                child: _Metric(
+                  value: favorites.items.length.toString(),
+                  label: "علاقه‌مندی‌ها",
+                ),
+              ),
+            ],
+          ),
+          if (activity.isSignedIn) ...[
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Text(
+                  "هدف روزانه",
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  "${stats.todayCount} از ${stats.dailyGoal}",
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: LinearProgressIndicator(
+                value: stats.goalProgress,
+                minHeight: 9,
+                backgroundColor: cs.surfaceContainerHighest,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              stats.goalReached
+                  ? "آفرین! هدف امروزت رو کامل کردی."
+                  : "${stats.dailyGoal - stats.todayCount} فعالیت دیگه تا رسیدن به هدف امروز.",
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: _Metric(
+                    value: streakLabel,
+                    label: "روز پیاپی",
+                  ),
+                ),
+                Container(width: 1, height: 38, color: cs.outlineVariant),
+                Expanded(
+                  child: _Metric(
+                    value: stats.activeDaysLast7.toString(),
+                    label: "روز فعال در ۷ روز",
+                  ),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Text(
+              "برای ذخیره فعالیت‌ها، مشاهده روزهای پیاپی و دنبال‌کردن هدفت، وارد حساب کاربری شو.",
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
