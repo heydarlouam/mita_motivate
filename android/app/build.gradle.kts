@@ -17,14 +17,9 @@ android {
     namespace = "com.mita.mita_motivate"
     compileSdk = flutter.compileSdkVersion
 
-    defaultConfig {
-        ndkVersion = "27.0.12077973"
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // ✅ این خط رو اضافه کن - همین جا داخل compileOptions
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -67,7 +62,7 @@ flutter {
     source = "../.."
 }
 
-// ✅ این بخش dependencies رو باید در OUTSIDE android و OUTSIDE flutter قرار بدی
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")   // تغییر از 2.0.4 به 2.1.4
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.media:media:1.7.0")
 }
