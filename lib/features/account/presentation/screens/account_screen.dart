@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
 import 'package:mita_motivate/features/auth/presentation/providers/auth_provider.dart';
@@ -132,7 +133,7 @@ class AccountScreen extends StatelessWidget {
                         const SizedBox(height: 20),
                         FilledButton(
                           onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const AuthScreen()),
+                            SlowMaterialPageRoute(builder: (_) => const AuthScreen()),
                           ),
                           child: const Text('ورود یا ثبت‌نام'),
                         ),
