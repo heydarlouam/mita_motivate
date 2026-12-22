@@ -55,7 +55,7 @@ supabase/
 - علاقه‌مندی مهمان در دستگاه ذخیره می‌شود؛ پس از ورود با UUID محتوا به حساب همگام می‌شود و در خروج، علاقه‌مندی مهمان جدا می‌ماند.
 - Android و iOS برای callback بازیابی رمز scheme مربوط به `mita` را ثبت کرده‌اند؛ مجوز INTERNET نیز در Android اضافه شده است.
 
-برای بازیابی رمز، در Authentication → URL Configuration → Redirect URLs مقدار `mita://auth-callback` را به allow list اضافه کنید. تست build و `flutter pub get` هنوز در این محیط اجرا نشده است؛ بعد از دریافت کد، `flutter pub get`, `flutter analyze` و `flutter test` اجرا شوند.
+برای بازیابی رمز، در Authentication → URL Configuration → Redirect URLs مقدار `mita://auth-callback` را به allow list اضافه کنید. برای اجرای محلی، `flutter pub get` سپس `flutter run` را اجرا کنید. در صورت نیاز URL و کلید عمومی با `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` قابل override هستند. تست build و `flutter analyze`/`flutter test` در این محیط اجرا نشده‌اند؛ workflow مربوط به CI نیز به مخزن اضافه شده است.
 
 ## Auth — ایمیل و رمز عبور
 
