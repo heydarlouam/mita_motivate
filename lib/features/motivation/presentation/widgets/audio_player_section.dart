@@ -27,7 +27,6 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   StreamSubscription<Duration>? _durationSubscription;
   StreamSubscription<PlayerState>? _stateSubscription;
   StreamSubscription<void>? _completionSubscription;
-  StreamSubscription<PlayerState>? _playerStateSubscription;
   Duration _position = Duration.zero;
   Duration? _duration;
   bool _loading = true;
@@ -51,10 +50,9 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
     });
     _completionSubscription = _player.onPlayerComplete.listen((_) {
-        _completed = true;
-        _position = _duration ?? _position;
-        _saveProgress(completed: true, force: true);
-      }
+      _completed = true;
+      _position = _duration ?? _position;
+      _saveProgress(completed: true, force: true);
       if (mounted) setState(() {});
     });
     _prepare();
