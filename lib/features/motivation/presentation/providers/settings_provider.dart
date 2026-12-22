@@ -21,6 +21,9 @@ class SettingsProvider extends ChangeNotifier {
   double textScale = 1.0;
   String fontFamily = "vazir";
   double motionSlowdown = 1.0;
+  String paletteId = "classic";
+  int customPaletteColor = 0xFF3F51B5;
+  String customPaletteTarget = "accent";
 
   Timer? _smartTimer;
 
@@ -42,6 +45,9 @@ class SettingsProvider extends ChangeNotifier {
     fontFamily = _local.loadFontFamily();
     motionSlowdown = _local.loadMotionSlowdown();
     MotionTiming.scale = motionSlowdown;
+    paletteId = _local.loadPaletteId();
+    customPaletteColor = _local.loadCustomPaletteColor();
+    customPaletteTarget = _local.loadCustomPaletteTarget();
 
     isReady = true;
 
@@ -79,6 +85,34 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setMotionSlowdown(double value) async {
     previewMotionSlowdown(value);
     await _local.saveMotionSlowdown(motionSlowdown);
+  }
+
+  Color get paletteSeedColor => switch (paletteId) {
+    "ocean" => const Color(0xFF008C95),
+    "forest" => const Color(0xFF477A55),
+    "sunset" => const Color(0xFFCE6B55),
+    "custom" => Color(customPaletteColor),
+    _ => const Color(0xFF3F51B5),
+  };
+
+  Future<void> selectPalette(String id) async {
+    paletteId = id;
+    await _local.savePaletteId(id);
+    notifyListeners();
+  }
+
+  Future<void> setCustomPaletteColor(Color color) async {
+    customPaletteColor = color.value;
+    paletteId = "custom";
+    await _local.saveCustomPaletteColor(customPaletteColor);
+    await _local.savePaletteId(paletteId);
+    notifyListeners();
+  }
+
+  Future<void> setCustomPaletteTarget(String target) async {
+    customPaletteTarget = target;
+    await _local.saveCustomPaletteTarget(target);
+    notifyListeners();
   }
 
   ThemeMode get effectiveThemeMode {
