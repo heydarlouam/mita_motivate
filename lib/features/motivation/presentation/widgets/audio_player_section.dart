@@ -176,7 +176,10 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   }
 
   Future<void> _seek(double seconds) async {
-    final requestedSeconds = seconds.round().clamp(0, _duration?.inSeconds ?? seconds.round());
+    final requestedSeconds = seconds
+        .round()
+        .clamp(0, _duration?.inSeconds ?? seconds.round())
+        .toInt();
     final target = Duration(seconds: requestedSeconds);
     await _player.seek(target);
     _position = target;
