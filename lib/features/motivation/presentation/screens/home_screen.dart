@@ -13,6 +13,7 @@ import "package:mita_motivate/features/motivation/presentation/screens/growth_jo
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/activity_week_chart.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart";
 import "package:provider/provider.dart";
 
@@ -112,10 +113,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 24),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
                 const SizedBox(height: 10),
-                _DailyQuoteCard(
+                MotionEntrance(
+                  delay: const Duration(milliseconds: 70),
+                  child: _DailyQuoteCard(
                   item: recommendation.item,
                   sourceLabel: recommendation.reason,
-                ),
+                ))),
               ],
               const SizedBox(height: 26),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -128,13 +131,26 @@ class _HomeScreenState extends State<HomeScreen> {
               else if (provider.error != null && categories.isEmpty)
                 _HomeError(message: provider.error!, onRetry: provider.loadCategories)
               else
-                ...categories.map((category) => Padding(
+                ...categories.asMap().entries.map((entry) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: _CategoryCard(category: category, onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => MotivationFlowScreen(category: category)))),
+                  child: MotionEntrance(
+                    delay: Duration(milliseconds: 55 * entry.key.clamp(0, 5).toInt()),
+                    child: _CategoryCard(
+                      category: entry.value,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => MotivationFlowScreen(category: entry.value),
+                        ),
+                      ),
+                    ),
+                  ),
                 )),
               const SizedBox(height: 12),
-              const _JourneyCard(),
+              const MotionEntrance(
+                delay: Duration(milliseconds: 260),
+                child: _JourneyCard(),
+              ),
             ],
           ),
         ),
