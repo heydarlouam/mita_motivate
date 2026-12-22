@@ -65,3 +65,10 @@ flutter {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
+
+// flutter_local_notifications requests AndroidX Media 1.7.0.
+// Keep its existing MediaStyle API compatible while resolving the older
+// 1.6.0 artifact, so the build does not depend on the unavailable 1.7.0.
+configurations.configureEach {
+    resolutionStrategy.force("androidx.media:media:1.6.0")
+}
