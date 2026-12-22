@@ -155,6 +155,7 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
                     child: AudioPlayerSection(
                       item: item,
                       activityProvider: context.read<UserActivityProvider>(),
+                      notificationService: context.read<NotificationService>(),
                     ),
                   ),
 
