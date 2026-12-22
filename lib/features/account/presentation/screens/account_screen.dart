@@ -1,0 +1,147 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../../core/auth/auth_provider.dart';
+import '../../../auth/presentation/screens/auth_screen.dart';
+
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+
+  Future<void> _editName(BuildContext context, String currentName) async {
+    final controller = TextEditingController(text: currentName);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('ویرایش نام'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(labelText: 'نام نمایشی'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('انصراف'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('ذخیره'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !context.mounted) return;
+
+    final success = await context.read<AuthProvider>().updateDisplayName(value);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success ? 'نام کاربری به‌روزرسانی شد.' : context.read<AuthProvider>().errorMessage ?? 'ذخیره انجام نشد.',
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('حساب کاربری')),
+        body: SafeArea(
+          child: auth.isAuthenticated
+              ? ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    CircleAvatar(
+                      radius: 36,
+                      child: Text(
+                        auth.displayName.isNotEmpty ? auth.displayName.characters.first.toUpperCase() : 'M',
+                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      auth.displayName,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(auth.email, textAlign: TextAlign.center),
+                    const SizedBox(height: 24),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.person_outline),
+                        title: const Text('نام نمایشی'),
+                        subtitle: Text(auth.displayName),
+                        trailing: const Icon(Icons.edit_outlined),
+                        onTap: () => _editName(context, auth.displayName),
+                      ),
+                    ),
+                    if (auth.isProfileLoading)
+                      const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
+                    if (auth.errorMessage != null)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          auth.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: auth.isLoading
+                          ? null
+                          : () async {
+                              await auth.signOut();
+                              if (!context.mounted) return;
+                              Navigator.of(context).popUntil((route) => route.isFirst);
+                            },
+                      icon: const Icon(Icons.logout),
+                      label: const Text('خروج از حساب'),
+                    ),
+                  ],
+                )
+              : Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.account_circle_outlined, size: 64),
+                        const SizedBox(height: 16),
+                        Text(
+                          'فعلاً به‌صورت مهمان از Mita استفاده می‌کنی.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'برای همگام‌سازی علاقه‌مندی‌ها و اطلاعاتت بین دستگاه‌ها وارد شو یا حساب بساز.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 20),
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const AuthScreen()),
+                          ),
+                          child: const Text('ورود یا ثبت‌نام'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
