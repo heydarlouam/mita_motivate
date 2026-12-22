@@ -1,19 +1,27 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/features/auth/presentation/screens/password_recovery_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider() {
+  AuthProvider({required this.navigatorKey}) {
     _user = _client.auth.currentUser;
     _authSubscription = _client.auth.onAuthStateChange.listen((state) {
       _user = state.session?.user;
+      if (state.event == AuthChangeEvent.passwordRecovery) {
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
+        );
+      }
       unawaited(_loadProfile());
       notifyListeners();
     });
     unawaited(_loadProfile());
   }
 
+  final GlobalKey<NavigatorState> navigatorKey;
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
 
@@ -61,7 +69,7 @@ class AuthProvider extends ChangeNotifier {
       );
 
       if (response.session == null) {
-        throw const AuthException(
+        throw AuthException(
           'ثبت‌نام انجام شد، اما تأیید ایمیل هنوز در تنظیمات پروژه فعال است. پس از غیرفعال‌کردن Confirm email دوباره وارد شوید.',
         );
       }
@@ -72,7 +80,21 @@ class AuthProvider extends ChangeNotifier {
 
   Future<bool> resetPassword(String email) async {
     return _run(() async {
-      await _client.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      await _client.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        redirectTo: 'mita://auth-callback',
+      );
+    });
+  }
+
+  Future<bool> updatePassword(String value) async {
+    if (value.length < 8) {
+      errorMessage = 'رمز عبور حداقل ۸ کاراکتر باشد.';
+      notifyListeners();
+      return false;
+    }
+    return _run(() async {
+      await _client.auth.updateUser(UserAttributes(password: value));
     });
   }
 
