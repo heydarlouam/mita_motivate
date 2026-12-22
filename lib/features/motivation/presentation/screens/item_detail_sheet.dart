@@ -905,3 +905,16 @@ class _ContentCard extends StatelessWidget {
     );
   }
 }
+
+String _weekdayFaShort(int wd1to7) {
+  return switch (wd1to7) {
+    DateTime.monday => "دوشنبه",
+    DateTime.tuesday => "سه‌شنبه",
+    DateTime.wednesday => "چهارشنبه",
+    DateTime.thursday => "پنجشنبه",
+    DateTime.friday => "جمعه",
+    DateTime.saturday => "شنبه",
+    DateTime.sunday => "یکشنبه",
+    _ => "$wd1to7",
+  };
+}
