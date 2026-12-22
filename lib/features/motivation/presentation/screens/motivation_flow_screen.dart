@@ -27,7 +27,6 @@ class MotivationFlowScreen extends StatefulWidget {
 class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   _Step _step = _Step.subcategories;
   SubcategoryModel? _selectedSub;
-  ItemEntity? _selectedItem;
   bool _loadedSubcategories = false;
   bool _isLoadingStep = true;
 
