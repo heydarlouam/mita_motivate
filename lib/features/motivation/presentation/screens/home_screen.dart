@@ -753,13 +753,7 @@ class _JourneyCard extends StatelessWidget {
         ? "90+"
         : stats.currentStreak.toString();
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: cs.outlineVariant),
-      ),
-      child: Column(
+    final journeyContent = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -957,7 +951,27 @@ class _GuideSection extends StatelessWidget {
             ),
           ),
         ],
+      );
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 22,
+        depth: 8,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: journeyContent,
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cs.outlineVariant),
       ),
+      child: journeyContent,
     );
   }
 }
