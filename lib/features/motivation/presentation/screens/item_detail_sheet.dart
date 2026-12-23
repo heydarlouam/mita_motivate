@@ -176,7 +176,7 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
                 Row(
                   children: [
                     Expanded(
-                      child: FilledButton.icon(
+                      child: NeumorphicIconActionButton(
                         icon: const Icon(Icons.copy),
                         label: const Text("کپی متن"),
                         onPressed: () async {
@@ -260,7 +260,7 @@ class _NotificationSection extends StatelessWidget {
               const SizedBox(height: 12),
 
               if (!granted) ...[
-                FilledButton.icon(
+                NeumorphicIconActionButton(
                   icon: const Icon(Icons.lock_open),
                   label: const Text("فعال‌سازی اعلان‌ها"),
                   onPressed: () async {
@@ -286,7 +286,7 @@ class _NotificationSection extends StatelessWidget {
               ],
 
               if (np.configs.isEmpty) ...[
-                FilledButton.icon(
+                NeumorphicIconActionButton(
                   icon: const Icon(Icons.add_alarm),
                   label: const Text("ساخت کانفیگ جدید همینجا"),
                   onPressed: () async {
