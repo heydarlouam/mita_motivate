@@ -104,25 +104,27 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Future<void> _loadSubcategories() async {
-    if (mounted) setState(() => _isLoadingStep = true);
+    if (mounted) {
+      setState(() {
+        _step = _Step.subcategories;
+        _selectedSub = null;
+        _isLoadingStep = true;
+      });
+    }
     await context.read<MotivationProvider>().loadSubcategories(widget.category.id);
     if (!mounted) return;
-    setState(() {
-      _step = _Step.subcategories;
-      _selectedSub = null;
-      _isLoadingStep = false;
-    });
+    setState(() => _isLoadingStep = false);
   }
 
   Future<void> _loadItems(SubcategoryModel sub) async {
-    setState(() => _isLoadingStep = true);
-    await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
-    if (!mounted) return;
     setState(() {
       _selectedSub = sub;
       _step = _Step.items;
-      _isLoadingStep = false;
+      _isLoadingStep = true;
     });
+    await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
+    if (!mounted) return;
+    setState(() => _isLoadingStep = false);
   }
 
   Future<bool> _onWillPop() async {
