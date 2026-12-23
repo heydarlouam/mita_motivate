@@ -113,6 +113,29 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "openAppBatterySettings" -> {
+                    try {
+                        val batteryDetails = Intent(
+                            "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL",
+                            Uri.parse("package:$packageName")
+                        )
+                        batteryDetails.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(batteryDetails)
+                        result.success(null)
+                    } catch (batterySettingsError: Exception) {
+                        try {
+                            val appDetails = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            )
+                            appDetails.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(appDetails)
+                            result.success(null)
+                        } catch (appSettingsError: Exception) {
+                            result.error("battery_settings_unavailable", appSettingsError.message, null)
+                        }
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
