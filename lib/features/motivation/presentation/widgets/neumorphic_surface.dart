@@ -203,6 +203,8 @@ class NeumorphicActionButton extends StatelessWidget {
     this.radius = 16,
     this.depth = 7,
     this.expand = false,
+    this.outlined = false,
+    this.foregroundColor,
   });
 
   final VoidCallback? onPressed;
@@ -211,13 +213,18 @@ class NeumorphicActionButton extends StatelessWidget {
   final double radius;
   final double depth;
   final bool expand;
+  final bool outlined;
+  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
     final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
     if (neumorphic == null) {
-      return FilledButton(onPressed: onPressed, child: child);
+      return outlined
+          ? OutlinedButton(onPressed: onPressed, child: child)
+          : FilledButton(onPressed: onPressed, child: child);
     }
+    final foreground = foregroundColor ?? (outlined ? neumorphic.text : neumorphic.accent);
 
     final button = Opacity(
       opacity: onPressed == null ? 0.52 : 1,
@@ -228,11 +235,11 @@ class NeumorphicActionButton extends StatelessWidget {
         padding: padding,
         child: DefaultTextStyle.merge(
           style: TextStyle(
-            color: neumorphic.accent,
+            color: foreground,
             fontWeight: FontWeight.w700,
           ),
           child: IconTheme.merge(
-            data: IconThemeData(color: neumorphic.accent),
+            data: IconThemeData(color: foreground),
             child: Center(child: child),
           ),
         ),
@@ -252,6 +259,8 @@ class NeumorphicIconActionButton extends StatelessWidget {
     required this.icon,
     required this.label,
     this.tonal = false,
+    this.outlined = false,
+    this.foregroundColor,
     this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
     this.radius = 16,
     this.depth = 7,
@@ -261,6 +270,8 @@ class NeumorphicIconActionButton extends StatelessWidget {
   final Widget icon;
   final Widget label;
   final bool tonal;
+  final bool outlined;
+  final Color? foregroundColor;
   final EdgeInsets padding;
   final double radius;
   final double depth;
@@ -269,10 +280,14 @@ class NeumorphicIconActionButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
     if (neumorphic == null) {
+      if (outlined) {
+        return OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label);
+      }
       return tonal
           ? FilledButton.tonalIcon(onPressed: onPressed, icon: icon, label: label)
           : FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
     }
+    final foreground = foregroundColor ?? (outlined ? neumorphic.text : neumorphic.accent);
 
     return Opacity(
       opacity: onPressed == null ? 0.52 : 1,
@@ -282,9 +297,9 @@ class NeumorphicIconActionButton extends StatelessWidget {
         depth: onPressed == null ? 2 : depth,
         padding: padding,
         child: DefaultTextStyle.merge(
-          style: TextStyle(color: neumorphic.accent, fontWeight: FontWeight.w700),
+          style: TextStyle(color: foreground, fontWeight: FontWeight.w700),
           child: IconTheme.merge(
-            data: IconThemeData(color: neumorphic.accent),
+            data: IconThemeData(color: foreground),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
