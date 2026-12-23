@@ -14,12 +14,11 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 @pragma('vm:entry-point')
-void notificationBackgroundActionHandler(NotificationResponse response) {
-  // Diagnostic logging: this callback should run for actions handled while
-  // the app is not in the foreground.
+void notificationBackgroundActionHandler(NotificationResponse response) async {
   debugPrint(
-    '[MITA_REMINDER][BACKGROUND] actionId=${response.actionId}, '
-    'notificationId=${response.id}, payload=${response.payload}',
+    '[MITA_REMINDER][BACKGROUND] callback received; '
+    'actionId=${response.actionId}, notificationId=${response.id}, '
+    'payload=${response.payload}',
   );
 
   final eventType = switch (response.actionId) {
@@ -28,42 +27,47 @@ void notificationBackgroundActionHandler(NotificationResponse response) {
     'open_item' => 'notification_opened',
     _ => null,
   };
+
+  // Await the local write before this background callback completes.
+  // Do not fire-and-forget: Android may stop the background isolate.
   if (eventType != null) {
-    unawaited(EngagementRepository.recordBackgroundNotificationAction(
+    await EngagementRepository.recordBackgroundNotificationAction(
       payload: response.payload,
       eventType: eventType,
       notificationId: response.id,
-    ));
+    );
+    debugPrint(
+      '[MITA_REMINDER][BACKGROUND] event handler completed; '
+      'actionId=${response.actionId}, eventType=$eventType',
+    );
+  } else {
+    debugPrint(
+      '[MITA_REMINDER][BACKGROUND] no event mapped for '
+      'actionId=${response.actionId}',
+    );
   }
 
   if (response.actionId == 'dismiss_notification' ||
       response.actionId == 'mark_as_read') {
     final id = response.id;
-    debugPrint(
-      '[MITA_REMINDER][BACKGROUND] dismiss requested; '
-      'actionId=${response.actionId}, notificationId=$id',
-    );
-    if (id != null) {
-      unawaited(
-        FlutterLocalNotificationsPlugin()
-            .cancel(id: id)
-            .then((_) {
-              debugPrint(
-                '[MITA_REMINDER][BACKGROUND] cancel completed; '
-                'actionId=${response.actionId}, notificationId=$id',
-              );
-            })
-            .catchError((Object error, StackTrace stackTrace) {
-              debugPrint(
-                '[MITA_REMINDER][BACKGROUND] cancel FAILED; '
-                'actionId=${response.actionId}, notificationId=$id, '
-                'error=$error',
-              );
-            }),
-      );
-    } else {
+    if (id == null) {
       debugPrint(
         '[MITA_REMINDER][BACKGROUND] cancel skipped: notificationId is null',
+      );
+      return;
+    }
+
+    try {
+      await FlutterLocalNotificationsPlugin().cancel(id: id);
+      debugPrint(
+        '[MITA_REMINDER][BACKGROUND] cancel completed; '
+        'actionId=${response.actionId}, notificationId=$id',
+      );
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[MITA_REMINDER][BACKGROUND] cancel FAILED; '
+        'actionId=${response.actionId}, notificationId=$id, '
+        'error=$error, stackTrace=$stackTrace',
       );
     }
   }
