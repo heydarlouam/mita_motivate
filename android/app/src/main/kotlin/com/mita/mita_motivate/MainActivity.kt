@@ -112,17 +112,9 @@ class MainActivity : FlutterActivity() {
                     } else {
                         val denials = getSharedPreferences("mita_permissions", MODE_PRIVATE)
                             .getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
-                        val permissionFlags = if (Build.VERSION.SDK_INT >= 30) {
-                            packageManager.getPermissionFlags(
-                                Manifest.permission.POST_NOTIFICATIONS,
-                                packageName,
-                                android.os.Process.myUserHandle()
-                            )
-                        } else {
-                            0
-                        }
-                        val isPermanentlyDenied = denials >= 2 ||
-                            (permissionFlags and PackageManager.FLAG_PERMISSION_USER_FIXED) != 0
+                        // Track denials made through this app. Android does not expose a
+                        // portable public API for querying USER_FIXED across all supported SDKs.
+                        val isPermanentlyDenied = denials >= 2
                         if (isPermanentlyDenied) {
                             // Android no longer displays the runtime dialog after
                             // repeated denials. Send the user to this app's notification settings.
@@ -252,15 +244,10 @@ class MainActivity : FlutterActivity() {
                     preferences.edit().putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0).apply()
                 } else {
                     val currentDenials = preferences.getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
-                    val updatedDenials = if (
-                        !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-                    ) {
-                        // A false rationale after a denial means Android has fixed the denial
-                        // (for example, after the second rejection).
-                        2
-                    } else {
-                        (currentDenials + 1).coerceAtMost(2)
-                    }
+                    // Increment only for an actual system-dialog denial. Do not infer a
+                    // permanent denial from shouldShowRequestPermissionRationale(): it can be
+                    // false before the first request as well.
+                    val updatedDenials = (currentDenials + 1).coerceAtMost(2)
                     preferences.edit()
                         .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, updatedDenials)
                         .apply()
