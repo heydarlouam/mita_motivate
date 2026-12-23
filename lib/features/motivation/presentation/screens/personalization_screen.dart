@@ -634,7 +634,7 @@ Future<void> _showHexColorPicker(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text("رنگ دلخواه"),
-      content: TextField(
+      content: NeumorphicInputSurface(child: TextField(
         controller: controller,
         autofocus: true,
         textDirection: TextDirection.ltr,
@@ -644,7 +644,7 @@ Future<void> _showHexColorPicker(
           prefixText: "#",
           border: OutlineInputBorder(),
         ),
-      ),
+      )),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
