@@ -416,6 +416,40 @@ class NotificationService {
     return true;
   }
 
+  /// Android exact-alarm access is required for minute-accurate reminders.
+  /// Other platforms do not use Android's exact-alarm permission.
+  Future<bool> isExactAlarmPermissionGranted() async {
+    if (!_isAndroid) return true;
+    await ensureInitialized();
+    try {
+      return await _batteryChannel.invokeMethod<bool>(
+            'canScheduleExactAlarms',
+          ) ??
+          false;
+    } on PlatformException catch (error) {
+      debugPrint('[MITA_REMINDER][EXACT_ALARM] status check failed: ${error.code}');
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Opens Android's app-specific exact-alarm access screen when required.
+  Future<bool> requestExactAlarmPermission() async {
+    if (!_isAndroid) return true;
+    if (await isExactAlarmPermissionGranted()) return true;
+    try {
+      await _batteryChannel.invokeMethod<bool>('requestExactAlarmPermission');
+    } on PlatformException catch (error) {
+      debugPrint('[MITA_REMINDER][EXACT_ALARM] settings launch failed: ${error.code}');
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+    // The user must return from Settings; permission is checked again then.
+    return false;
+  }
+
   Future<bool> requestPermission() async {
     await ensureInitialized();
     if (_isAndroid) {
@@ -555,6 +589,13 @@ class NotificationService {
     final granted = await isPermissionGranted();
     if (!granted) return;
 
+    // Never cancel existing reminders until exact-alarm access is confirmed.
+    // On Android 12+, inexact scheduling would otherwise silently reduce timing accuracy.
+    if (!await isExactAlarmPermissionGranted()) {
+      debugPrint('[MITA_REMINDER][EXACT_ALARM] permission missing; existing schedules preserved.');
+      return;
+    }
+
     await _plugin.cancelAll();
 
     for (final rule in rules) {
@@ -657,7 +698,7 @@ class NotificationService {
           body: rtlBody,
           scheduledDate: next,
           notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           matchDateTimeComponents: DateTimeComponents.time,
           payload: payload,
         );
@@ -678,7 +719,7 @@ class NotificationService {
           body: rtlBody,
           scheduledDate: next,
           notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload,
         );
