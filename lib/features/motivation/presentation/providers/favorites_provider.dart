@@ -220,6 +220,9 @@ class FavoritesProvider extends ChangeNotifier {
             itemId: itemId,
             eventType: 'item_unfavorited',
             source: 'app',
+            metadata: {
+              if (_cache[itemId]?.title != null) 'item_title': _cache[itemId]!.title,
+            },
           );
         }
         return;
@@ -240,6 +243,9 @@ class FavoritesProvider extends ChangeNotifier {
           itemId: itemId,
           eventType: 'item_unfavorited',
           source: 'app',
+          metadata: {
+            if (_cache[itemId]?.title != null) 'item_title': _cache[itemId]!.title,
+          },
         );
       }
     });
