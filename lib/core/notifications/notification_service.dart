@@ -264,8 +264,16 @@ class NotificationService {
   /// blocked reminder channel must be changed from Android/iOS Settings.
   Future<bool> shouldOpenNotificationSettings() async {
     if (_isAndroid) {
-      final status = await ph.Permission.notification.status;
-      if (status.isPermanentlyDenied) return true;
+      try {
+        final nativeDecision = await _batteryChannel.invokeMethod<bool>(
+          'shouldOpenNotificationSettings',
+        );
+        if (nativeDecision == true) return true;
+      } on PlatformException {
+        // Continue with plugin-based checks if native status is unavailable.
+      } on MissingPluginException {
+        // Older native builds may not expose this method yet.
+      }
 
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
