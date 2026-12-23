@@ -171,6 +171,7 @@ class FavoritesProvider extends ChangeNotifier {
           itemId: item.id,
           eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
           source: 'app',
+          metadata: {'item_title': item.title},
         );
         return;
       }
@@ -200,6 +201,7 @@ class FavoritesProvider extends ChangeNotifier {
         itemId: item.id,
         eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
         source: 'app',
+        metadata: {'item_title': item.title},
       );
     });
   }
