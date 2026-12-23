@@ -235,10 +235,10 @@ class NotificationService {
   Future<bool> requestPermission() async {
     await ensureInitialized();
     if (_isAndroid) {
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      final ok = await android?.requestNotificationsPermission();
-      return ok ?? false;
+      // Use permission_handler for the runtime prompt and its real OS status.
+      // This also keeps the request/retry flow consistent with iOS.
+      final status = await ph.Permission.notification.request();
+      return status.isGranted || status.isProvisional;
     }
     if (_isIOS) {
       final status = await ph.Permission.notification.request();
