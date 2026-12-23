@@ -124,8 +124,47 @@ class NotificationsProvider extends ChangeNotifier {
   }
 
   // ---------- Item scheduling ----------
+
+  // Resolve all published catalog items so a notification can manage its
+  // complete audience, including items not currently loaded in the UI cache.
+  Future<List<ItemEntity>> getAllNotificationItems() async {
+    final items = <ItemEntity>[];
+    items.addAll(await _quoteRepo.getAllQuotes());
+    items.addAll(await _musicRepo.getAllMusic());
+    items.addAll(await _mantraRepo.getAllMantras());
+    return items;
+  }
+
   bool isItemScheduledWith(String itemId, String configId) {
     return rules.any((r) => r.itemId == itemId && r.configId == configId && r.enabled);
+  }
+
+  bool hasItemRule(String itemId, String configId) {
+    return rules.any((r) => r.itemId == itemId && r.configId == configId);
+  }
+
+  Future<void> setItemSchedule({
+    required String itemId,
+    required String configId,
+    required bool enabled,
+  }) async {
+    final granted = await _notif.isPermissionGranted();
+    if (!granted) return;
+
+    final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
+    final nextRule = ScheduledItemRule(
+      itemId: itemId,
+      configId: configId,
+      enabled: enabled,
+    );
+    rules = [
+      if (idx >= 0) ...rules.take(idx),
+      nextRule,
+      if (idx >= 0) ...rules.skip(idx + 1),
+    ];
+    await _local.saveRules(rules);
+    await _reschedule();
+    notifyListeners();
   }
 
   List<ScheduledItemRule> rulesForItem(String itemId) =>
