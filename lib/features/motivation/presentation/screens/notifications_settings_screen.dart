@@ -247,80 +247,88 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
 
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.88,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.88,
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text("آیتم‌های اعلان «${widget.config.name}»",
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              Text("از اینجا مشخص کن این زمان‌بندی برای کدام آیتم‌ها فعال باشد.",
-                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72))),
-              const SizedBox(height: 12),
-              const SizedBox(height: 8),
-              Expanded(
-                child: FutureBuilder<List<ItemEntity>>(
-                  future: _itemsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snapshot.hasError) {
-                      return Center(child: Text("دریافت آیتم‌ها انجام نشد: ${snapshot.error}"));
-                    }
-                    final all = snapshot.data ?? const <ItemEntity>[];
-                    final filtered = all.where((item) =>
-                      np.isItemScheduledWith(item.id, widget.config.id)
-                    ).toList(growable: false);
+          child: FutureBuilder<List<ItemEntity>>(
+            future: _itemsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text("دریافت آیتم‌ها انجام نشد: ${snapshot.error}"),
+                );
+              }
 
-                    final enabledCount = filtered.length;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text("$enabledCount آیتم برای این اعلان فعال هستند",
-                          style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: filtered.isEmpty
-                            ? const Center(child: Text("هیچ آیتم فعالی برای این اعلان وجود ندارد."))
-                            : ListView.separated(
-                                itemCount: filtered.length,
-                                separatorBuilder: (_, __) => const Divider(height: 1),
-                                itemBuilder: (context, index) {
-                                  final item = filtered[index];
-                                  final enabled = np.isItemScheduledWith(item.id, widget.config.id);
-                                  return ListTile(
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                                    title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                                    subtitle: Text(switch (item.categoryId) {
-                                      "quotes" => "جملات انگیزشی",
-                                      "music" => "موسیقی",
-                                      "mantra" => "مانترا",
-                                      _ => item.categoryId,
-                                    }),
-                                    trailing: Switch(
-                                      value: enabled,
-                                      onChanged: (value) async {
-                                        await np.setItemSchedule(
-                                          itemId: item.id,
-                                          configId: widget.config.id,
-                                          enabled: value,
-                                        );
-                                      },
-                                    ),
-                                  );
-                                },
-                              ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ],
+              final all = snapshot.data ?? const <ItemEntity>[];
+              final filtered = all.where((item) =>
+                np.isItemScheduledWith(item.id, widget.config.id)
+              ).toList(growable: false);
+              final enabledCount = filtered.length;
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text("آیتم‌های اعلان «${widget.config.name}»",
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 6),
+                  Text("از اینجا مشخص کن این زمان‌بندی برای کدام آیتم‌ها فعال باشد.",
+                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72))),
+                  const SizedBox(height: 12),
+                  Text("$enabledCount آیتم برای این اعلان فعال هستند",
+                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  if (filtered.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text("هیچ آیتم فعالی برای این اعلان وجود ندارد."),
+                    )
+                  else
+                    Flexible(
+                      fit: FlexFit.loose,
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          final enabled = np.isItemScheduledWith(item.id, widget.config.id);
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                            title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                            subtitle: Text(switch (item.categoryId) {
+                              "quotes" => "جملات انگیزشی",
+                              "music" => "موسیقی",
+                              "mantra" => "مانترا",
+                              _ => item.categoryId,
+                            }),
+                            trailing: Switch(
+                              value: enabled,
+                              onChanged: (value) async {
+                                await np.setItemSchedule(
+                                  itemId: item.id,
+                                  configId: widget.config.id,
+                                  enabled: value,
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
