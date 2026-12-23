@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -49,7 +50,11 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
                 key: _formKey,
-                child: Column(
+                child: AdaptiveNeumorphicPanel(
+                  padding: const EdgeInsets.all(24),
+                  radius: 26,
+                  depth: 8,
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Icon(Icons.lock_reset, size: 56),
@@ -100,6 +105,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                           : const Text('ذخیره رمز جدید'),
                     ),
                   ],
+                  ),
                 ),
               ),
             ),
