@@ -52,11 +52,11 @@ class _SplashGateState extends State<SplashGate> {
     _seenOnboarding = appLaunchDS.loadOnboardingSeen();
     print('📱 Onboarding seen: $_seenOnboarding');
 
-    // Catalog content must also be available on the very first guest launch.
-    print('📦 Loading all data...');
+    // Load only top-level categories at startup. Deeper catalog levels are lazy-loaded.
+    print('📦 Loading categories...');
     final motivationProvider = locator<MotivationProvider>();
-    await motivationProvider.loadAllData();
-    print('📦 Data loading completed. Cache size: ${motivationProvider.getCacheSize()}');
+    await motivationProvider.loadCategories();
+    print('📦 Categories loaded: ${motivationProvider.categories.length}');
 
     // Only schedule reminders when the OS currently allows notifications.
     if (await notif.isPermissionGranted()) {
