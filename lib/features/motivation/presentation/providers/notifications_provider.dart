@@ -1,6 +1,10 @@
 import "package:flutter/foundation.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
+import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
+import "package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart";
+import "package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart";
+import "package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart";
 import "package:uuid/uuid.dart";
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
@@ -13,6 +17,9 @@ import "../../../../core/settings/notifications_local_datasource.dart";
 class NotificationsProvider extends ChangeNotifier {
   late final NotificationsLocalDataSource _local;
   late final NotificationService _notif;
+  late final QuoteRepository _quoteRepo;
+  late final MusicRepository _musicRepo;
+  late final MantraRepository _mantraRepo;
 
   MotivationProvider? _mp;
 
@@ -24,6 +31,9 @@ class NotificationsProvider extends ChangeNotifier {
   NotificationsProvider() {
     _local = locator.get<NotificationsLocalDataSource>();
     _notif = locator.get<NotificationService>();
+    _quoteRepo = locator.get<QuoteRepository>();
+    _musicRepo = locator.get<MusicRepository>();
+    _mantraRepo = locator.get<MantraRepository>();
     _init();
   }
 
