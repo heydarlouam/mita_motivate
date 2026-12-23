@@ -1,9 +1,11 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:mita_motivate/core/notifications/notification_models.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
@@ -141,7 +143,15 @@ class NotificationService {
     tz.setLocalLocation(tz.getLocation(tzName));
 
     const androidInit = AndroidInitializationSettings("@mipmap/ic_launcher");
-    const initSettings = InitializationSettings(android: androidInit);
+    const iosInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+    const initSettings = InitializationSettings(
+      android: androidInit,
+      iOS: iosInit,
+    );
 
     // await _plugin.initialize(
     //   settings: initSettings,
@@ -192,21 +202,49 @@ class NotificationService {
 
   Future<bool> isPermissionGranted() async {
     await ensureInitialized();
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) return true;
-    final enabled = await android.areNotificationsEnabled();
-    return enabled ?? true;
+    if (Platform.isAndroid) {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final enabled = await android?.areNotificationsEnabled();
+      return enabled ?? false;
+    }
+    if (Platform.isIOS) {
+      final status = await ph.Permission.notification.status;
+      return status.isGranted || status.isProvisional;
+    }
+    return true;
   }
 
   Future<bool> requestPermission() async {
     await ensureInitialized();
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) return true;
-    final ok = await android.requestNotificationsPermission();
-    return ok ?? false;
+    if (Platform.isAndroid) {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final ok = await android?.requestNotificationsPermission();
+      return ok ?? false;
+    }
+    if (Platform.isIOS) {
+      final status = await ph.Permission.notification.request();
+      return status.isGranted || status.isProvisional;
+    }
+    return true;
   }
+
+  /// Android-only special access. This is optional: users can keep reminders
+  /// enabled without granting battery-optimization exemption.
+  Future<bool> isBatteryOptimizationExempt() async {
+    if (!Platform.isAndroid) return true;
+    final status = await ph.Permission.ignoreBatteryOptimizations.status;
+    return status.isGranted;
+  }
+
+  Future<bool> requestBatteryOptimizationExemption() async {
+    if (!Platform.isAndroid) return true;
+    final status = await ph.Permission.ignoreBatteryOptimizations.request();
+    return status.isGranted;
+  }
+
+  Future<bool> openApplicationSettings() => ph.openAppSettings();
 
   Future<void> rescheduleAll({
     required List<NotificationConfig> configs,
