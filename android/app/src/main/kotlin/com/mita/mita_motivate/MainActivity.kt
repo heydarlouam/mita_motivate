@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
         private const val MAX_PENDING_MEDIA_EVENTS = 16
         private const val NOTIFICATION_PERMISSION_REQUEST = 7301
         private const val NOTIFICATION_PERMISSION_DENIALS_KEY = "notification_permission_denials"
+        private const val NOTIFICATION_PERMISSION_REQUESTED_KEY = "notification_permission_requested"
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
         private var flutterHandlerReady = false
@@ -96,46 +97,38 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "requestNotificationPermission" -> {
                     if (Build.VERSION.SDK_INT < 33) {
-                        result.success(
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                        )
+                        result.success(androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled())
                     } else if (
                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                     ) {
-                        getSharedPreferences("mita_permissions", MODE_PRIVATE)
-                            .edit()
+                        getSharedPreferences("mita_permissions", MODE_PRIVATE).edit()
                             .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
+                            .putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)
                             .apply()
                         result.success(true)
                     } else if (pendingNotificationPermissionResult != null) {
                         result.error("permission_request_in_progress", "A notification permission request is already active.", null)
+                    } else if (isNotificationPermissionPermanentlyDenied()) {
+                        val opened = openNotificationSettingsSafely(null)
+                        if (opened) result.success(false)
+                        else result.error("notification_settings_unavailable", "Unable to open notification settings.", null)
                     } else {
-                        val denials = getSharedPreferences("mita_permissions", MODE_PRIVATE)
-                            .getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
-                        // Track denials made through this app. Android does not expose a
-                        // portable public API for querying USER_FIXED across all supported SDKs.
-                        val isPermanentlyDenied = denials >= 2
-                        if (isPermanentlyDenied) {
-                            // Android no longer displays the runtime dialog after
-                            // repeated denials. Send the user to this app's notification settings.
-                            try {
-                                val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                startActivity(settingsIntent)
-                                result.success(false)
-                            } catch (error: Exception) {
-                                result.error("notification_settings_unavailable", error.message, null)
-                            }
-                        } else {
-                            pendingNotificationPermissionResult = result
-                            requestPermissions(
-                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                NOTIFICATION_PERMISSION_REQUEST
-                            )
-                        }
+                        pendingNotificationPermissionResult = result
+                        requestPermissions(
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            NOTIFICATION_PERMISSION_REQUEST
+                        )
                     }
+                }
+                "shouldOpenNotificationSettings" -> {
+                    result.success(
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                                isNotificationPermissionPermanentlyDenied()
+                        } else {
+                            !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
+                        }
+                    )
                 }
                 "isIgnoringBatteryOptimizations" -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
@@ -163,35 +156,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "openNotificationSettings" -> {
                     val channelId = call.argument<String>("channelId")
-                    try {
-                        val notificationSettings = if (
-                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !channelId.isNullOrBlank()
-                        ) {
-                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
-                            }
-                        } else {
-                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                                putExtra("app_package", packageName)
-                                putExtra("app_uid", applicationInfo.uid)
-                            }
-                        }
-                        notificationSettings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(notificationSettings)
+                    if (openNotificationSettingsSafely(channelId)) {
                         result.success(null)
-                    } catch (notificationSettingsError: Exception) {
-                        try {
-                            val appDetails = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:$packageName")
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(appDetails)
-                            result.success(null)
-                        } catch (appSettingsError: Exception) {
-                            result.error("notification_settings_unavailable", appSettingsError.message, null)
-                        }
+                    } else {
+                        result.error("notification_settings_unavailable", "Unable to open app settings.", null)
                     }
                 }
                 "openAppBatterySettings" -> {
@@ -229,6 +197,49 @@ class MainActivity : FlutterActivity() {
         dispatchLaunchIntent(intent)
     }
 
+    private fun isNotificationPermissionPermanentlyDenied(): Boolean {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) return false
+
+        val preferences = getSharedPreferences("mita_permissions", MODE_PRIVATE)
+        val hasRequestedBefore = preferences.getBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)
+        // The rationale flag is meaningful only after this app has requested the permission.
+        // This is the best public Android signal; Android does not expose USER_FIXED publicly.
+        return hasRequestedBefore &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun openNotificationSettingsSafely(channelId: String?): Boolean {
+        val intents = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !channelId.isNullOrBlank()) {
+            intents += Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+            }
+        }
+        intents += Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+            putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            putExtra("app_package", packageName)
+            putExtra("app_uid", applicationInfo.uid)
+        }
+        intents += Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")
+        )
+
+        for (settingsIntent in intents) {
+            try {
+                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(settingsIntent)
+                return true
+            } catch (_: Exception) {
+                // Try the next standard settings destination on OEM-customized Android.
+            }
+        }
+        return false
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
@@ -241,15 +252,15 @@ class MainActivity : FlutterActivity() {
             if (Build.VERSION.SDK_INT >= 33) {
                 val preferences = getSharedPreferences("mita_permissions", MODE_PRIVATE)
                 if (granted) {
-                    preferences.edit().putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0).apply()
+                    preferences.edit()
+                        .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
+                        .putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)
+                        .apply()
                 } else {
                     val currentDenials = preferences.getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
-                    // Increment only for an actual system-dialog denial. Do not infer a
-                    // permanent denial from shouldShowRequestPermissionRationale(): it can be
-                    // false before the first request as well.
-                    val updatedDenials = (currentDenials + 1).coerceAtMost(2)
                     preferences.edit()
-                        .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, updatedDenials)
+                        .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, (currentDenials + 1).coerceAtMost(100))
+                        .putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, true)
                         .apply()
                 }
             }
