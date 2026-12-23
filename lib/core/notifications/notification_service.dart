@@ -14,14 +14,42 @@ import 'package:timezone/timezone.dart' as tz;
 
 @pragma('vm:entry-point')
 void notificationBackgroundActionHandler(NotificationResponse response) {
-  // Retry cancellation from the background action isolate as a safeguard.
-  // The native receiver normally cancels first; this covers devices where
-  // that cancellation does not take effect reliably.
+  // Diagnostic logging: this callback should run for actions handled while
+  // the app is not in the foreground.
+  debugPrint(
+    '[MITA_REMINDER][BACKGROUND] actionId=${response.actionId}, '
+    'notificationId=${response.id}, payload=${response.payload}',
+  );
+
   if (response.actionId == 'dismiss_notification' ||
       response.actionId == 'mark_as_read') {
     final id = response.id;
+    debugPrint(
+      '[MITA_REMINDER][BACKGROUND] dismiss requested; '
+      'actionId=${response.actionId}, notificationId=$id',
+    );
     if (id != null) {
-      unawaited(FlutterLocalNotificationsPlugin().cancel(id: id));
+      unawaited(
+        FlutterLocalNotificationsPlugin()
+            .cancel(id: id)
+            .then((_) {
+              debugPrint(
+                '[MITA_REMINDER][BACKGROUND] cancel completed; '
+                'actionId=${response.actionId}, notificationId=$id',
+              );
+            })
+            .catchError((Object error, StackTrace stackTrace) {
+              debugPrint(
+                '[MITA_REMINDER][BACKGROUND] cancel FAILED; '
+                'actionId=${response.actionId}, notificationId=$id, '
+                'error=$error',
+              );
+            }),
+      );
+    } else {
+      debugPrint(
+        '[MITA_REMINDER][BACKGROUND] cancel skipped: notificationId is null',
+      );
     }
   }
 }
@@ -54,18 +82,67 @@ class NotificationService {
   }
 
   Future<void> _handleNotificationResponse(NotificationResponse response) async {
-    // These actions only dismiss the reminder; they must not open the item.
-    if (response.actionId == 'dismiss_notification' ||
-        response.actionId == 'mark_as_read') {
+    debugPrint(
+      '[MITA_REMINDER][FOREGROUND] callback received; '
+      'actionId=${response.actionId}, notificationId=${response.id}, '
+      'payload=${response.payload}',
+    );
+
+    // State 1: "بستن" — dismiss only, never open the item.
+    if (response.actionId == 'dismiss_notification') {
       final id = response.id;
+      debugPrint(
+        '[MITA_REMINDER][DISMISS] pressed; notificationId=$id',
+      );
       if (id != null) {
-        await _plugin.cancel(id: id);
+        try {
+          await _plugin.cancel(id: id);
+          debugPrint(
+            '[MITA_REMINDER][DISMISS] plugin.cancel completed; notificationId=$id',
+          );
+        } catch (error, stackTrace) {
+          debugPrint(
+            '[MITA_REMINDER][DISMISS] plugin.cancel FAILED; '
+            'notificationId=$id, error=$error, stackTrace=$stackTrace',
+          );
+        }
+      } else {
+        debugPrint('[MITA_REMINDER][DISMISS] cancel skipped: id is null');
       }
       return;
     }
 
+    // State 2: "خواندم" — dismiss only, never open the item.
+    if (response.actionId == 'mark_as_read') {
+      final id = response.id;
+      debugPrint(
+        '[MITA_REMINDER][READ] pressed; notificationId=$id',
+      );
+      if (id != null) {
+        try {
+          await _plugin.cancel(id: id);
+          debugPrint(
+            '[MITA_REMINDER][READ] plugin.cancel completed; notificationId=$id',
+          );
+        } catch (error, stackTrace) {
+          debugPrint(
+            '[MITA_REMINDER][READ] plugin.cancel FAILED; '
+            'notificationId=$id, error=$error, stackTrace=$stackTrace',
+          );
+        }
+      } else {
+        debugPrint('[MITA_REMINDER][READ] cancel skipped: id is null');
+      }
+      return;
+    }
+
+    // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
+      debugPrint(
+        '[MITA_REMINDER][OPEN] pressed; payload=${response.payload}',
+      );
       await _handleTap(response.payload);
+      debugPrint('[MITA_REMINDER][OPEN] item navigation handler completed');
       return;
     }
 
