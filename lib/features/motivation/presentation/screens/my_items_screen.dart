@@ -97,6 +97,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
 
   String _eventLabel(String type) => switch (type) {
     'notification_dismissed' => 'اعلان بسته شد',
+    'notification_scheduled' => 'یادآوری فعال شد',
     'notification_marked_read' => 'خواندم',
     'notification_opened' => 'بازشدن از اعلان',
     'item_opened' => 'محتوا باز شد',
