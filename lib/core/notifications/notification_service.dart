@@ -433,7 +433,17 @@ class NotificationService {
         // Keep reminders visible until the user explicitly presses "بستن".
         autoCancel: false,
         ongoing: true,
+        // Android lays out notification actions in declaration order.
+        // Required visual order: dismiss (left), open (center), read (right).
         actions: const <AndroidNotificationAction>[
+          AndroidNotificationAction(
+            'dismiss_notification',
+            'بستن',
+            titleColor: Color(0xFFE5484D),
+            icon: DrawableResourceAndroidBitmap('ic_reminder_dismiss'),
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
           AndroidNotificationAction(
             'open_item',
             'باز کردن آیتم',
@@ -447,14 +457,6 @@ class NotificationService {
             'خواندم',
             titleColor: Color(0xFF20A464),
             icon: DrawableResourceAndroidBitmap('ic_reminder_read'),
-            showsUserInterface: false,
-            cancelNotification: true,
-          ),
-          AndroidNotificationAction(
-            'dismiss_notification',
-            'بستن',
-            titleColor: Color(0xFFE5484D),
-            icon: DrawableResourceAndroidBitmap('ic_reminder_dismiss'),
             showsUserInterface: false,
             cancelNotification: true,
           ),
