@@ -309,7 +309,7 @@ class NotificationService {
     final tzName = tzInfo.identifier;
     tz.setLocalLocation(tz.getLocation(tzName));
 
-    const androidInit = AndroidInitializationSettings("@mipmap/ic_launcher");
+    const androidInit = AndroidInitializationSettings('ic_notification');
     const iosInit = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
