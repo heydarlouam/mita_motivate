@@ -40,9 +40,11 @@ class NotificationService {
   }
 
   Future<void> _handleNotificationResponse(NotificationResponse response) async {
-    // The close action is handled by Android's notification action itself.
-    // Do not route it to the item-opening handler.
-    if (response.actionId == 'dismiss_notification') return;
+    // These actions only dismiss the reminder; they must not open the item.
+    if (response.actionId == 'dismiss_notification' ||
+        response.actionId == 'mark_as_read') {
+      return;
+    }
 
     if (response.actionId == 'open_item') {
       await _handleTap(response.payload);
@@ -436,7 +438,13 @@ class NotificationService {
             'open_item',
             'باز کردن آیتم',
             showsUserInterface: true,
-            cancelNotification: false,
+            cancelNotification: true,
+          ),
+          AndroidNotificationAction(
+            'mark_as_read',
+            'خواندم',
+            showsUserInterface: false,
+            cancelNotification: true,
           ),
           AndroidNotificationAction(
             'dismiss_notification',
