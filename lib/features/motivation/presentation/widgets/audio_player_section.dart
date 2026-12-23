@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
+import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 /// Plays private Supabase audio using the short-lived signed URL supplied by
 /// MusicDataSource. Progress is synced periodically for signed-in users.
@@ -297,14 +298,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     final maxSeconds = total.inSeconds > 0 ? total.inSeconds.toDouble() : 1.0;
     final current = _position.inSeconds.clamp(0, maxSeconds.toInt()).toDouble();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.55)),
-      ),
-      child: Column(
+    final playerContent = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -392,7 +386,28 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
             ),
           ],
         ],
+      );
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 20,
+        depth: 8,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: playerContent,
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.55)),
       ),
+      child: playerContent,
     );
   }
 }
