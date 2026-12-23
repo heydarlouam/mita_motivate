@@ -18,15 +18,17 @@ class NeumorphicThemeData extends ThemeExtension<NeumorphicThemeData> {
   final Color text;
   final Color mutedText;
 
+  // Exact palette used by the package example screens.
   static const light = NeumorphicThemeData(
     background: Color(0xFFE8EDF2),
     lightShadow: Colors.white,
     darkShadow: Color(0xFFB8C0CC),
     accent: Color(0xFF6C63FF),
     text: Color(0xFF2D3748),
-    mutedText: Color(0xFF8292A6),
+    mutedText: Color(0xFF9EAFC2),
   );
 
+  // A dark, low-glare interpretation with the same dual-shadow contrast.
   static const dark = NeumorphicThemeData(
     background: Color(0xFF252A32),
     lightShadow: Color(0xFF343B47),
