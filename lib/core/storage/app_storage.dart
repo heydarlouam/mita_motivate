@@ -40,5 +40,9 @@ class StorageKeys {
   static const sectionColors = "settings_section_colors_v1";
   static const settingsSyncPending = "settings_sync_pending_v1";
   static const notificationsSyncPending = "notifications_sync_pending_v1";
+  static const dailyGoal = "activity_daily_goal_v1";
+  static const dailyGoalSyncPending = "activity_daily_goal_sync_pending_v1";
+  static const playbackCache = "activity_playback_cache_v1";
+  static const playbackSyncPending = "activity_playback_sync_pending_v1";
 
 }
