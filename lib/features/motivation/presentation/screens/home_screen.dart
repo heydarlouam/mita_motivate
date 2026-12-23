@@ -54,7 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Text("برای دریافت یادآوری‌های انگیزشی، اعلان‌ها را فعال کن."),
               const SizedBox(height: 16),
               Row(children: [
-                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("فعلاً نه"))),
+                Expanded(child: NeumorphicActionButton(outlined: true, onPressed: () => Navigator.pop(ctx, false), child: const Text("فعلاً نه"))),
                 const SizedBox(width: 10),
                 Expanded(child: NeumorphicActionButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("فعال کن"))),
               ]),
@@ -240,7 +240,7 @@ class _HomeQuickAction extends StatelessWidget {
         ),
       );
     }
-    return OutlinedButton.icon(
+    return NeumorphicIconActionButton(outlined: true, 
       onPressed: onTap,
       icon: Icon(icon),
       label: Text(label),
@@ -877,7 +877,7 @@ class _HomeError extends StatelessWidget {
       const SizedBox(height: 10),
       Text(message, textAlign: TextAlign.center),
       const SizedBox(height: 12),
-      OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text("تلاش دوباره")),
+      NeumorphicIconActionButton(outlined: true, onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text("تلاش دوباره")),
     ]),
   ));
 }
