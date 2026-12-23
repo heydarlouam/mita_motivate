@@ -465,16 +465,6 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
     if (!context.mounted || !await notif.isPermissionGranted()) return false;
   }
 
-  // Exact alarm is managed in the same shared permission center as
-  // notifications and battery access. The manager refreshes on app resume.
-  if (!await notif.isExactAlarmPermissionGranted()) {
-    if (!context.mounted) return false;
-    await PermissionStatusBanner.showPermissionManager(context);
-    if (!context.mounted || !await notif.isExactAlarmPermissionGranted()) {
-      return false;
-    }
-  }
-
   return true;
 }
 
