@@ -107,4 +107,39 @@ class SettingsLocalDataSource {
 
   Future<void> saveFontFamily(String value) =>
       storage.setString(_key(StorageKeys.fontFamily), value);
+
+  /// Serializable snapshot used by the cross-device preferences sync.
+  Map<String, dynamic> exportSnapshot() => {
+    StorageKeys.themeMode: loadThemeMode(),
+    StorageKeys.textScale: loadTextScale(),
+    StorageKeys.fontFamily: loadFontFamily(),
+    StorageKeys.motionSlowdown: loadMotionSlowdown(),
+    StorageKeys.colorPalette: loadPaletteId(),
+    StorageKeys.customPaletteColor: loadCustomPaletteColor(),
+    StorageKeys.customPaletteTarget: loadCustomPaletteTarget(),
+    StorageKeys.sectionColors: loadSectionColors(),
+  };
+
+  Future<void> importSnapshot(Map<String, dynamic> values) async {
+    final mode = values[StorageKeys.themeMode]?.toString();
+    if (mode != null) await saveThemeMode(mode);
+    final scale = values[StorageKeys.textScale];
+    if (scale is num) await saveTextScale(scale.toDouble());
+    final font = values[StorageKeys.fontFamily]?.toString();
+    if (font != null) await saveFontFamily(font);
+    final motion = values[StorageKeys.motionSlowdown];
+    if (motion is num) await saveMotionSlowdown(motion.toDouble());
+    final palette = values[StorageKeys.colorPalette]?.toString();
+    if (palette != null) await savePaletteId(palette);
+    final customColor = values[StorageKeys.customPaletteColor];
+    if (customColor is num) await saveCustomPaletteColor(customColor.toInt());
+    final target = values[StorageKeys.customPaletteTarget]?.toString();
+    if (target != null) await saveCustomPaletteTarget(target);
+    final rawColors = values[StorageKeys.sectionColors];
+    if (rawColors is Map) {
+      await saveSectionColors(rawColors.map(
+        (key, value) => MapEntry(key.toString(), (value as num).toInt()),
+      ));
+    }
+  }
 }
