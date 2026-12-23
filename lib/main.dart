@@ -106,7 +106,18 @@ class MyApp extends StatelessWidget {
             iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: isNeumorphicDark ? NeumorphicThemeData.dark.text : NeumorphicThemeData.light.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
             navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: (isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light).accent.withValues(alpha: 0.18)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
-            elevatedButtonTheme: keepOriginalTheme ? const ElevatedButtonThemeData() : ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
+            elevatedButtonTheme: isNeumorphic
+                ? ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
+                    backgroundColor: neumorphicBg,
+                    foregroundColor: neumorphicColors.accent,
+                    shape: neumorphicShape,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    elevation: 5,
+                    shadowColor: neumorphicDarkShadow,
+                  ))
+                : (keepOriginalTheme
+                    ? const ElevatedButtonThemeData()
+                    : ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white))),
             cardTheme: isNeumorphic ? CardThemeData(
               color: neumorphicBg,
               elevation: 0,
