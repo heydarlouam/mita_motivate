@@ -1,4 +1,6 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
@@ -107,6 +109,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
     Widget chip(String label, FavoriteFilter f, int count) {
       final selected = _filter == f;
+      if (Theme.of(context).extension<NeumorphicThemeData>() != null) {
+        return NeumorphicSurface(
+          onTap: () => setState(() => _filter = f),
+          pressed: selected,
+          radius: 14,
+          depth: selected ? 3 : 6,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Text("$label ($count)", style: TextStyle(
+            color: selected ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          )),
+        );
+      }
       return FilterChip(
         selected: selected,
         label: Text("$label ($count)"),
