@@ -113,6 +113,7 @@ class EngagementRepository {
     String? ownerScope,
   }) async {
     await _writeQueue;
+    await _storage.reload();
     final events = _readEvents();
     if (ownerScope == null) return events;
     return events.where((event) => event.ownerScope == ownerScope).toList();
@@ -277,6 +278,9 @@ class EngagementRepository {
     void Function(List<EngagementEvent> events) mutation,
   ) {
     final next = _writeQueue.then((_) async {
+      // Background notification actions write through SharedPreferencesAsync
+      // from a separate isolate. Reload before appending to avoid stale cache.
+      await _storage.reload();
       final events = _readEvents();
       mutation(events);
       await _storage.setString(
