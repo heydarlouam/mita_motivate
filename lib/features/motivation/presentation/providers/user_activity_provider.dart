@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/activity_stats.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
@@ -14,6 +16,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class UserActivityProvider extends ChangeNotifier {
   UserActivityProvider() {
     _userId = _client.auth.currentUser?.id;
+    dailyGoal = _readLocalDailyGoal(_userId);
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       final nextUserId = _client.auth.currentUser?.id;
       if (nextUserId == _userId) return;
@@ -21,7 +24,7 @@ class UserActivityProvider extends ChangeNotifier {
       dailyProgress = const [];
       playbackHistory = const [];
       contentViews = const [];
-      dailyGoal = ActivityStats.defaultDailyGoal;
+      dailyGoal = _readLocalDailyGoal(nextUserId);
       xpTotal = 0;
       errorMessage = null;
       isLoading = false;
@@ -32,6 +35,7 @@ class UserActivityProvider extends ChangeNotifier {
   }
 
   final SupabaseClient _client = Supabase.instance.client;
+  final AppStorage _storage = locator<AppStorage>();
   late final StreamSubscription<AuthState> _authSubscription;
   String? _userId;
   final Map<String, String> _contentIdCache = <String, String>{};
@@ -55,6 +59,8 @@ class UserActivityProvider extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
+      await _syncPendingDailyGoal(userId);
+      await _syncPendingPlayback(userId);
       final activityWindowStart = ActivityStats.dateKey(
         DateTime.now().subtract(const Duration(days: 364)),
       );
@@ -112,9 +118,15 @@ class UserActivityProvider extends ChangeNotifier {
           .toList(growable: false);
       final profile = results[2] as Map<String, dynamic>?;
       final storedGoal = (profile?['daily_goal'] as num?)?.toInt();
-      dailyGoal = storedGoal != null && storedGoal >= 1 && storedGoal <= 20
-          ? storedGoal
-          : ActivityStats.defaultDailyGoal;
+      final goalPending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
+      if (!goalPending) {
+        dailyGoal = storedGoal != null && storedGoal >= 1 && storedGoal <= 20
+            ? storedGoal
+            : ActivityStats.defaultDailyGoal;
+        await _storage.setInt(_dailyGoalLocalKey(userId), dailyGoal);
+      } else {
+        dailyGoal = _readLocalDailyGoal(userId);
+      }
       xpTotal = (profile?['xp_total'] as num?)?.toInt() ?? 0;
     } catch (_) {
       errorMessage = 'دریافت سابقه فعالیت انجام نشد. اتصال اینترنت را بررسی کنید.';
@@ -131,19 +143,23 @@ class UserActivityProvider extends ChangeNotifier {
     final userId = _userId;
     if (userId == null || value < 1 || value > 20) return false;
 
+    dailyGoal = value;
+    await _storage.setInt(_dailyGoalLocalKey(userId), value);
+    await _storage.setBool(_dailyGoalPendingKey(userId), true);
+    notifyListeners();
     try {
       await _client
           .from('profiles')
           .update({'daily_goal': value})
           .eq('id', userId);
       if (_userId != userId) return false;
-      dailyGoal = value;
-      notifyListeners();
+      await _storage.remove(_dailyGoalPendingKey(userId));
       return true;
     } catch (_) {
-      errorMessage = 'ذخیره هدف روزانه انجام نشد. دوباره تلاش کن.';
+      // Local value is kept and retried when activity is loaded again.
+      errorMessage = 'هدف روزانه روی دستگاه ذخیره شد و پس از اتصال همگام می‌شود.';
       notifyListeners();
-      return false;
+      return true;
     }
   }
 
@@ -274,21 +290,35 @@ class UserActivityProvider extends ChangeNotifier {
     required String legacyContentId,
   }) async {
     final userId = _userId;
-    if (userId == null) return null;
+    final local = _readLocalPlayback(userId)[legacyContentId];
+    if (userId == null) return local == null ? null : Map<String, dynamic>.from(local);
 
     try {
+      await _syncPendingPlayback(userId);
       final contentId = await _resolveAudioContentId(legacyContentId);
-      if (contentId == null || _userId != userId) return null;
-
+      if (contentId == null || _userId != userId) {
+        return local == null ? null : Map<String, dynamic>.from(local);
+      }
       final row = await _client
           .from('playback_history')
-          .select('position_seconds, completed')
+          .select('position_seconds, completed, last_played_at')
           .eq('user_id', userId)
           .eq('content_item_id', contentId)
           .maybeSingle();
-      return row;
+      if (row != null) {
+        await _writeLocalPlayback(
+          userId,
+          legacyContentId,
+          (row['position_seconds'] as num?)?.toInt() ?? 0,
+          row['completed'] == true,
+          row['last_played_at']?.toString() ?? DateTime.now().toUtc().toIso8601String(),
+          markPending: false,
+        );
+        return row;
+      }
+      return local == null ? null : Map<String, dynamic>.from(local);
     } catch (_) {
-      return null;
+      return local == null ? null : Map<String, dynamic>.from(local);
     }
   }
 
@@ -299,14 +329,22 @@ class UserActivityProvider extends ChangeNotifier {
     required bool completed,
   }) async {
     final userId = _userId;
+    final safePosition = positionSeconds < 0 ? 0 : positionSeconds;
+    final playedAt = DateTime.now().toUtc().toIso8601String();
+    await _writeLocalPlayback(
+      userId,
+      legacyContentId,
+      safePosition,
+      completed,
+      playedAt,
+      markPending: userId != null,
+    );
     if (userId == null) return;
 
     try {
       final contentId = await _resolveAudioContentId(legacyContentId);
       if (contentId == null || _userId != userId) return;
 
-      final safePosition = positionSeconds < 0 ? 0 : positionSeconds;
-      final playedAt = DateTime.now().toUtc().toIso8601String();
       await _client.from('playback_history').upsert({
         'user_id': userId,
         'content_item_id': contentId,
@@ -314,6 +352,7 @@ class UserActivityProvider extends ChangeNotifier {
         'completed': completed,
         'last_played_at': playedAt,
       }, onConflict: 'user_id,content_item_id');
+      await _storage.remove(_playbackPendingKey(userId));
 
       if (_userId != userId) return;
       final updated = <String, dynamic>{
@@ -339,6 +378,88 @@ class UserActivityProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+
+  String _dailyGoalLocalKey(String? userId) =>
+      '${StorageKeys.dailyGoal}::${userId == null ? 'guest' : 'user_$userId'}';
+
+  String _dailyGoalPendingKey(String userId) =>
+      '${StorageKeys.dailyGoalSyncPending}::user_$userId';
+
+  String _playbackLocalKey(String? userId) =>
+      '${StorageKeys.playbackCache}::${userId == null ? 'guest' : 'user_$userId'}';
+
+  String _playbackPendingKey(String userId) =>
+      '${StorageKeys.playbackSyncPending}::user_$userId';
+
+  int _readLocalDailyGoal(String? userId) {
+    final value = _storage.getInt(_dailyGoalLocalKey(userId));
+    return value != null && value >= 1 && value <= 20
+        ? value
+        : ActivityStats.defaultDailyGoal;
+  }
+
+  Map<String, Map<String, dynamic>> _readLocalPlayback(String? userId) {
+    final raw = _storage.getString(_playbackLocalKey(userId));
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return decoded.map((key, value) => MapEntry(
+        key.toString(),
+        value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{},
+      ));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _writeLocalPlayback(
+    String? userId,
+    String legacyId,
+    int position,
+    bool completed,
+    String playedAt, {
+    required bool markPending,
+  }) async {
+    final values = _readLocalPlayback(userId);
+    values[legacyId] = {
+      'position_seconds': position,
+      'completed': completed,
+      'last_played_at': playedAt,
+    };
+    await _storage.setString(_playbackLocalKey(userId), jsonEncode(values));
+    if (markPending && userId != null) {
+      await _storage.setBool(_playbackPendingKey(userId), true);
+    }
+  }
+
+  Future<void> _syncPendingDailyGoal(String userId) async {
+    if (!(_storage.getBool(_dailyGoalPendingKey(userId)) ?? false)) return;
+    final value = _readLocalDailyGoal(userId);
+    await _client.from('profiles').update({'daily_goal': value}).eq('id', userId);
+    if (_userId == userId) await _storage.remove(_dailyGoalPendingKey(userId));
+  }
+
+  Future<void> _syncPendingPlayback(String userId) async {
+    if (!(_storage.getBool(_playbackPendingKey(userId)) ?? false)) return;
+    final values = _readLocalPlayback(userId);
+    for (final entry in values.entries) {
+      if (_userId != userId) return;
+      final contentId = await _resolveAudioContentId(entry.key);
+      if (contentId == null) continue;
+      final value = entry.value;
+      await _client.from('playback_history').upsert({
+        'user_id': userId,
+        'content_item_id': contentId,
+        'position_seconds': (value['position_seconds'] as num?)?.toInt() ?? 0,
+        'completed': value['completed'] == true,
+        'last_played_at': value['last_played_at']?.toString() ??
+            DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id,content_item_id');
+    }
+    if (_userId == userId) await _storage.remove(_playbackPendingKey(userId));
   }
 
   @override
