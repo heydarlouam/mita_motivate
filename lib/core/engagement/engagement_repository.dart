@@ -52,15 +52,19 @@ class EngagementRepository {
     String? notificationId,
     Map<String, dynamic> metadata = const <String, dynamic>{},
   }) async {
-    final scope = await currentOwnerScope();
-    await recordForScope(
-      ownerScope: scope,
-      itemId: itemId,
-      eventType: eventType,
-      source: source,
-      notificationId: notificationId,
-      metadata: metadata,
-    );
+    try {
+      final scope = await currentOwnerScope();
+      await recordForScope(
+        ownerScope: scope,
+        itemId: itemId,
+        eventType: eventType,
+        source: source,
+        notificationId: notificationId,
+        metadata: metadata,
+      );
+    } catch (_) {
+      // Analytics must never turn a successful user action into a failure.
+    }
   }
 
   /// Records against the identity that owned a scheduled notification. This
@@ -75,6 +79,7 @@ class EngagementRepository {
   }) async {
     if (itemId.isEmpty || ownerScope.isEmpty || eventType.isEmpty) return;
 
+    try {
     final event = EngagementEvent(
       id: _uuid.v4(),
       itemId: itemId,
@@ -98,6 +103,9 @@ class EngagementRepository {
       // Persist locally first; network synchronization must not delay a tap,
       // notification action, favorite change or audio control.
       unawaited(_syncScope(userId));
+    }
+    } catch (_) {
+      // Local persistence is best-effort; the originating interaction wins.
     }
   }
 
@@ -168,23 +176,27 @@ class EngagementRepository {
   }
 
   Future<void> syncPendingForCurrentUser() async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) return;
+    try {
+      final userId = _client.auth.currentUser?.id;
+      if (userId == null) return;
 
-    final guestId = _storage.getString(StorageKeys.engagementGuestId);
-    if (guestId != null && guestId.isNotEmpty) {
-      final guestScope = 'guest:$guestId';
-      final userScope = 'user:$userId';
-      await _mutate((events) {
-        for (var i = 0; i < events.length; i++) {
-          if (events[i].ownerScope == guestScope) {
-            events[i] = events[i].copyWith(ownerScope: userScope, synced: false);
+      final guestId = _storage.getString(StorageKeys.engagementGuestId);
+      if (guestId != null && guestId.isNotEmpty) {
+        final guestScope = 'guest:$guestId';
+        final userScope = 'user:$userId';
+        await _mutate((events) {
+          for (var i = 0; i < events.length; i++) {
+            if (events[i].ownerScope == guestScope) {
+              events[i] = events[i].copyWith(ownerScope: userScope, synced: false);
+            }
           }
-        }
-      });
-    }
+        });
+      }
 
-    await _syncScope(userId);
+      await _syncScope(userId);
+    } catch (_) {
+      // Retry on the next auth event, screen refresh or event write.
+    }
   }
 
   Future<void> _syncScope(String userId) async {
