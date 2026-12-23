@@ -11,6 +11,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/motivat
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/personalized_recommendation.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/notifications_settings_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/growth_journey_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
@@ -93,48 +94,60 @@ class _HomeScreenState extends State<HomeScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: RefreshIndicator(
-          onRefresh: () async {
-            await provider.refreshHomeData();
-            if (context.mounted) await context.read<UserActivityProvider>().load();
-          },
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
-            children: [
-              Row(
-                children: [
-                  if (auth.isAuthenticated)
-                    Expanded(
-                      child: _HomeProfileCard(
-                        displayName: auth.displayName,
-                        email: auth.email,
-                        onTap: () => Navigator.push(
-                          context,
-                          SlowMaterialPageRoute(builder: (_) => const AccountScreen()),
-                        ),
-                      ),
-                    )
-                  else
-                    Text(
-                      "mita",
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: "علاقه‌مندی‌ها",
-                    icon: const Icon(Icons.favorite_border_rounded),
-                    onPressed: () => Navigator.push(
+        body: SafeArea(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await provider.refreshHomeData();
+              if (context.mounted) await context.read<UserActivityProvider>().load();
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
+              children: [
+                if (auth.isAuthenticated)
+                  _HomeProfileCard(
+                    displayName: auth.displayName,
+                    email: auth.email,
+                    onTap: () => Navigator.push(
                       context,
-                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                      SlowMaterialPageRoute(builder: (_) => const AccountScreen()),
+                    ),
+                  )
+                else
+                  Text(
+                    "mita",
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _HomeQuickAction(
+                        icon: Icons.favorite_border_rounded,
+                        label: "علاقه‌مندی‌ها",
+                        onTap: () => Navigator.push(
+                          context,
+                          SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _HomeQuickAction(
+                        icon: Icons.notifications_active_outlined,
+                        label: "اعلان‌ها",
+                        onTap: () => Navigator.push(
+                          context,
+                          SlowMaterialPageRoute(builder: (_) => const NotificationsSettingsScreen()),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
               if (recommendation != null) ...[
                 const SizedBox(height: 24),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
@@ -177,7 +190,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 delay: Duration(milliseconds: 260),
                 child: _JourneyCard(),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -193,6 +207,33 @@ class _HomeScreenState extends State<HomeScreen> {
 
 }
 
+
+class _HomeQuickAction extends StatelessWidget {
+  const _HomeQuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      icon: Icon(icon),
+      label: Text(label),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size.fromHeight(48),
+        alignment: Alignment.center,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+      ),
+    );
+  }
+}
 
 class _HomeProfileCard extends StatelessWidget {
   const _HomeProfileCard({
