@@ -81,13 +81,18 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
         ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
         : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
 
-    return NeumorphicSurface(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: _openManager,
-      radius: 14,
-      depth: 3,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: [
+      child: NeumorphicSurface(
+        // Handle the tap on the outer gesture detector rather than relying
+        // on the package's internal onTap recognizer. This keeps the whole
+        // banner reliably tappable across Neumorphic themes.
+        radius: 14,
+        depth: 3,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
           Icon(Icons.notifications_active_outlined, color: accent, size: 21),
           const SizedBox(width: 9),
           Expanded(
@@ -112,7 +117,8 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
           ),
           const SizedBox(width: 6),
           Icon(Icons.chevron_left_rounded, color: theme.colorScheme.onSurfaceVariant),
-        ],
+          ],
+        ),
       ),
     );
   }
