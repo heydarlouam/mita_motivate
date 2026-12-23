@@ -145,9 +145,14 @@ class EngagementRepository {
       for (final value in rows as List) {
         if (value is! Map<String, dynamic>) continue;
         final relation = value['content_items'];
-        final itemId = relation is Map
-            ? relation['legacy_key']?.toString()
-            : null;
+        final rawMetadata = value['metadata'];
+        final metadata = rawMetadata is Map
+            ? Map<String, dynamic>.from(rawMetadata)
+            : <String, dynamic>{};
+        final itemId = (relation is Map
+                ? relation['legacy_key']?.toString()
+                : null) ??
+            metadata['legacy_item_id']?.toString();
         final eventId = value['client_event_id']?.toString();
         if (itemId == null || itemId.isEmpty || eventId == null) continue;
         merged[eventId] = EngagementEvent(
@@ -161,9 +166,7 @@ class EngagementRepository {
               )?.toUtc() ??
               DateTime.now().toUtc(),
           notificationId: value['notification_id']?.toString(),
-          metadata: value['metadata'] is Map
-              ? Map<String, dynamic>.from(value['metadata'] as Map)
-              : const <String, dynamic>{},
+          metadata: metadata,
           synced: true,
         );
       }
@@ -238,7 +241,10 @@ class EngagementRepository {
           'source': event.source,
           'notification_id': event.notificationId,
           'occurred_at': event.occurredAt.toIso8601String(),
-          'metadata': event.metadata,
+          'metadata': {
+            ...event.metadata,
+            'legacy_item_id': event.itemId,
+          },
         };
 
         try {
