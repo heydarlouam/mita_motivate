@@ -3,6 +3,7 @@
 
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:provider/provider.dart";
 
 import "../providers/settings_provider.dart";
@@ -260,7 +261,34 @@ class _ThemeOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final neumorphic = theme.extension<NeumorphicThemeData>();
+    if (neumorphic != null) {
+      return NeumorphicSurface(
+        onTap: onTap,
+        pressed: selected,
+        radius: 14,
+        depth: selected ? 3 : 6,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: selected ? neumorphic.accent : neumorphic.mutedText),
+            const SizedBox(width: 12),
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: TextStyle(color: neumorphic.text, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TextStyle(color: neumorphic.mutedText)),
+              ],
+            )),
+            if (selected) Icon(Icons.check_circle, color: neumorphic.accent),
+          ],
+        ),
+      );
+    }
     return ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       tileColor: selected ? cs.primaryContainer : cs.surfaceContainerLow,
@@ -338,7 +366,32 @@ class _FontOptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final neumorphic = theme.extension<NeumorphicThemeData>();
+    if (neumorphic != null) {
+      return NeumorphicSurface(
+        onTap: onTap,
+        pressed: selected,
+        radius: 14,
+        depth: selected ? 3 : 6,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Expanded(child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: TextStyle(fontFamily: family, color: neumorphic.text, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Text("نمونه متن فارسی", style: TextStyle(fontFamily: family, color: neumorphic.mutedText)),
+              ],
+            )),
+            if (selected) Icon(Icons.check_circle, color: neumorphic.accent),
+          ],
+        ),
+      );
+    }
     return ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       tileColor: selected ? cs.primaryContainer : cs.surfaceContainerLow,
