@@ -98,7 +98,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                       ),
                     ],
                     const SizedBox(height: 20),
-                    FilledButton(
+                    NeumorphicActionButton(
                       onPressed: auth.isLoading ? null : _save,
                       child: auth.isLoading
                           ? const CircularProgressIndicator()
