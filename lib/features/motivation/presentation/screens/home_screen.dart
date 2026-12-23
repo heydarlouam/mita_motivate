@@ -52,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ...playbackViews,
     ];
     final recommendation = PersonalizedRecommendationEngine.recommend(
-      items: provider.cachedItems,
+      items: provider.recommendationItems,
       favoriteIds: favorites.items.map((item) => item.id).toSet(),
       views: recommendationViews,
       now: DateTime.now(),
