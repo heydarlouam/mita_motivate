@@ -296,33 +296,40 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
               child: content,
             ),
           ),
-          ExpansionTile(
-            tilePadding: const EdgeInsets.symmetric(horizontal: 5),
-            childrenPadding: const EdgeInsets.only(bottom: 5),
-            title: Text(
-              'تاریخچه تعاملات (' + group.events.length.toString() + ')',
-              style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            children: group.events.map((event) => ListTile(
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              leading: Icon(
-                switch (event.eventType) {
-                  'notification_dismissed' => Icons.notifications_off_outlined,
-                  'notification_marked_read' => Icons.mark_email_read_outlined,
-                  'notification_opened' => Icons.notifications_active_outlined,
-                  'audio_started' || 'audio_completed' => Icons.headphones_outlined,
-                  'item_favorited' || 'item_unfavorited' => Icons.favorite_border_rounded,
-                  _ => Icons.open_in_new_rounded,
-                },
-                size: 18,
-                color: colors.primary,
+          const SizedBox(height: 7),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => _showInteractionHistory(group),
+              icon: const Icon(Icons.bar_chart_rounded, size: 19),
+              label: Text('نمودار و تاریخچه تعاملات (' + group.events.length.toString() + ')'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               ),
-              title: Text(_eventLabel(event.eventType), style: theme.textTheme.bodySmall),
-              trailing: Text(_dateLabel(event.occurredAt), style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-            )).toList(),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  void _showInteractionHistory(_ItemGroup group) {
+    final item = group.item;
+    final storedTitle = group.events
+        .map((event) => event.metadata['item_title']?.toString())
+        .firstWhere((value) => value != null && value.isNotEmpty, orElse: () => null);
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _ItemInteractionSheet(
+        title: item?.title ?? storedTitle ?? 'تاریخچه تعاملات',
+        events: group.events,
+        eventLabel: _eventLabel,
+        dateLabel: _dateLabel,
       ),
     );
   }
@@ -335,5 +342,195 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       Text(message, textAlign: TextAlign.center,
         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.7)),
     ]),
+  );
+}
+
+class _ItemInteractionSheet extends StatelessWidget {
+  const _ItemInteractionSheet({
+    required this.title,
+    required this.events,
+    required this.eventLabel,
+    required this.dateLabel,
+  });
+
+  final String title;
+  final List<EngagementEvent> events;
+  final String Function(String) eventLabel;
+  final String Function(DateTime) dateLabel;
+
+  Map<String, int> get _counts {
+    final counts = <String, int>{
+      'بازکردن محتوا': events.where((e) =>
+          e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
+      'خواندم': events.where((e) => e.eventType == 'notification_marked_read').length,
+      'بستن اعلان': events.where((e) => e.eventType == 'notification_dismissed').length,
+      'یادآوری': events.where((e) => e.eventType == 'notification_scheduled').length,
+      'تعامل صوتی': events.where((e) =>
+          e.eventType == 'audio_started' || e.eventType == 'audio_completed').length,
+      'علاقه‌مندی': events.where((e) =>
+          e.eventType == 'item_favorited' || e.eventType == 'item_unfavorited').length,
+      'تکمیل محتوا': events.where((e) => e.eventType == 'item_completed').length,
+    };
+    counts.removeWhere((_, count) => count == 0);
+    return counts;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final counts = _counts;
+    final maxCount = counts.values.fold<int>(0, (max, value) => value > max ? value : max);
+    final sortedEvents = [...events]
+      ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colors.onSurfaceVariant.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('نمودار تعاملات', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 4),
+                        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.insights_rounded, color: colors.primary),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                shrinkWrap: true,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _sheetMetric(theme, events.length.toString(), 'کل تعاملات')),
+                      Expanded(child: _sheetMetric(theme, counts['بازکردن محتوا']?.toString() ?? '0', 'بازکردن')),
+                      Expanded(child: _sheetMetric(theme, counts['خواندم']?.toString() ?? '0', 'خواندم')),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Text('توزیع نوع تعامل', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 14),
+                  if (counts.isEmpty)
+                    Text('هنوز تعاملی برای نمایش نمودار وجود ندارد.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant))
+                  else
+                    ...counts.entries.map((entry) {
+                      final ratio = maxCount == 0 ? 0.0 : entry.value / maxCount;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 13),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text(entry.key, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700))),
+                                Text(entry.value.toString(), style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900)),
+                              ],
+                            ),
+                            const SizedBox(height: 7),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: LinearProgressIndicator(
+                                value: ratio,
+                                minHeight: 9,
+                                backgroundColor: colors.surfaceContainerHighest,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  const SizedBox(height: 12),
+                  Divider(color: colors.outlineVariant),
+                  const SizedBox(height: 8),
+                  Text('رویدادهای اخیر', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  ...sortedEvents.map((event) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: colors.primary.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            switch (event.eventType) {
+                              'notification_dismissed' => Icons.notifications_off_outlined,
+                              'notification_marked_read' => Icons.mark_email_read_outlined,
+                              'notification_opened' => Icons.notifications_active_outlined,
+                              'audio_started' || 'audio_completed' => Icons.headphones_outlined,
+                              'item_favorited' || 'item_unfavorited' => Icons.favorite_border_rounded,
+                              _ => Icons.open_in_new_rounded,
+                            },
+                            size: 17,
+                            color: colors.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(child: Text(eventLabel(event.eventType),
+                          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
+                        const SizedBox(width: 8),
+                        Text(dateLabel(event.occurredAt),
+                          style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+                      ],
+                    ),
+                  )),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetMetric(ThemeData theme, String value, String label) => Column(
+    children: [
+      Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 3),
+      Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+    ],
   );
 }
