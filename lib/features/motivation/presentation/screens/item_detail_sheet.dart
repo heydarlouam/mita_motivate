@@ -470,7 +470,7 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton(
+                    child: NeumorphicActionButton(
                       onPressed: () => Navigator.pop(ctx, true),
                       child: const Text("ادامه"),
                     ),
@@ -667,7 +667,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
+                  child: NeumorphicActionButton(
                     onPressed: () {
                       final name = _name.text.trim();
                       if (name.isEmpty) {
