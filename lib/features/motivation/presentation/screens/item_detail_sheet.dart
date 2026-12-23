@@ -6,6 +6,8 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/audio_player_section.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
@@ -754,6 +756,15 @@ class _GlassSheetShell extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 28,
+        depth: 8,
+        padding: EdgeInsets.zero,
+        child: child,
+      );
+    }
 
     final bg = isDark
         ? Color.alphaBlend(cs.surface.withOpacity(0.88), Colors.black)
