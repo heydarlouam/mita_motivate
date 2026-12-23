@@ -2,7 +2,6 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
 import "package:uuid/uuid.dart";
-import "../../data/models/item_entity.dart";
 import "../providers/motivation_provider.dart";
 
 import "../../../../core/notifications/notification_models.dart";
