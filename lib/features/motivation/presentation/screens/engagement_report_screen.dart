@@ -21,6 +21,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   String? _error;
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _items = const {};
+  int _days = 30;
 
   @override
   void initState() {
@@ -58,7 +59,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now().toUtc();
-    final start = now.subtract(const Duration(days: 30));
+    final start = now.subtract(Duration(days: _days));
     final recent = _events.where((event) => !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)).toList();
     final opened = recent.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
     final read = recent.where((e) => e.eventType == 'notification_marked_read').length;
@@ -94,6 +95,8 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 _message(theme, _error!)
               else ...[
                 _intro(theme),
+                const SizedBox(height: 12),
+                _rangeSelector(),
                 const SizedBox(height: 14),
                 _metricGrid(theme, uniqueItems, opened, read, dismissed, audioCompleted, favorites, reminders),
                 const SizedBox(height: 18),
@@ -114,7 +117,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                   ...topCategories.map((entry) => _bar(theme, _categoryLabel(entry.key), entry.value, maxCategory)),
                 const SizedBox(height: 14),
                 Text(
-                  'بازه گزارش: ۳۰ روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
+                  'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
                   style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.6),
                 ),
               ],
@@ -124,6 +127,15 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       ),
     );
   }
+
+  Widget _rangeSelector() => Wrap(
+    spacing: 8,
+    children: [7, 30, 90].map((days) => ChoiceChip(
+      label: Text(days.toString() + ' روز'),
+      selected: _days == days,
+      onSelected: (_) => setState(() => _days = days),
+    )).toList(),
+  );
 
   Widget _intro(ThemeData theme) {
     final text = Column(
