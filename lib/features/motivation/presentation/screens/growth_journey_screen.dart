@@ -455,52 +455,62 @@ class _ChallengeTile extends StatelessWidget {
     final colors = theme.colorScheme;
     final done = value >= target;
     final progress = (value / target).clamp(0.0, 1.0).toDouble();
+    final content = Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: done ? colors.primaryContainer : colors.surface,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(done ? Icons.check_rounded : Icons.flag_outlined,
+            color: done ? colors.primary : colors.onSurfaceVariant),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(child: Text(title, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800))),
+                Text(reward, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+              ]),
+              const SizedBox(height: 3),
+              Text(description, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: colors.surface,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text("${_fa(value.clamp(0, target))}/${_fa(target)}",
+          style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w800)),
+      ],
+    );
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 16,
+        depth: 5,
+        padding: const EdgeInsets.all(13),
+        child: content,
+      );
+    }
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.withOpacity(0.55),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: done ? colors.primaryContainer : colors.surface,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(done ? Icons.check_rounded : Icons.flag_outlined,
-                color: done ? colors.primary : colors.onSurfaceVariant),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Expanded(child: Text(title, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800))),
-                  Text(reward, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-                ]),
-                const SizedBox(height: 3),
-                Text(description, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 6,
-                    backgroundColor: colors.surface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text("${_fa(value.clamp(0, target))}/${_fa(target)}",
-              style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w800)),
-        ],
-      ),
+      child: content,
     );
   }
 }
@@ -544,7 +554,39 @@ class _AchievementSection extends StatelessWidget {
         ),
         itemBuilder: (context, index) {
           final item = achievements[index];
-          final colors = Theme.of(context).colorScheme;
+          final theme = Theme.of(context);
+          final colors = theme.colorScheme;
+          final content = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(item.icon, size: 25,
+                color: item.unlocked ? colors.primary : colors.onSurfaceVariant.withOpacity(0.55)),
+              const SizedBox(height: 8),
+              Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(item.description, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+              const Spacer(),
+              Row(children: [
+                Icon(item.unlocked ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+                  size: 13, color: item.unlocked ? colors.primary : colors.onSurfaceVariant),
+                const SizedBox(width: 4),
+                Text(item.unlocked ? "دریافت‌شده" : "قفل است",
+                  style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+              ]),
+            ],
+          );
+
+          if (theme.extension<NeumorphicThemeData>() != null) {
+            return NeumorphicSurface(
+              radius: 16,
+              depth: 5,
+              padding: const EdgeInsets.all(12),
+              child: content,
+            );
+          }
           return Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -552,27 +594,7 @@ class _AchievementSection extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: item.unlocked ? colors.primary.withOpacity(0.35) : colors.outlineVariant),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(item.icon, size: 25, color: item.unlocked ? colors.primary : colors.onSurfaceVariant.withOpacity(0.55)),
-                const SizedBox(height: 8),
-                Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900)),
-                const SizedBox(height: 3),
-                Text(item.description, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-                const Spacer(),
-                Row(children: [
-                  Icon(item.unlocked ? Icons.lock_open_rounded : Icons.lock_outline_rounded, size: 13,
-                      color: item.unlocked ? colors.primary : colors.onSurfaceVariant),
-                  const SizedBox(width: 4),
-                  Text(item.unlocked ? "دریافت‌شده" : "قفل است",
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-                ]),
-              ],
-            ),
+            child: content,
           );
         },
       ),
