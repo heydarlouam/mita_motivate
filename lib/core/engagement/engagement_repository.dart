@@ -323,10 +323,15 @@ class EngagementRepository {
       final ownerScope = decoded['ownerScope']?.toString() ?? '';
       if (itemId.isEmpty || ownerScope.isEmpty) return;
 
-      final preferences = SharedPreferencesAsync();
-      final key = StorageKeys.engagementEvents;
-      final events = EngagementEvent.decodeList(await preferences.getString(key));
-      events.add(EngagementEvent(
+      // Use the same legacy SharedPreferences backend as SharedPrefsStorage.
+      // SharedPreferencesAsync defaults to Android DataStore, which is a
+      // different store and makes background events invisible to the app.
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.reload();
+
+      const key = StorageKeys.engagementEvents;
+      final events = EngagementEvent.decodeList(preferences.getString(key));
+      final event = EngagementEvent(
         id: _uuid.v4(),
         itemId: itemId,
         eventType: eventType,
@@ -338,16 +343,26 @@ class EngagementRepository {
           if (decoded['itemTitle'] != null) 'item_title': decoded['itemTitle'].toString(),
           if (eventType == 'notification_dismissed') 'action': 'dismiss_button',
         },
-      ));
+      );
+      events.add(event);
       if (events.length > _maxLocalEvents) {
         events.removeRange(0, events.length - _maxLocalEvents);
       }
-      await preferences.setString(
+      final saved = await preferences.setString(
         key,
         jsonEncode(events.map((event) => event.toMap()).toList()),
       );
-    } catch (_) {
-      // Native notification dismissal must continue even if local logging fails.
+      debugPrint(
+        '[MITA_ENGAGEMENT][BACKGROUND] saved event; '
+        'type=$eventType, itemId=$itemId, ownerScope=$ownerScope, '
+        'eventId=${event.id}, saved=$saved, total=${events.length}',
+      );
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[MITA_ENGAGEMENT][BACKGROUND] save FAILED; '
+        'type=$eventType, notificationId=$notificationId, '
+        'error=$error, stackTrace=$stackTrace',
+      );
     }
   }
 }
