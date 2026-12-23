@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
@@ -499,7 +500,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         children: [
           Text(header, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 12),
-          Card(
+          NeumorphicCard(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Text(item.content, style: const TextStyle(fontSize: 18, height: 1.7)),
