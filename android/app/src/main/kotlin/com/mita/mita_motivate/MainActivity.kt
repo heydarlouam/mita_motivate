@@ -1,6 +1,7 @@
 package com.mita.mita_motivate
 
 import android.Manifest
+import android.app.AlarmManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -141,6 +142,30 @@ class MainActivity : FlutterActivity() {
                         if (runtimePermissionGranted) !appNotificationsEnabled
                         else isNotificationPermissionPermanentlyDenied()
                     )
+                }
+                "canScheduleExactAlarms" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        result.success(true)
+                    } else {
+                        val alarmManager = getSystemService(ALARM_SERVICE) as AlarmManager
+                        result.success(alarmManager.canScheduleExactAlarms())
+                    }
+                }
+                "requestExactAlarmPermission" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        result.success(true)
+                    } else {
+                        try {
+                            val request = Intent(
+                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                Uri.parse("package:$packageName")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(request)
+                            result.success(false)
+                        } catch (error: Exception) {
+                            result.error("exact_alarm_settings_unavailable", error.message, null)
+                        }
+                    }
                 }
                 "isIgnoringBatteryOptimizations" -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
