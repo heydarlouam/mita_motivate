@@ -214,7 +214,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ],
                       const SizedBox(height: 18),
-                      FilledButton(
+                      NeumorphicActionButton(
                         onPressed: auth.isLoading ? null : _submit,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 13),
