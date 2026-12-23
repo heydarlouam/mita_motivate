@@ -67,7 +67,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now().toUtc();
+    final now = DateTime.now();
     final start = now.subtract(Duration(days: _days));
     final recent = _events.where((event) => !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)).toList();
     final opened = recent.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
@@ -180,15 +180,18 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   }
 
   Widget _buildTrend(ThemeData theme, List<EngagementEvent> events, DateTime now) {
-    final days = _days <= 7 ? 7 : (_days <= 30 ? 14 : 30);
-    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: days - 1));
-    final counts = List<int>.filled(days, 0);
+    final buckets = _days <= 7 ? 7 : (_days <= 30 ? 15 : 30);
+    final bucketDays = (_days / buckets).ceil();
+    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: _days - 1));
+    final counts = List<int>.filled(buckets, 0);
     for (final event in events) {
       final local = event.occurredAt.toLocal();
       final date = DateTime(local.year, local.month, local.day);
-      final index = date.difference(start).inDays;
-      if (index >= 0 && index < days && event.eventType != 'notification_dismissed') {
-        counts[index]++;
+      final dayIndex = date.difference(start).inDays;
+      final bucketIndex = dayIndex ~/ bucketDays;
+      if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets &&
+          event.eventType != 'notification_dismissed') {
+        counts[bucketIndex]++;
       }
     }
     final total = counts.fold<int>(0, (sum, value) => sum + value);
@@ -198,7 +201,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       children: [
         _sectionTitle(theme, 'روند فعالیت روزانه'),
         const SizedBox(height: 5),
-        Text('تعداد تعاملات ثبت‌شده در هر روز؛ بستن اعلان جدا از فعالیت مثبت نگه داشته شده است.',
+        Text('روند تعاملات در بازه‌های ' + bucketDays.toString() + ' روزه؛ بستن اعلان جدا از فعالیت مثبت نگه داشته شده است.',
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5)),
         const SizedBox(height: 16),
         SizedBox(
