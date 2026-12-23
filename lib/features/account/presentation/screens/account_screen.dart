@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
@@ -51,6 +52,7 @@ class AccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -61,13 +63,28 @@ class AccountScreen extends StatelessWidget {
               ? ListView(
                   padding: const EdgeInsets.all(20),
                   children: [
-                    CircleAvatar(
-                      radius: 36,
-                      child: Text(
-                        auth.displayName.isNotEmpty ? auth.displayName.characters.first.toUpperCase() : 'M',
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                    if (neumorphic != null)
+                      NeumorphicSurface(
+                        shape: BoxShape.circle,
+                        width: 72,
+                        height: 72,
+                        radius: 36,
+                        padding: EdgeInsets.zero,
+                        child: Center(
+                          child: Text(
+                            auth.displayName.isNotEmpty ? auth.displayName.characters.first.toUpperCase() : 'M',
+                            style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: neumorphic.accent),
+                          ),
+                        ),
+                      )
+                    else
+                      CircleAvatar(
+                        radius: 36,
+                        child: Text(
+                          auth.displayName.isNotEmpty ? auth.displayName.characters.first.toUpperCase() : 'M',
+                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                        ),
                       ),
-                    ),
                     const SizedBox(height: 16),
                     Text(
                       auth.displayName,
@@ -134,7 +151,17 @@ class AccountScreen extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.account_circle_outlined, size: 64),
+                        if (neumorphic != null)
+                          NeumorphicSurface(
+                            shape: BoxShape.circle,
+                            width: 80,
+                            height: 80,
+                            radius: 40,
+                            padding: EdgeInsets.zero,
+                            child: Center(child: Icon(Icons.account_circle_outlined, size: 42, color: neumorphic.accent)),
+                          )
+                        else
+                          const Icon(Icons.account_circle_outlined, size: 64),
                         const SizedBox(height: 16),
                         Text(
                           'فعلاً به‌صورت مهمان از Mita استفاده می‌کنی.',
