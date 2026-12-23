@@ -109,3 +109,48 @@ class NeumorphicIconButton extends StatelessWidget {
     return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
+
+
+/// A Card-compatible surface that adopts the active Neumorphic theme while
+/// preserving the regular Material Card when another theme is selected.
+class NeumorphicCard extends StatelessWidget {
+  const NeumorphicCard({
+    super.key,
+    required this.child,
+    this.margin,
+    this.clipBehavior = Clip.none,
+    this.radius = 20,
+    this.depth = 7,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry? margin;
+  final Clip clipBehavior;
+  final double radius;
+  final double depth;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).extension<NeumorphicThemeData>() == null) {
+      return Card(
+        margin: margin,
+        clipBehavior: clipBehavior,
+        child: child,
+      );
+    }
+
+    return Padding(
+      padding: margin ?? const EdgeInsets.all(4),
+      child: NeumorphicSurface(
+        radius: radius,
+        depth: depth,
+        padding: EdgeInsets.zero,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: clipBehavior == Clip.none ? Clip.hardEdge : clipBehavior,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
