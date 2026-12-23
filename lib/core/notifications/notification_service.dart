@@ -12,6 +12,20 @@ import 'package:mita_motivate/features/motivation/presentation/screens/item_deta
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+@pragma('vm:entry-point')
+void notificationBackgroundActionHandler(NotificationResponse response) {
+  // Retry cancellation from the background action isolate as a safeguard.
+  // The native receiver normally cancels first; this covers devices where
+  // that cancellation does not take effect reliably.
+  if (response.actionId == 'dismiss_notification' ||
+      response.actionId == 'mark_as_read') {
+    final id = response.id;
+    if (id != null) {
+      unawaited(FlutterLocalNotificationsPlugin().cancel(id: id));
+    }
+  }
+}
+
 class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   final GlobalKey<NavigatorState> navigatorKey;
@@ -43,6 +57,10 @@ class NotificationService {
     // These actions only dismiss the reminder; they must not open the item.
     if (response.actionId == 'dismiss_notification' ||
         response.actionId == 'mark_as_read') {
+      final id = response.id;
+      if (id != null) {
+        await _plugin.cancel(id: id);
+      }
       return;
     }
 
@@ -175,6 +193,8 @@ class NotificationService {
     await _plugin.initialize(
       settings: initSettings,
       onDidReceiveNotificationResponse: _handleNotificationResponse,
+      onDidReceiveBackgroundNotificationResponse:
+          notificationBackgroundActionHandler,
     );
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
