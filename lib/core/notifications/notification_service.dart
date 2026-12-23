@@ -203,6 +203,9 @@ class NotificationService {
         eventType: eventType,
         source: 'notification',
         notificationId: response.id?.toString(),
+        metadata: {
+          if (decoded['itemTitle'] != null) 'item_title': decoded['itemTitle'].toString(),
+        },
       );
     } catch (error) {
       debugPrint('[MITA_ENGAGEMENT][NOTIFICATION] event record failed: $error');
@@ -572,6 +575,7 @@ class NotificationService {
       "itemId": itemId,
       "configId": c.id,
       "ownerScope": ownerScope,
+      "itemTitle": t,
     });
 
     final details = NotificationDetails(
