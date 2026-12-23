@@ -108,6 +108,63 @@ class EngagementRepository {
     return events.where((event) => event.ownerScope == ownerScope).toList();
   }
 
+  /// Loads the active identity's full history from local storage and, for
+  /// signed-in users, merges events synced from every device.
+  Future<List<EngagementEvent>> loadEventsForCurrentUser() async {
+    final scope = await currentOwnerScope();
+    final local = await loadLocalEvents(ownerScope: scope);
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      local.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+      return local;
+    }
+
+    try {
+      final rows = await _client
+          .from('user_item_events')
+          .select('client_event_id, event_type, source, notification_id, occurred_at, metadata, content_items(legacy_key)')
+          .eq('user_id', userId)
+          .order('occurred_at', ascending: false)
+          .limit(2000);
+      if (_client.auth.currentUser?.id != userId) return const [];
+
+      final merged = <String, EngagementEvent>{
+        for (final event in local) event.id: event,
+      };
+      for (final value in rows as List) {
+        if (value is! Map<String, dynamic>) continue;
+        final relation = value['content_items'];
+        final itemId = relation is Map
+            ? relation['legacy_key']?.toString()
+            : null;
+        final eventId = value['client_event_id']?.toString();
+        if (itemId == null || itemId.isEmpty || eventId == null) continue;
+        merged[eventId] = EngagementEvent(
+          id: eventId,
+          itemId: itemId,
+          eventType: value['event_type']?.toString() ?? '',
+          source: value['source']?.toString() ?? 'app',
+          ownerScope: scope,
+          occurredAt: DateTime.tryParse(
+                value['occurred_at']?.toString() ?? '',
+              )?.toUtc() ??
+              DateTime.now().toUtc(),
+          notificationId: value['notification_id']?.toString(),
+          metadata: value['metadata'] is Map
+              ? Map<String, dynamic>.from(value['metadata'] as Map)
+              : const <String, dynamic>{},
+          synced: true,
+        );
+      }
+      final result = merged.values.toList()
+        ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+      return result;
+    } catch (_) {
+      local.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+      return local;
+    }
+  }
+
   Future<void> syncPendingForCurrentUser() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
