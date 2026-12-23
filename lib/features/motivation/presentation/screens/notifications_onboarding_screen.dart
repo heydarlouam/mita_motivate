@@ -1,6 +1,5 @@
-import "dart:io";
-
 import "package:flutter/material.dart";
+import "package:flutter/foundation.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/settings/app_launch_local_datasource.dart";
@@ -27,7 +26,7 @@ class _NotificationsOnboardingScreenState
   bool _busy = false;
   bool _finishing = false;
 
-  bool get _hasBatteryStep => Platform.isAndroid;
+  bool get _hasBatteryStep => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   int get _pageCount => _hasBatteryStep ? 3 : 2;
   bool get _isLast => _index == _pageCount - 1;
 
