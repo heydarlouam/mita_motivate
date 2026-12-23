@@ -174,8 +174,9 @@ class NotificationsProvider extends ChangeNotifier {
     required String configId,
     required bool enabled,
   }) async {
-    final granted = await _notif.isPermissionGranted();
-    if (!granted) return;
+    // Revoking/disabling a reminder must remain possible even when the OS
+    // notification permission has since been removed.
+    if (enabled && !await _notif.isPermissionGranted()) return;
 
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
     final nextRule = ScheduledItemRule(
@@ -200,15 +201,14 @@ class NotificationsProvider extends ChangeNotifier {
     required String itemId,
     required String configId,
   }) async {
-    final granted = await _notif.isPermissionGranted();
-    if (!granted) return;
-
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
+    final nextEnabled = idx < 0 ? true : !rules[idx].enabled;
+    if (nextEnabled && !await _notif.isPermissionGranted()) return;
+
     if (idx >= 0) {
-      final current = rules[idx];
       rules = [
         ...rules.sublist(0, idx),
-        ScheduledItemRule(itemId: itemId, configId: configId, enabled: !current.enabled),
+        ScheduledItemRule(itemId: itemId, configId: configId, enabled: nextEnabled),
         ...rules.sublist(idx + 1),
       ];
     } else {
