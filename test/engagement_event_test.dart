@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mita_motivate/core/engagement/engagement_event.dart';
 
@@ -17,12 +19,12 @@ void main() {
       );
 
       final decoded = EngagementEvent.decodeList(
-        '[${original.toMap().toString()}]',
+        jsonEncode([original.toMap()]),
       );
 
       // JSON serialization is the storage contract, so exercise it directly.
-      final json = original.toMap();
-      final restored = EngagementEvent.fromMap(json);
+      expect(decoded, hasLength(1));
+      final restored = decoded.single;
       expect(restored.id, original.id);
       expect(restored.itemId, original.itemId);
       expect(restored.eventType, original.eventType);
@@ -30,7 +32,6 @@ void main() {
       expect(restored.notificationId, original.notificationId);
       expect(restored.metadata['config_id'], 'morning');
       expect(restored.synced, isFalse);
-      expect(decoded, isEmpty);
     });
 
     test('empty decoded journal is growable for new events', () {
