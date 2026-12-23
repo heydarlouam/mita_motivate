@@ -82,6 +82,12 @@ class MyApp extends StatelessWidget {
           final neumorphicLightShadow = isNeumorphicDark ? const Color(0xFF343B47) : Colors.white;
           final neumorphicDarkShadow = isNeumorphicDark ? const Color(0xFF171B22) : const Color(0xFFB8C0CC);
           final keepOriginalTheme = settingsProvider.paletteId == "classic" && settingsProvider.sectionColors.isEmpty && !isNeumorphic;
+          final neumorphicColors = isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light;
+          final neumorphicShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
+          final neumorphicInputBorder = OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
+          );
           final lightBase = ColorScheme.fromSeed(seedColor: settingsProvider.paletteSeedColor, brightness: Brightness.light);
           final darkBase = ColorScheme.fromSeed(seedColor: settingsProvider.paletteSeedColor, brightness: Brightness.dark);
           ColorScheme buildScheme(ColorScheme base, {required bool dark}) => base.copyWith(
@@ -103,6 +109,123 @@ class MyApp extends StatelessWidget {
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: isNeumorphicDark ? NeumorphicThemeData.dark.text : NeumorphicThemeData.light.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
             navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: (isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light).accent.withValues(alpha: 0.18)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
             elevatedButtonTheme: keepOriginalTheme ? const ElevatedButtonThemeData() : ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
+            cardTheme: isNeumorphic ? CardThemeData(
+              color: neumorphicBg,
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: neumorphicShape,
+              surfaceTintColor: Colors.transparent,
+            ) : null,
+            inputDecorationTheme: isNeumorphic ? InputDecorationTheme(
+              filled: true,
+              fillColor: neumorphicBg,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              border: neumorphicInputBorder,
+              enabledBorder: neumorphicInputBorder,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: neumorphicColors.accent, width: 1.5),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: isNeumorphicDark ? const Color(0xFFFF8A80) : Colors.redAccent),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: isNeumorphicDark ? const Color(0xFFFF8A80) : Colors.redAccent, width: 1.5),
+              ),
+            ) : null,
+            outlinedButtonTheme: isNeumorphic ? OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: neumorphicBg,
+                foregroundColor: neumorphicColors.text,
+                side: BorderSide.none,
+                shape: neumorphicShape,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                elevation: 3,
+                shadowColor: neumorphicDarkShadow,
+              ),
+            ) : null,
+            filledButtonTheme: isNeumorphic ? FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: neumorphicBg,
+                foregroundColor: neumorphicColors.accent,
+                shape: neumorphicShape,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                elevation: 5,
+                shadowColor: neumorphicDarkShadow,
+              ),
+            ) : null,
+            textButtonTheme: isNeumorphic ? TextButtonThemeData(
+              style: TextButton.styleFrom(
+                foregroundColor: neumorphicColors.accent,
+                shape: neumorphicShape,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
+            ) : null,
+            dialogTheme: isNeumorphic ? DialogThemeData(
+              backgroundColor: neumorphicBg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 8,
+              shadowColor: neumorphicDarkShadow,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+            ) : null,
+            bottomSheetTheme: isNeumorphic ? BottomSheetThemeData(
+              backgroundColor: neumorphicBg,
+              modalBackgroundColor: neumorphicBg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 8,
+              modalElevation: 8,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              showDragHandle: true,
+              dragHandleColor: neumorphicColors.mutedText,
+            ) : null,
+            popupMenuTheme: isNeumorphic ? PopupMenuThemeData(
+              color: neumorphicBg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 8,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              textStyle: TextStyle(color: neumorphicColors.text),
+            ) : null,
+            listTileTheme: isNeumorphic ? ListTileThemeData(
+              iconColor: neumorphicColors.mutedText,
+              textColor: neumorphicColors.text,
+              shape: neumorphicShape,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            ) : null,
+            dividerTheme: isNeumorphic ? DividerThemeData(
+              color: neumorphicDarkShadow.withValues(alpha: isNeumorphicDark ? 0.55 : 0.45),
+              thickness: 1,
+              space: 1,
+            ) : null,
+            sliderTheme: isNeumorphic ? SliderThemeData(
+              activeTrackColor: neumorphicColors.accent,
+              inactiveTrackColor: neumorphicDarkShadow.withValues(alpha: 0.65),
+              thumbColor: neumorphicColors.accent,
+              overlayColor: neumorphicColors.accent.withValues(alpha: 0.12),
+              trackHeight: 4,
+            ) : null,
+            progressIndicatorTheme: isNeumorphic ? ProgressIndicatorThemeData(
+              color: neumorphicColors.accent,
+              linearTrackColor: neumorphicDarkShadow.withValues(alpha: 0.5),
+            ) : null,
+            floatingActionButtonTheme: isNeumorphic ? FloatingActionButtonThemeData(
+              backgroundColor: neumorphicBg,
+              foregroundColor: neumorphicColors.accent,
+              elevation: 6,
+              focusElevation: 7,
+              hoverElevation: 7,
+              shape: const CircleBorder(),
+            ) : null,
+            snackBarTheme: isNeumorphic ? SnackBarThemeData(
+              backgroundColor: neumorphicBg,
+              contentTextStyle: TextStyle(color: neumorphicColors.text),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              elevation: 8,
+            ) : null,
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
@@ -125,7 +248,133 @@ class MyApp extends StatelessWidget {
             iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: NeumorphicThemeData.dark.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
             navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: NeumorphicThemeData.dark.accent.withValues(alpha: 0.22)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
-            elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
+            elevatedButtonTheme: isNeumorphic
+                ? ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
+                    backgroundColor: neumorphicBg,
+                    foregroundColor: neumorphicColors.accent,
+                    shape: neumorphicShape,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                    elevation: 5,
+                    shadowColor: neumorphicDarkShadow,
+                  ))
+                : ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
+            cardTheme: isNeumorphic ? CardThemeData(
+              color: neumorphicBg,
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: neumorphicShape,
+              surfaceTintColor: Colors.transparent,
+            ) : null,
+            inputDecorationTheme: isNeumorphic ? InputDecorationTheme(
+              filled: true,
+              fillColor: neumorphicBg,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              border: neumorphicInputBorder,
+              enabledBorder: neumorphicInputBorder,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: neumorphicColors.accent, width: 1.5),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: isNeumorphicDark ? const Color(0xFFFF8A80) : Colors.redAccent),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: isNeumorphicDark ? const Color(0xFFFF8A80) : Colors.redAccent, width: 1.5),
+              ),
+            ) : null,
+            outlinedButtonTheme: isNeumorphic ? OutlinedButtonThemeData(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: neumorphicBg,
+                foregroundColor: neumorphicColors.text,
+                side: BorderSide.none,
+                shape: neumorphicShape,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                elevation: 3,
+                shadowColor: neumorphicDarkShadow,
+              ),
+            ) : null,
+            filledButtonTheme: isNeumorphic ? FilledButtonThemeData(
+              style: FilledButton.styleFrom(
+                backgroundColor: neumorphicBg,
+                foregroundColor: neumorphicColors.accent,
+                shape: neumorphicShape,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                elevation: 5,
+                shadowColor: neumorphicDarkShadow,
+              ),
+            ) : null,
+            textButtonTheme: isNeumorphic ? TextButtonThemeData(
+              style: TextButton.styleFrom(
+                foregroundColor: neumorphicColors.accent,
+                shape: neumorphicShape,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              ),
+            ) : null,
+            dialogTheme: isNeumorphic ? DialogThemeData(
+              backgroundColor: neumorphicBg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 8,
+              shadowColor: neumorphicDarkShadow,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+            ) : null,
+            bottomSheetTheme: isNeumorphic ? BottomSheetThemeData(
+              backgroundColor: neumorphicBg,
+              modalBackgroundColor: neumorphicBg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 8,
+              modalElevation: 8,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              showDragHandle: true,
+              dragHandleColor: neumorphicColors.mutedText,
+            ) : null,
+            popupMenuTheme: isNeumorphic ? PopupMenuThemeData(
+              color: neumorphicBg,
+              surfaceTintColor: Colors.transparent,
+              elevation: 8,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              textStyle: TextStyle(color: neumorphicColors.text),
+            ) : null,
+            listTileTheme: isNeumorphic ? ListTileThemeData(
+              iconColor: neumorphicColors.mutedText,
+              textColor: neumorphicColors.text,
+              shape: neumorphicShape,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            ) : null,
+            dividerTheme: isNeumorphic ? DividerThemeData(
+              color: neumorphicDarkShadow.withValues(alpha: isNeumorphicDark ? 0.55 : 0.45),
+              thickness: 1,
+              space: 1,
+            ) : null,
+            sliderTheme: isNeumorphic ? SliderThemeData(
+              activeTrackColor: neumorphicColors.accent,
+              inactiveTrackColor: neumorphicDarkShadow.withValues(alpha: 0.65),
+              thumbColor: neumorphicColors.accent,
+              overlayColor: neumorphicColors.accent.withValues(alpha: 0.12),
+              trackHeight: 4,
+            ) : null,
+            progressIndicatorTheme: isNeumorphic ? ProgressIndicatorThemeData(
+              color: neumorphicColors.accent,
+              linearTrackColor: neumorphicDarkShadow.withValues(alpha: 0.5),
+            ) : null,
+            floatingActionButtonTheme: isNeumorphic ? FloatingActionButtonThemeData(
+              backgroundColor: neumorphicBg,
+              foregroundColor: neumorphicColors.accent,
+              elevation: 6,
+              focusElevation: 7,
+              hoverElevation: 7,
+              shape: const CircleBorder(),
+            ) : null,
+            snackBarTheme: isNeumorphic ? SnackBarThemeData(
+              backgroundColor: neumorphicBg,
+              contentTextStyle: TextStyle(color: neumorphicColors.text),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              elevation: 8,
+            ) : null,
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
                 TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
