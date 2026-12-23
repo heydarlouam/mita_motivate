@@ -35,14 +35,27 @@ class _NotificationsSettingsCard extends StatefulWidget {
       _NotificationsSettingsCardState();
 }
 
-class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard> {
+class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
+    with WidgetsBindingObserver {
   late Future<bool> _permissionFuture;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _permissionFuture =
         context.read<NotificationService>().isPermissionGranted();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshPermission();
   }
 
   void _refreshPermission() {
