@@ -56,8 +56,12 @@ class MyApp extends StatelessWidget {
                 SlowMaterialPageRoute(builder: (_) => const PasswordRecoveryScreen()),
               );
             },
-            onUserChanged: (userId) =>
+            onUserChanged: (userId) async {
+              await Future.wait([
                 locator<SettingsProvider>().setUserScope(userId),
+                locator<NotificationsProvider>().setUserScope(userId),
+              ]);
+            },
           ),
         ),
         Provider<NotificationService>.value(value: locator<NotificationService>()),
