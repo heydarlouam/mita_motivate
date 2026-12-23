@@ -106,8 +106,7 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _saveAndSyncSettings(Future<void> Function() saveLocal) async {
-    await saveLocal();
+  Future<void> _syncCurrentSettings() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
     final pendingKey = '${StorageKeys.settingsSyncPending}::user_$userId';
@@ -118,6 +117,11 @@ class SettingsProvider extends ChangeNotifier {
     } catch (_) {
       // The local value remains available and marked for the next retry.
     }
+  }
+
+  Future<void> _saveAndSyncSettings(Future<void> Function() saveLocal) async {
+    await saveLocal();
+    await _syncCurrentSettings();
   }
 
   Future<void> setAppThemeMode(AppThemeMode mode) async {
@@ -167,8 +171,9 @@ class SettingsProvider extends ChangeNotifier {
     paletteId = id;
     sectionColors = {};
     notifyListeners();
-    await _saveAndSyncSettings(() => _local.savePaletteId(id));
-    await _saveAndSyncSettings(() => _local.saveSectionColors(sectionColors));
+    await _local.savePaletteId(id);
+    await _local.saveSectionColors(sectionColors);
+    await _syncCurrentSettings();
   }
 
   Color sectionColor(String section) {
@@ -186,21 +191,22 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setSectionColor(String section, Color color) async {
     sectionColors = {...sectionColors, section: color.toARGB32()};
     notifyListeners();
-    await _local.saveSectionColors(sectionColors);
+    await _saveAndSyncSettings(() => _local.saveSectionColors(sectionColors));
   }
 
   Future<void> resetSectionColor(String section) async {
     sectionColors = {...sectionColors}..remove(section);
     notifyListeners();
-    await _local.saveSectionColors(sectionColors);
+    await _saveAndSyncSettings(() => _local.saveSectionColors(sectionColors));
   }
 
   Future<void> setCustomPaletteColor(Color color) async {
     customPaletteColor = color.toARGB32();
     paletteId = "custom";
     notifyListeners();
-    await _saveAndSyncSettings(() => _local.saveCustomPaletteColor(customPaletteColor));
+    await _local.saveCustomPaletteColor(customPaletteColor);
     await _local.savePaletteId(paletteId);
+    await _syncCurrentSettings();
   }
 
   Future<void> setCustomPaletteTarget(String target) async {
