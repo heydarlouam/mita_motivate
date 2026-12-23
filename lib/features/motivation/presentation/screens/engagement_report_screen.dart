@@ -9,8 +9,6 @@ import 'package:mita_motivate/features/motivation/data/repositories/music/music_
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
-enum _ReportView { overview, trend, distribution }
-
 class EngagementReportScreen extends StatefulWidget {
   const EngagementReportScreen({super.key});
 
@@ -24,7 +22,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _items = const {};
   int _days = 30;
-  _ReportView _view = _ReportView.overview;
 
   @override
   void initState() {
@@ -109,16 +106,17 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 const SizedBox(height: 14),
                 _metricGrid(theme, uniqueItems, opened, read, dismissed, audioCompleted, favorites, reminders),
                 const SizedBox(height: 18),
-                _sectionTitle(theme, 'نمایش گزارش'),
+                _sectionTitle(theme, 'خلاصه و مقایسه تعاملات'),
                 const SizedBox(height: 10),
-                _viewSelector(),
-                const SizedBox(height: 12),
-                if (_view == _ReportView.overview)
-                  _buildOverview(theme, opened, read, dismissed, audioStarted, audioCompleted, favorites, reminders, positive)
-                else if (_view == _ReportView.trend)
-                  _buildTrend(theme, recent, now)
-                else
-                  _buildDistribution(theme, opened, read, dismissed, audioStarted, audioCompleted, favorites, reminders, topCategories, maxCategory),
+                _buildOverview(theme, opened, read, dismissed, audioStarted, audioCompleted, favorites, reminders, positive),
+                const SizedBox(height: 18),
+                _sectionTitle(theme, 'روند زمانی فعالیت'),
+                const SizedBox(height: 10),
+                _buildTrend(theme, recent, now),
+                const SizedBox(height: 18),
+                _sectionTitle(theme, 'سهم و توزیع تعاملات'),
+                const SizedBox(height: 10),
+                _buildDistribution(theme, opened, read, dismissed, audioStarted, audioCompleted, favorites, reminders, topCategories, maxCategory),
                 const SizedBox(height: 14),
                 Text(
                   'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
@@ -131,23 +129,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       ),
     );
   }
-
-  Widget _viewSelector() => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      _viewChip('خلاصه و مقایسه', _ReportView.overview, Icons.dashboard_outlined),
-      _viewChip('روند زمانی', _ReportView.trend, Icons.show_chart_rounded),
-      _viewChip('سهم تعاملات', _ReportView.distribution, Icons.donut_large_rounded),
-    ],
-  );
-
-  Widget _viewChip(String label, _ReportView view, IconData icon) => ChoiceChip(
-    avatar: Icon(icon, size: 17),
-    label: Text(label),
-    selected: _view == view,
-    onSelected: (_) => setState(() => _view = view),
-  );
 
   Widget _reportPanel(ThemeData theme, Widget child) {
     if (theme.extension<NeumorphicThemeData>() != null) {
