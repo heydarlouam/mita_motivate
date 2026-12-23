@@ -153,7 +153,11 @@ class UserActivityProvider extends ChangeNotifier {
       itemId: item.id,
       eventType: 'item_opened',
       source: 'app',
-      metadata: {'category_id': item.categoryId, 'subcategory_id': item.subcategoryId},
+      metadata: {
+        'item_title': item.title,
+        'category_id': item.categoryId,
+        'subcategory_id': item.subcategoryId,
+      },
     );
 
     final userId = _userId;
@@ -223,20 +227,28 @@ class UserActivityProvider extends ChangeNotifier {
   }
 
   /// Records the first successful play of an audio item.
-  Future<void> recordAudioStarted({required String legacyContentId}) async {
+  Future<void> recordAudioStarted({
+    required String legacyContentId,
+    required String title,
+  }) async {
     await locator<EngagementRepository>().record(
       itemId: legacyContentId,
       eventType: 'audio_started',
       source: 'audio',
+      metadata: {'item_title': title},
     );
   }
 
   /// Records audio completion independently from playback position snapshots.
-  Future<void> recordAudioCompleted({required String legacyContentId}) async {
+  Future<void> recordAudioCompleted({
+    required String legacyContentId,
+    required String title,
+  }) async {
     await locator<EngagementRepository>().record(
       itemId: legacyContentId,
       eventType: 'audio_completed',
       source: 'audio',
+      metadata: {'item_title': title},
     );
   }
 
