@@ -40,6 +40,11 @@ class MotivationProvider extends ChangeNotifier {
 
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
+  final Map<String, List<SubcategoryModel>> _subcategoryCache = {};
+  final Map<String, List<ItemEntity>> _itemsBySubcategoryCache = {};
+
+  String _itemsCacheKey(String categoryId, String subcategoryId) =>
+      '$categoryId::$subcategoryId';
 
   /// Read-only snapshot used by the home screen for its daily featured item.
   List<ItemEntity> get cachedItems => List<ItemEntity>.unmodifiable(_itemCache.values);
@@ -70,6 +75,8 @@ class MotivationProvider extends ChangeNotifier {
     categories = [];
     subcategories = [];
     items = [];
+    _subcategoryCache.clear();
+    _itemsBySubcategoryCache.clear();
     selectedItem = null;
     notifyListeners();
 
@@ -107,26 +114,10 @@ class MotivationProvider extends ChangeNotifier {
     await loadAllData();
   }
 
+  /// Loads only the top-level catalog. Subcategories and content are
+  /// fetched on demand when the user opens each level.
   Future<void> loadAllData() async {
-    print('📦 loadAllData: STARTED');
-
     await loadCategories();
-    print('📦 loadAllData: Categories loaded = ${categories.length}');
-
-    for (final category in categories) {
-      await loadSubcategories(category.id);
-      print('📦 loadAllData: Subcategories for ${category.id} = ${subcategories.length}');
-
-      // مهم: باید subcategories رو ذخیره کنی قبل از استفاده
-      final currentSubs = List<SubcategoryModel>.from(subcategories);
-
-      for (final subcategory in currentSubs) {
-        await loadItems(category.id, subcategory.id);
-        print('📦 loadAllData: Items for ${subcategory.id} = ${items.length}');
-      }
-    }
-
-    print('📦 loadAllData: FINISHED. Cache size = ${_itemCache.length}');
   }
 
 
@@ -145,26 +136,45 @@ class MotivationProvider extends ChangeNotifier {
 
   Future<void> loadSubcategories(String categoryId) async {
     await _guard(() async {
-      subcategories = await _subcategoryRepo.getSubcategoriesByCategoryId(categoryId);
+      final cached = _subcategoryCache[categoryId];
+      if (cached != null) {
+        subcategories = cached;
+        return;
+      }
+
+      final result = await _subcategoryRepo.getSubcategoriesByCategoryId(categoryId);
+      _subcategoryCache[categoryId] = result;
+      subcategories = result;
     });
   }
 
   Future<void> loadItems(String categoryId, String subcategoryId) async {
     await _guard(() async {
+      final key = _itemsCacheKey(categoryId, subcategoryId);
+      final cached = _itemsBySubcategoryCache[key];
+      if (cached != null) {
+        items = cached;
+        return;
+      }
+
+      late final List<ItemEntity> result;
       switch (categoryId) {
         case 'quotes':
-          items = await _quoteRepo.getQuotesBySubcategory(subcategoryId);
+          result = await _quoteRepo.getQuotesBySubcategory(subcategoryId);
           break;
         case 'music':
-          items = await _musicRepo.getMusicBySubcategory(subcategoryId);
+          result = await _musicRepo.getMusicBySubcategory(subcategoryId);
           break;
         case 'mantra':
-          items = await _mantraRepo.getMantrasBySubcategory(subcategoryId);
+          result = await _mantraRepo.getMantrasBySubcategory(subcategoryId);
           break;
         default:
-          items = [];
+          result = <ItemEntity>[];
       }
-      for (final it in items) {
+
+      items = result;
+      _itemsBySubcategoryCache[key] = result;
+      for (final it in result) {
         _cacheItem(it);
       }
     });
