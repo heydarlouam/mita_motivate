@@ -274,6 +274,10 @@ class EngagementRepository {
     return next;
   }
 
+  Future<void> dispose() async {
+    await _authSubscription.cancel();
+  }
+
   String? _userIdFromScope(String scope) {
     if (!scope.startsWith('user:')) return null;
     final value = scope.substring('user:'.length);
