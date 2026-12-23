@@ -635,14 +635,6 @@ class NotificationService {
           matchDateTimeComponents: DateTimeComponents.time,
           payload: payload,
         );
-        await engagementRepository.recordForScope(
-          ownerScope: ownerScope,
-          itemId: itemId,
-          eventType: 'notification_scheduled',
-          source: 'notification',
-          notificationId: id.toString(),
-          metadata: {'config_id': c.id, 'repeat': 'daily'},
-        );
       } on PlatformException catch (e) {
         debugPrint("zonedSchedule(daily) failed: ${e.code} ${e.message}");
       }
@@ -663,14 +655,6 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload,
-        );
-        await engagementRepository.recordForScope(
-          ownerScope: ownerScope,
-          itemId: itemId,
-          eventType: 'notification_scheduled',
-          source: 'notification',
-          notificationId: wId.toString(),
-          metadata: {'config_id': c.id, 'repeat': 'weekly', 'weekday': wd},
         );
       } on PlatformException catch (e) {
         debugPrint("zonedSchedule(weekly) failed: ${e.code} ${e.message}");
