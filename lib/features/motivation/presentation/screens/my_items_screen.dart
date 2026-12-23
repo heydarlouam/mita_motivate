@@ -141,7 +141,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
           title: const Text('ردپای من'),
           actions: [
             IconButton(
-              tooltip: 'گزارش تعامل',
+              tooltip: 'گزارش ردپا',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EngagementReportScreen())),
               icon: const Icon(Icons.analytics_outlined),
             ),
