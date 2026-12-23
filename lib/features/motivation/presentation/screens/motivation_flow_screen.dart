@@ -1,7 +1,6 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
-import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
 import "package:mita_motivate/features/motivation/data/models/music_item_model.dart";
@@ -667,7 +666,7 @@ class _CollectionItemTile extends StatelessWidget {
           ),
         ],
       ],
-    );;
+    );
     if (theme.extension<NeumorphicThemeData>() != null) {
       return NeumorphicSurface(
         onTap: onTap,
