@@ -429,6 +429,18 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   String _playbackPendingKey(String userId) =>
       '${StorageKeys.playbackSyncPending}::user_$userId';
 
+  String _playbackPendingItemsKey(String userId) =>
+      '${StorageKeys.playbackPendingItems}::user_$userId';
+
+  Future<void> _queuePlaybackItem(String userId, String legacyId) async {
+    final key = _playbackPendingItemsKey(userId);
+    final pending = _storage.getStringList(key);
+    if (!pending.contains(legacyId)) {
+      await _storage.setStringList(key, [...pending, legacyId]);
+    }
+    await _storage.setBool(_playbackPendingKey(userId), true);
+  }
+
   int _readLocalDailyGoal(String? userId) {
     final value = _storage.getInt(_dailyGoalLocalKey(userId));
     return value != null && value >= 1 && value <= 20
@@ -467,7 +479,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     };
     await _storage.setString(_playbackLocalKey(userId), jsonEncode(values));
     if (markPending && userId != null) {
-      await _storage.setBool(_playbackPendingKey(userId), true);
+      await _queuePlaybackItem(userId, legacyId);
     }
   }
 
@@ -534,7 +546,11 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
           _playbackLocalKey(userId),
           jsonEncode(accountValues),
         );
-        await _storage.setBool(_playbackPendingKey(userId), true);
+        for (final legacyId in guestValues.keys) {
+          if (accountValues.containsKey(legacyId)) {
+            await _queuePlaybackItem(userId, legacyId);
+          }
+        }
       }
       await _storage.remove(_playbackLocalKey(null));
     } catch (_) {
@@ -545,11 +561,14 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _syncPendingPlayback(String userId) async {
     if (!(_storage.getBool(_playbackPendingKey(userId)) ?? false)) return;
     final values = _readLocalPlayback(userId);
-    for (final entry in values.entries) {
+    final pendingKey = _playbackPendingItemsKey(userId);
+    final pendingIds = _storage.getStringList(pendingKey);
+    for (final legacyId in pendingIds) {
       if (_userId != userId) return;
-      final contentId = await _resolveAudioContentId(entry.key);
+      final value = values[legacyId];
+      if (value == null) continue;
+      final contentId = await _resolveAudioContentId(legacyId);
       if (contentId == null) return;
-      final value = entry.value;
       await _client.from('playback_history').upsert({
         'user_id': userId,
         'content_item_id': contentId,
@@ -558,8 +577,14 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         'last_played_at': value['last_played_at']?.toString() ??
             DateTime.now().toUtc().toIso8601String(),
       }, onConflict: 'user_id,content_item_id');
+      final remaining = _storage.getStringList(pendingKey)
+        ..remove(legacyId);
+      await _storage.setStringList(pendingKey, remaining);
     }
-    if (_userId == userId) await _storage.remove(_playbackPendingKey(userId));
+    if (_userId == userId) {
+      await _storage.remove(pendingKey);
+      await _storage.remove(_playbackPendingKey(userId));
+    }
   }
 
   @override
