@@ -105,7 +105,13 @@ class MainActivity : FlutterActivity() {
                             .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
                             .putBoolean(NOTIFICATION_PERMISSION_REQUESTED_KEY, false)
                             .apply()
-                        result.success(true)
+                        if (androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+                            result.success(true)
+                        } else {
+                            val opened = openNotificationSettingsSafely(null)
+                            if (opened) result.success(false)
+                            else result.error("notification_settings_unavailable", "Unable to open notification settings.", null)
+                        }
                     } else if (pendingNotificationPermissionResult != null) {
                         result.error("permission_request_in_progress", "A notification permission request is already active.", null)
                     } else if (isNotificationPermissionPermanentlyDenied()) {
@@ -122,12 +128,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "shouldOpenNotificationSettings" -> {
                     result.success(
-                        if (Build.VERSION.SDK_INT >= 33) {
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-                                isNotificationPermissionPermanentlyDenied()
-                        } else {
-                            !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()
-                        }
+                        !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled() ||
+                            (Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                                isNotificationPermissionPermanentlyDenied())
                     )
                 }
                 "isIgnoringBatteryOptimizations" -> {
