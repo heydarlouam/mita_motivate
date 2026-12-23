@@ -113,26 +113,65 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
+                "openNotificationSettings" -> {
+                    val channelId = call.argument<String>("channelId")
+                    try {
+                        val notificationSettings = if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !channelId.isNullOrBlank()
+                        ) {
+                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+                            }
+                        } else {
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                putExtra("app_package", packageName)
+                                putExtra("app_uid", applicationInfo.uid)
+                            }
+                        }
+                        notificationSettings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(notificationSettings)
+                        result.success(null)
+                    } catch (notificationSettingsError: Exception) {
+                        try {
+                            val appDetails = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:$packageName")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(appDetails)
+                            result.success(null)
+                        } catch (appSettingsError: Exception) {
+                            result.error("notification_settings_unavailable", appSettingsError.message, null)
+                        }
+                    }
+                }
                 "openAppBatterySettings" -> {
                     try {
                         val batteryDetails = Intent(
                             "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL",
                             Uri.parse("package:$packageName")
-                        )
-                        batteryDetails.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         startActivity(batteryDetails)
                         result.success(null)
                     } catch (batterySettingsError: Exception) {
                         try {
-                            val appDetails = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:$packageName")
-                            )
-                            appDetails.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(appDetails)
+                            val batteryOptimizationSettings = Intent(
+                                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(batteryOptimizationSettings)
                             result.success(null)
-                        } catch (appSettingsError: Exception) {
-                            result.error("battery_settings_unavailable", appSettingsError.message, null)
+                        } catch (optimizationSettingsError: Exception) {
+                            try {
+                                val appDetails = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:$packageName")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(appDetails)
+                                result.success(null)
+                            } catch (appSettingsError: Exception) {
+                                result.error("battery_settings_unavailable", appSettingsError.message, null)
+                            }
                         }
                     }
                 }
