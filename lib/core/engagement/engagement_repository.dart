@@ -95,7 +95,9 @@ class EngagementRepository {
 
     final userId = _userIdFromScope(ownerScope);
     if (userId != null && _client.auth.currentUser?.id == userId) {
-      await _syncScope(userId);
+      // Persist locally first; network synchronization must not delay a tap,
+      // notification action, favorite change or audio control.
+      unawaited(_syncScope(userId));
     }
   }
 
