@@ -50,7 +50,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     });
   }
 
-  Future<void> _openManager() async {
+  static Future<void> showPermissionManager(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -58,6 +58,10 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
       showDragHandle: true,
       builder: (_) => const _PermissionManagerSheet(),
     );
+  }
+
+  Future<void> _openManager() async {
+    await showPermissionManager(context);
     await _refresh();
   }
 
