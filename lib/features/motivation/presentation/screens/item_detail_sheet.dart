@@ -881,6 +881,20 @@ class _IconPillButton extends StatelessWidget {
 
     final bg = isDark ? cs.onSurface.withOpacity(0.10) : cs.onSurface.withOpacity(0.06);
 
+    if (Theme.of(context).extension<NeumorphicThemeData>() != null) {
+      return Tooltip(
+        message: tooltip,
+        child: NeumorphicSurface(
+          shape: BoxShape.circle,
+          radius: 999,
+          depth: 5,
+          padding: const EdgeInsets.all(10),
+          onTap: onTap,
+          child: Icon(icon, size: 20, color: iconColor ?? cs.onSurfaceVariant),
+        ),
+      );
+    }
+
     return Tooltip(
       message: tooltip,
       child: Material(
@@ -910,6 +924,21 @@ class _ContentCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     final bg = isDark ? cs.onSurface.withOpacity(0.08) : cs.onSurface.withOpacity(0.04);
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 18,
+        depth: 7,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            text,
+            style: theme.textTheme.bodyLarge?.copyWith(fontSize: 18, height: 1.7),
+          ),
+        ),
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(
