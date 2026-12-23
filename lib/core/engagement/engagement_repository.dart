@@ -312,6 +312,9 @@ class EngagementRepository {
         ownerScope: ownerScope,
         occurredAt: DateTime.now().toUtc(),
         notificationId: notificationId?.toString(),
+        metadata: {
+          if (decoded['itemTitle'] != null) 'item_title': decoded['itemTitle'].toString(),
+        },
       ));
       if (events.length > _maxLocalEvents) {
         events.removeRange(0, events.length - _maxLocalEvents);
