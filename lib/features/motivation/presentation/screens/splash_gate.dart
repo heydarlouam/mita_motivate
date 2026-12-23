@@ -4,6 +4,8 @@ import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 
 import "package:mita_motivate/core/storage/app_storage.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/settings_provider.dart";
+import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import 'package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart';
 import "package:mita_motivate/features/motivation/presentation/screens/notifications_onboarding_screen.dart";
 import "package:provider/provider.dart";
@@ -42,20 +44,22 @@ class _SplashGateState extends State<SplashGate> {
     final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
 
     await notif.ensureInitialized();
-    _seenOnboarding = appLaunchDS.loadOnboardingSeen();
 
+    // Apply the correct guest/account personalization before the first screen.
+    final userId = context.read<AuthProvider>().user?.id;
+    await locator<SettingsProvider>().setUserScope(userId);
+
+    _seenOnboarding = appLaunchDS.loadOnboardingSeen();
     print('📱 Onboarding seen: $_seenOnboarding');
 
-    if (_seenOnboarding && mounted) {
-      print('📦 Loading all data...');
-      final motivationProvider = locator<MotivationProvider>();
+    // Catalog content must also be available on the very first guest launch.
+    print('📦 Loading all data...');
+    final motivationProvider = locator<MotivationProvider>();
+    await motivationProvider.loadAllData();
+    print('📦 Data loading completed. Cache size: ${motivationProvider.getCacheSize()}');
 
-      // بارگذاری همه دیتاها
-      await motivationProvider.loadAllData();
-
-      print('📦 Data loading completed. Cache size: ${motivationProvider.getCacheSize()}');
-
-      // بعد از بارگذاری دیتا، نوتیفیکیشن‌ها رو ری‌شکلول کن
+    // Only schedule reminders when the OS currently allows notifications.
+    if (await notif.isPermissionGranted()) {
       print('🔔 Rescheduling notifications...');
       final notificationsProvider = locator<NotificationsProvider>();
       await notificationsProvider.reschedule();
