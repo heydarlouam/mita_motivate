@@ -207,6 +207,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         // background session after persisting the exact playback position.
         if (!mounted) await _releasePlayerResources();
       } else {
+        final isFirstPlay = !_hasPlayed;
         _hasPlayed = true;
         if (_completed) {
           await _player.seek(Duration.zero);
@@ -223,6 +224,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           _resumeAppliedOnPlay = true;
         }
         await _player.play();
+        if (isFirstPlay) {
+          await widget.activityProvider.recordAudioStarted(
+            legacyContentId: widget.item.id,
+          );
+        }
         await widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
           title: widget.item.title,
