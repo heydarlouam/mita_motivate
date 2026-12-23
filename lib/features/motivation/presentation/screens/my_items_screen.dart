@@ -226,6 +226,9 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
 
   Widget _itemCard(ThemeData theme, ColorScheme colors, _ItemGroup group) {
     final item = group.item;
+    final storedTitle = group.events
+        .map((event) => event.metadata['item_title']?.toString())
+        .firstWhere((value) => value != null && value.isNotEmpty, orElse: () => null);
     final counts = <String, int>{
       'بازکردن': group.events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
       'خواندم': group.count('notification_marked_read'),
@@ -252,7 +255,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(item?.title ?? 'محتوای در دسترس نیست', maxLines: 2, overflow: TextOverflow.ellipsis,
+              Text(item?.title ?? storedTitle ?? 'محتوای در دسترس نیست', maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
               Text(_eventLabel(group.latest.eventType) + ' · ' + _dateLabel(group.latest.occurredAt),
