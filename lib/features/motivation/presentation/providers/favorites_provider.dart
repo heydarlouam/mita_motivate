@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
@@ -154,6 +155,7 @@ class FavoritesProvider extends ChangeNotifier {
 
   Future<void> toggle(ItemEntity item) async {
     await _guard(() async {
+      final wasFavorite = _ids.contains(item.id);
       final user = _client.auth.currentUser;
       if (user == null) {
         if (_ids.contains(item.id)) {
@@ -165,6 +167,11 @@ class FavoritesProvider extends ChangeNotifier {
         }
         await _local.saveIds(_ids.toList());
         await _hydrateMissing();
+        await locator<EngagementRepository>().record(
+          itemId: item.id,
+          eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
+          source: 'app',
+        );
         return;
       }
 
@@ -189,17 +196,30 @@ class FavoritesProvider extends ChangeNotifier {
         _ids.add(item.id);
         _cache[item.id] = item;
       }
+      await locator<EngagementRepository>().record(
+        itemId: item.id,
+        eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
+        source: 'app',
+      );
     });
   }
 
   Future<void> remove(String itemId) async {
     await _guard(() async {
+      final wasFavorite = _ids.contains(itemId);
       final user = _client.auth.currentUser;
       if (user == null) {
         if (!_ids.contains(itemId)) return;
         _ids.remove(itemId);
         _cache.remove(itemId);
         await _local.saveIds(_ids.toList());
+        if (wasFavorite) {
+          await locator<EngagementRepository>().record(
+            itemId: itemId,
+            eventType: 'item_unfavorited',
+            source: 'app',
+          );
+        }
         return;
       }
 
@@ -213,6 +233,13 @@ class FavoritesProvider extends ChangeNotifier {
       }
       _ids.remove(itemId);
       _cache.remove(itemId);
+      if (wasFavorite) {
+        await locator<EngagementRepository>().record(
+          itemId: itemId,
+          eventType: 'item_unfavorited',
+          source: 'app',
+        );
+      }
     });
   }
 
