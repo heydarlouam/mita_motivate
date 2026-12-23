@@ -750,7 +750,7 @@ class _JourneyCard extends StatelessWidget {
               Expanded(child: _Metric(value: activity.xpTotal.toString(), label: "امتیاز رشد XP")),
               const SizedBox(width: 8),
               Expanded(
-                child: FilledButton.tonalIcon(
+                child: NeumorphicIconActionButton(tonal: true, 
                   onPressed: () => Navigator.push(
                     context,
                     SlowMaterialPageRoute(builder: (_) => const GrowthJourneyScreen()),
