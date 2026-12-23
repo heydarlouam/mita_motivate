@@ -2,6 +2,7 @@
 
 
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
 
 import "../providers/settings_provider.dart";
@@ -173,7 +174,7 @@ class _PersonalizationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Card(
+    return NeumorphicCard(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -358,7 +359,7 @@ class _MotionSettingsCard extends StatelessWidget {
     final value = settings.motionSlowdown;
     final scheme = Theme.of(context).colorScheme;
 
-    return Card(
+    return NeumorphicCard(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
         child: Column(
@@ -451,7 +452,7 @@ class _ColorPaletteSettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<SettingsProvider>();
     final cs = Theme.of(context).colorScheme;
-    return Card(
+    return NeumorphicCard(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
