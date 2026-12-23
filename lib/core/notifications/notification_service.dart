@@ -235,10 +235,22 @@ class NotificationService {
   Future<bool> requestPermission() async {
     await ensureInitialized();
     if (_isAndroid) {
-      // Use permission_handler for the runtime prompt and its real OS status.
-      // This also keeps the request/retry flow consistent with iOS.
-      final status = await ph.Permission.notification.request();
-      return status.isGranted || status.isProvisional;
+      // Request POST_NOTIFICATIONS directly from MainActivity. This avoids
+      // permission_handler treating a previous denial as permanently denied
+      // and skipping a new Android runtime permission request.
+      try {
+        return await _batteryChannel.invokeMethod<bool>(
+              'requestNotificationPermission',
+            ) ??
+            false;
+      } on PlatformException catch (error) {
+        debugPrint('Notification permission request failed: ${error.code}');
+        return false;
+      } on MissingPluginException {
+        // Keep a plugin fallback for test hosts or older native builds.
+        final status = await ph.Permission.notification.request();
+        return status.isGranted || status.isProvisional;
+      }
     }
     if (_isIOS) {
       final status = await ph.Permission.notification.request();
