@@ -306,7 +306,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                     await context.read<NotificationsProvider>().addConfig(created);
 
                     await context.read<NotificationsProvider>().toggleScheduleItem(
-                      widget.itemId: widget.itemId,
+                      itemId: widget.itemId,
                       configId: created.id,
                     );
 
@@ -341,7 +341,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                           final ok = await _ensureNotifPermission(context);
                           if (!ok) return;
                           await context.read<NotificationsProvider>().toggleScheduleItem(
-                            widget.itemId: widget.itemId,
+                            itemId: widget.itemId,
                             configId: c.id,
                           );
                         },
@@ -378,7 +378,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                                   final ok = await _ensureNotifPermission(context);
                                   if (!ok) return;
                                   await context.read<NotificationsProvider>().toggleScheduleItem(
-                                    widget.itemId: widget.itemId,
+                                    itemId: widget.itemId,
                                     configId: c.id,
                                   );
                                 },
