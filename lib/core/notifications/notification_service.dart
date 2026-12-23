@@ -1,8 +1,8 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
@@ -23,6 +23,9 @@ class NotificationService {
   static const String channelId = "mita_reminders_v2";
   static const String channelName = "یادآوری‌ها";
   static const String channelDesc = "یادآوری‌های برنامه‌ریزی‌شده توسط کاربر";
+
+  bool get _isAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   bool _initialized = false;
   String? _pendingItemId;
@@ -202,13 +205,13 @@ class NotificationService {
 
   Future<bool> isPermissionGranted() async {
     await ensureInitialized();
-    if (Platform.isAndroid) {
+    if (_isAndroid) {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       final enabled = await android?.areNotificationsEnabled();
       return enabled ?? false;
     }
-    if (Platform.isIOS) {
+    if (_isIOS) {
       final status = await ph.Permission.notification.status;
       return status.isGranted || status.isProvisional;
     }
@@ -217,13 +220,13 @@ class NotificationService {
 
   Future<bool> requestPermission() async {
     await ensureInitialized();
-    if (Platform.isAndroid) {
+    if (_isAndroid) {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       final ok = await android?.requestNotificationsPermission();
       return ok ?? false;
     }
-    if (Platform.isIOS) {
+    if (_isIOS) {
       final status = await ph.Permission.notification.request();
       return status.isGranted || status.isProvisional;
     }
@@ -233,13 +236,13 @@ class NotificationService {
   /// Android-only special access. This is optional: users can keep reminders
   /// enabled without granting battery-optimization exemption.
   Future<bool> isBatteryOptimizationExempt() async {
-    if (!Platform.isAndroid) return true;
+    if (!_isAndroid) return true;
     final status = await ph.Permission.ignoreBatteryOptimizations.status;
     return status.isGranted;
   }
 
   Future<bool> requestBatteryOptimizationExemption() async {
-    if (!Platform.isAndroid) return true;
+    if (!_isAndroid) return true;
     final status = await ph.Permission.ignoreBatteryOptimizations.request();
     return status.isGranted;
   }
