@@ -111,16 +111,37 @@ class _BatteryOptimizationStatusCardState
   }
 }
 
-class _NotificationsSettingsCard extends StatelessWidget {
+class _NotificationsSettingsCard extends StatefulWidget {
   const _NotificationsSettingsCard();
+
+  @override
+  State<_NotificationsSettingsCard> createState() =>
+      _NotificationsSettingsCardState();
+}
+
+class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard> {
+  late Future<bool> _permissionFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _permissionFuture =
+        context.read<NotificationService>().isPermissionGranted();
+  }
+
+  void _refreshPermission() {
+    setState(() {
+      _permissionFuture =
+          context.read<NotificationService>().isPermissionGranted();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final np = context.watch<NotificationsProvider>();
-    final notif = context.read<NotificationService>();
 
     return FutureBuilder<bool>(
-      future: notif.isPermissionGranted(),
+      future: _permissionFuture,
       builder: (ctx, snap) {
         final granted = snap.data ?? false;
 
@@ -137,15 +158,17 @@ class _NotificationsSettingsCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-
               if (!granted) ...[
                 NeumorphicIconActionButton(
                   icon: const Icon(Icons.lock_open),
                   label: const Text("فعال‌سازی اعلان‌ها"),
                   onPressed: () async {
                     final ok = await _ensureNotifPermission(context);
+                    if (!mounted) return;
+                    _refreshPermission();
                     if (!ok) return;
-                    if (!context.mounted) return;
+                    await context.read<NotificationsProvider>().reschedule();
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text("اعلان‌ها فعال شد ✅"),
@@ -163,12 +186,10 @@ class _NotificationsSettingsCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
               ],
-
               if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
                 const SizedBox(height: 12),
                 const _BatteryOptimizationStatusCard(),
               ],
-
               Row(
                 children: [
                   Expanded(
@@ -177,20 +198,20 @@ class _NotificationsSettingsCard extends StatelessWidget {
                       label: const Text("ساخت کانفیگ"),
                       onPressed: () async {
                         final ok = await _ensureNotifPermission(context);
-                        if (!ok) return;
-
-                        final created = await _showConfigEditor(context, initial: null);
-                        if (created == null) return;
-
-                        await context.read<NotificationsProvider>().addConfig(created);
+                        if (!ok || !mounted) return;
+                        _refreshPermission();
+                        final created =
+                            await _showConfigEditor(context, initial: null);
+                        if (created == null || !mounted) return;
+                        await context
+                            .read<NotificationsProvider>()
+                            .addConfig(created);
                       },
                     ),
                   ),
                 ],
               ),
-
               const SizedBox(height: 12),
-
               if (np.configs.isEmpty) ...[
                 const Text("هنوز کانفیگی ساخته نشده."),
               ] else ...[
