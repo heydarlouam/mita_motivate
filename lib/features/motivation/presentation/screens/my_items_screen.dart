@@ -47,21 +47,24 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     try {
       final engagement = locator<EngagementRepository>();
       await engagement.syncPendingForCurrentUser();
-      final results = await Future.wait<dynamic>([
-        engagement.loadEventsForCurrentUser(),
-        locator<QuoteRepository>().getAllQuotes(),
-        locator<MusicRepository>().getAllMusic(),
-        locator<MantraRepository>().getAllMantras(),
-      ]);
-      final items = <ItemEntity>[
-        ...(results[1] as List).cast<ItemEntity>(),
-        ...(results[2] as List).cast<ItemEntity>(),
-        ...(results[3] as List).cast<ItemEntity>(),
-      ];
+      final events = await engagement.loadEventsForCurrentUser();
+      final items = <ItemEntity>[];
+      // The journal is local-first: catalog hydration is optional so guests
+      // can still inspect their history while offline.
+      try {
+        final catalog = await Future.wait<dynamic>([
+          locator<QuoteRepository>().getAllQuotes(),
+          locator<MusicRepository>().getAllMusic(),
+          locator<MantraRepository>().getAllMantras(),
+        ]);
+        items
+          ..addAll((catalog[0] as List).cast<ItemEntity>())
+          ..addAll((catalog[1] as List).cast<ItemEntity>())
+          ..addAll((catalog[2] as List).cast<ItemEntity>());
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
-        _events = (results[0] as List<EngagementEvent>)
-          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+        _events = events..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         _itemsById = {for (final item in items) item.id: item};
         _loading = false;
       });
