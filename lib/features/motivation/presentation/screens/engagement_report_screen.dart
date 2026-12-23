@@ -164,7 +164,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       (items.toString(), 'آیتم یکتا'),
       (opened.toString(), 'بازکردن'),
       (read.toString(), 'خواندم'),
-      (dismissed.toString(), 'بستن اعلان'),
+      (dismissed.toString(), 'دکمه بستن اعلان'),
       (audio.toString(), 'تکمیل صوت'),
       (favorites.toString(), 'ذخیره علاقه‌مندی'),
       (reminders.toString(), 'فعال‌سازی یادآوری'),
