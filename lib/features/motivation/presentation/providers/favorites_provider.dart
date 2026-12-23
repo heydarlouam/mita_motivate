@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
@@ -12,7 +13,7 @@ import 'package:mita_motivate/features/motivation/data/repositories/music/music_
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class FavoritesProvider extends ChangeNotifier {
+class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
   late final FavoritesLocalDataSource _local;
   late final QuoteRepository _quoteRepo;
   late final MusicRepository _musicRepo;
@@ -34,6 +35,7 @@ class FavoritesProvider extends ChangeNotifier {
     _quoteRepo = locator<QuoteRepository>();
     _musicRepo = locator<MusicRepository>();
     _mantraRepo = locator<MantraRepository>();
+    WidgetsBinding.instance.addObserver(this);
 
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       unawaited(_syncForCurrentAccount());
@@ -398,7 +400,16 @@ class FavoritesProvider extends ChangeNotifier {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _client.auth.currentUser != null) {
+      unawaited(_syncForCurrentAccount(notifyState: false));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _authSubscription.cancel();
     super.dispose();
   }
