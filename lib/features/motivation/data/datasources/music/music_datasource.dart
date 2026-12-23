@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class MusicDataSource {
   Future<List<MusicItemModel>> getAll();
+  Future<List<MusicItemModel>> getForRecommendations();
   Future<MusicItemModel?> getById(String id);
   Future<List<MusicItemModel>> getBySubcategoryId(String subcategoryId);
   Future<void> clearCache();
@@ -12,14 +13,19 @@ class MusicDataSourceImpl implements MusicDataSource {
   final SupabaseClient _client = Supabase.instance.client;
   List<MusicItemModel>? _cache;
 
-  Future<List<MusicItemModel>> _fetch({String? subcategoryId}) async {
+  Future<List<MusicItemModel>> _fetch({
+    String? subcategoryId,
+    bool includeAudioAssets = true,
+  }) async {
+    final selection = includeAudioAssets
+        ? 'legacy_key, id, title, body, description, icon_key, metadata, '
+            'categories!inner(slug), subcategories!inner(slug), '
+            'audio_assets(bucket_id, object_path, mime_type, duration_seconds)'
+        : 'legacy_key, id, title, body, description, icon_key, metadata, '
+            'categories!inner(slug), subcategories!inner(slug)';
     var query = _client
         .from('content_items')
-        .select(
-          'legacy_key, id, title, body, description, icon_key, metadata, '
-          'categories!inner(slug), subcategories!inner(slug), '
-          'audio_assets(bucket_id, object_path, mime_type, duration_seconds)',
-        )
+        .select(selection)
         .eq('content_type', 'audio')
         .eq('is_published', true)
         .eq('categories.slug', 'music');
@@ -37,7 +43,7 @@ class MusicDataSourceImpl implements MusicDataSource {
       final subcategory = row['subcategories'] as Map<String, dynamic>;
       final metadata = (row['metadata'] as Map?)?.cast<String, dynamic>() ?? {};
 
-      final rawAssets = row['audio_assets'];
+      final rawAssets = includeAudioAssets ? row['audio_assets'] : null;
       Map<String, dynamic>? audioAsset;
       if (rawAssets is List && rawAssets.isNotEmpty) {
         audioAsset = (rawAssets.first as Map).cast<String, dynamic>();
@@ -46,7 +52,7 @@ class MusicDataSourceImpl implements MusicDataSource {
       }
 
       String? source;
-      if (audioAsset != null) {
+      if (includeAudioAssets && audioAsset != null) {
         final bucketId = audioAsset['bucket_id']?.toString() ?? 'private-audio';
         final objectPath = audioAsset['object_path']?.toString();
         if (objectPath != null && objectPath.isNotEmpty) {
@@ -88,6 +94,10 @@ class MusicDataSourceImpl implements MusicDataSource {
     _cache ??= await _fetch();
     return _cache!;
   }
+
+  @override
+  Future<List<MusicItemModel>> getForRecommendations() =>
+      _fetch(includeAudioAssets: false);
 
   @override
   Future<MusicItemModel?> getById(String id) async {
