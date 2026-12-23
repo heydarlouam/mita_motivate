@@ -1,5 +1,6 @@
 import "package:flutter/foundation.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
+import "package:mita_motivate/core/engagement/engagement_repository.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart";
@@ -179,6 +180,7 @@ class NotificationsProvider extends ChangeNotifier {
     if (enabled && !await _notif.isPermissionGranted()) return;
 
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
+    final wasEnabled = idx >= 0 && rules[idx].enabled;
     final nextRule = ScheduledItemRule(
       itemId: itemId,
       configId: configId,
@@ -190,6 +192,14 @@ class NotificationsProvider extends ChangeNotifier {
       if (idx >= 0) ...rules.skip(idx + 1),
     ];
     await _local.saveRules(rules);
+    if (enabled && !wasEnabled) {
+      await locator<EngagementRepository>().record(
+        itemId: itemId,
+        eventType: 'notification_scheduled',
+        source: 'notification',
+        metadata: {'config_id': configId},
+      );
+    }
     await _reschedule();
     notifyListeners();
   }
@@ -202,7 +212,8 @@ class NotificationsProvider extends ChangeNotifier {
     required String configId,
   }) async {
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
-    final nextEnabled = idx < 0 ? true : !rules[idx].enabled;
+    final wasEnabled = idx >= 0 && rules[idx].enabled;
+    final nextEnabled = !wasEnabled;
     if (nextEnabled && !await _notif.isPermissionGranted()) return;
 
     if (idx >= 0) {
@@ -216,6 +227,14 @@ class NotificationsProvider extends ChangeNotifier {
     }
 
     await _local.saveRules(rules);
+    if (nextEnabled) {
+      await locator<EngagementRepository>().record(
+        itemId: itemId,
+        eventType: 'notification_scheduled',
+        source: 'notification',
+        metadata: {'config_id': configId},
+      );
+    }
     await _reschedule();
     notifyListeners();
   }
