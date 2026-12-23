@@ -34,29 +34,35 @@ class NeumorphicSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
     if (neumorphic == null) {
-      return Container(
-        width: width,
-        height: height,
-        margin: margin,
-        padding: padding,
-        clipBehavior: clipBehavior,
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: shape == BoxShape.circle ? null : BorderRadius.circular(radius),
-          shape: shape,
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: width,
+          height: height,
+          margin: margin,
+          padding: padding,
+          clipBehavior: clipBehavior,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: shape == BoxShape.circle ? null : BorderRadius.circular(radius),
+            shape: shape,
+          ),
+          child: child,
         ),
-        child: child,
       );
     }
 
-    return Padding(
-      padding: margin ?? EdgeInsets.zero,
-      child: FlutterNeumorphism(
-        width: width,
-        height: height,
-        padding: padding,
-        onTap: onTap,
-        style: NeumorphismStyle(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: margin ?? EdgeInsets.zero,
+        child: FlutterNeumorphism(
+          width: width,
+          height: height,
+          padding: padding,
+          style: NeumorphismStyle(
           color: neumorphic.background,
           borderRadius: radius,
           depth: depth,
@@ -65,9 +71,10 @@ class NeumorphicSurface extends StatelessWidget {
           lightShadow: neumorphic.lightShadow,
           darkShadow: neumorphic.darkShadow,
         ),
-        child: ClipRRect(
-          borderRadius: shape == BoxShape.circle ? BorderRadius.circular(999) : BorderRadius.circular(radius),
-          child: child,
+          child: ClipRRect(
+            borderRadius: shape == BoxShape.circle ? BorderRadius.circular(999) : BorderRadius.circular(radius),
+            child: child,
+          ),
         ),
       ),
     );
