@@ -52,6 +52,9 @@ class _SplashGateState extends State<SplashGate> {
     _seenOnboarding = appLaunchDS.loadOnboardingSeen();
     print('📱 Onboarding seen: $_seenOnboarding');
 
+    // Reveal the home skeleton while the top-level categories are loading.
+    if (mounted) setState(() => _ready = true);
+
     // Load only top-level categories at startup. Deeper catalog levels are lazy-loaded.
     print('📦 Loading categories...');
     final motivationProvider = locator<MotivationProvider>();
@@ -66,7 +69,6 @@ class _SplashGateState extends State<SplashGate> {
     }
 
     if (mounted) {
-      setState(() => _ready = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) notif.openPendingNotification();
       });
