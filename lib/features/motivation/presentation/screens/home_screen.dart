@@ -12,7 +12,7 @@ import "package:mita_motivate/features/motivation/presentation/providers/motivat
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/personalized_recommendation.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
-import "package:mita_motivate/features/motivation/presentation/screens/my_items_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/footprint_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/notifications_settings_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/growth_journey_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
@@ -112,11 +112,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 10),
                 _HomeQuickAction(
-                  icon: Icons.library_books_outlined,
-                  label: "آیتم‌های من",
+                  icon: Icons.route_rounded,
+                  label: "رد پای تو در میتا",
                   onTap: () => Navigator.push(
                     context,
-                    SlowMaterialPageRoute(builder: (_) => const MyItemsScreen()),
+                    SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
                   ),
                 ),
                 const SizedBox(height: 10),
