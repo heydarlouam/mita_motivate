@@ -28,6 +28,9 @@ class SharedPrefsStorage implements AppStorage {
   @override
   Future<void> remove(String key) => prefs.remove(key);
 
+  @override
+  Future<void> reload() => prefs.reload();
+
   // ذخیره List<String> به صورت JSON (برای کنترل بهتر و versioning)
   @override
   Future<void> setStringList(String key, List<String> values) async {
