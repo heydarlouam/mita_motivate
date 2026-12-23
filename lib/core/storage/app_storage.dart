@@ -44,5 +44,6 @@ class StorageKeys {
   static const dailyGoalSyncPending = "activity_daily_goal_sync_pending_v1";
   static const playbackCache = "activity_playback_cache_v1";
   static const playbackSyncPending = "activity_playback_sync_pending_v1";
+  static const playbackPendingItems = "activity_playback_pending_items_v1";
 
 }
