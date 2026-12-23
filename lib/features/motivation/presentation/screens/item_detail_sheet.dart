@@ -553,10 +553,16 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
           top: 8,
           bottom: 16 + MediaQuery.of(context).viewInsets.bottom,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.85,
+          ),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
             Text(
               widget.initial == null ? "ساخت کانفیگ اعلان" : "ویرایش کانفیگ اعلان",
               style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
@@ -692,7 +698,9 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
                 ),
               ],
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
