@@ -205,6 +205,7 @@ class NotificationService {
         notificationId: response.id?.toString(),
         metadata: {
           if (decoded['itemTitle'] != null) 'item_title': decoded['itemTitle'].toString(),
+          if (eventType == 'notification_dismissed') 'action': 'dismiss_button',
         },
       );
     } catch (error) {
