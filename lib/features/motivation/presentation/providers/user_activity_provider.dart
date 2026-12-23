@@ -73,6 +73,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await locator<EngagementRepository>().syncPendingForCurrentUser();
       await _migrateGuestDailyGoal(userId);
+      await _migrateGuestPlayback(userId);
       await _syncPendingDailyGoal(userId);
       await _syncPendingPlayback(userId);
       final activityWindowStart = ActivityStats.dateKey(
@@ -502,6 +503,42 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_userId == userId) {
       await _storage.remove(_dailyGoalPendingKey(userId));
       await _storage.remove(_dailyGoalLocalKey(null));
+    }
+  }
+
+  Future<void> _migrateGuestPlayback(String userId) async {
+    final guestValues = _readLocalPlayback(null);
+    if (guestValues.isEmpty) return;
+    final accountValues = _readLocalPlayback(userId);
+    var hasNewValues = false;
+
+    try {
+      for (final entry in guestValues.entries) {
+        if (_userId != userId) return;
+        if (accountValues.containsKey(entry.key)) continue;
+        final contentId = await _resolveAudioContentId(entry.key);
+        if (contentId == null) continue;
+        final remote = await _client
+            .from('playback_history')
+            .select('position_seconds, completed, last_played_at')
+            .eq('user_id', userId)
+            .eq('content_item_id', contentId)
+            .maybeSingle();
+        if (remote != null) continue;
+        accountValues[entry.key] = entry.value;
+        hasNewValues = true;
+      }
+      if (_userId != userId) return;
+      if (hasNewValues) {
+        await _storage.setString(
+          _playbackLocalKey(userId),
+          jsonEncode(accountValues),
+        );
+        await _storage.setBool(_playbackPendingKey(userId), true);
+      }
+      await _storage.remove(_playbackLocalKey(null));
+    } catch (_) {
+      // Keep the guest cache until remote history can be checked safely.
     }
   }
 
