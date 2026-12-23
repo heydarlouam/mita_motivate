@@ -111,17 +111,7 @@ class _LevelCard extends StatelessWidget {
             .toDouble();
     final remaining = isMaster ? 0 : (level.next - xp).clamp(0, level.next);
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [colors.primaryContainer, colors.tertiaryContainer],
-        ),
-      ),
-      child: Column(
+    final levelContent = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -191,7 +181,31 @@ class _LevelCard extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
           ),
         ],
+      );
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 26,
+        depth: 9,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: levelContent,
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [colors.primaryContainer, colors.tertiaryContainer],
+        ),
       ),
+      child: levelContent,
     );
   }
 }
