@@ -152,7 +152,6 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
   bool? _batteryExempt;
   bool _workingNotifications = false;
   bool _workingBattery = false;
-  bool _notificationNeedsSettings = false;
   bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
@@ -178,13 +177,11 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     final values = await Future.wait([
       service.isPermissionGranted(),
       if (_showBattery) service.isBatteryOptimizationExempt(),
-      service.shouldOpenNotificationSettings(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
       _batteryExempt = _showBattery ? values[1] : true;
-      _notificationNeedsSettings = values.last;
     });
   }
 
@@ -198,11 +195,9 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       // return value (older Android versions have no runtime permission
       // prompt and app-level notifications may still be disabled in Settings).
       final granted = await service.isPermissionGranted();
-      final needsSettings = await service.shouldOpenNotificationSettings();
       if (mounted) {
         setState(() {
           _notificationsGranted = granted;
-          _notificationNeedsSettings = needsSettings;
         });
       }
       if (granted && mounted) {
@@ -263,8 +258,9 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 // Keep a direct Settings fallback visible whenever access is
                 // still denied; the activation button remains retryable too.
                 showSettingsAction: !notificationsOn,
+                settingsLabel: "باز کردن تنظیمات اعلان‌ها",
                 onSettingsPressed: () async {
-                  await context.read<NotificationService>().openApplicationSettings();
+                  await context.read<NotificationService>().openNotificationSettings();
                 },
               ),
               if (_showBattery) ...[
@@ -277,8 +273,11 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                       : "این دسترسی اختیاری است و می‌تواند احتمال تأخیر یادآوری‌ها در پس‌زمینه را کمتر کند.",
                   enabled: batteryOn,
                   busy: _workingBattery || _batteryExempt == null,
-                  actionLabel: "باز کردن تنظیمات باتری برنامه",
-                  onPressed: () async {
+                  actionLabel: "درخواست دسترسی باتری",
+                  onPressed: _enableBattery,
+                  showSettingsAction: !batteryOn,
+                  settingsLabel: "باز کردن تنظیمات باتری",
+                  onSettingsPressed: () async {
                     await context.read<NotificationService>().openAppBatterySettings();
                     if (mounted) await _refresh();
                   },
@@ -306,6 +305,7 @@ class _PermissionRow extends StatelessWidget {
     required this.actionLabel,
     required this.onPressed,
     this.showSettingsAction = false,
+    this.settingsLabel = "باز کردن تنظیمات برنامه",
     this.onSettingsPressed,
   });
   final IconData icon;
@@ -316,6 +316,7 @@ class _PermissionRow extends StatelessWidget {
   final String actionLabel;
   final VoidCallback onPressed;
   final bool showSettingsAction;
+  final String settingsLabel;
   final VoidCallback? onSettingsPressed;
 
   @override
@@ -358,7 +359,7 @@ class _PermissionRow extends StatelessWidget {
               const SizedBox(height: 6),
               TextButton(
                 onPressed: onSettingsPressed,
-                child: const Text("باز کردن تنظیمات برنامه"),
+                child: Text(settingsLabel),
               ),
             ],
           ],
