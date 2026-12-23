@@ -308,6 +308,25 @@ class NotificationService {
 
   Future<bool> openApplicationSettings() => ph.openAppSettings();
 
+  /// Opens the notification channel settings for Mita reminders, falling back
+  /// to the app's notification settings on Android versions/OEMs that do not
+  /// expose channel-specific settings.
+  Future<void> openNotificationSettings() async {
+    if (!_isAndroid) {
+      await openApplicationSettings();
+      return;
+    }
+    try {
+      await _batteryChannel.invokeMethod<void>('openNotificationSettings', {
+        'channelId': channelId,
+      });
+    } on PlatformException {
+      await openApplicationSettings();
+    } on MissingPluginException {
+      await openApplicationSettings();
+    }
+  }
+
   Future<void> openAppBatterySettings() async {
     if (!_isAndroid) {
       await openApplicationSettings();
