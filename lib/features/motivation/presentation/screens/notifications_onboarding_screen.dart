@@ -1,5 +1,6 @@
 
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
@@ -205,7 +206,7 @@ class _OnboardingPage extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: FilledButton(
+                  child: NeumorphicActionButton(
                     onPressed: onAllow,
                     child: const Text("فعال‌سازی اعلان‌ها"),
                   ),
