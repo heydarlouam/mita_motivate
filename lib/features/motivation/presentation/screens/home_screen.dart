@@ -2,6 +2,7 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
+import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
@@ -65,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MotivationProvider>();
+    final auth = context.watch<AuthProvider>();
     final theme = Theme.of(context);
     final categories = provider.categories;
     final favorites = context.watch<FavoritesProvider>();
@@ -91,24 +93,48 @@ class _HomeScreenState extends State<HomeScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text("mita", style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
-          actions: [
-            IconButton(tooltip: "علاقه‌مندی‌ها", icon: const Icon(Icons.favorite_border_rounded),
-              onPressed: () => Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()))),
-            IconButton(tooltip: "حساب کاربری", icon: const Icon(Icons.account_circle_outlined),
-              onPressed: () => Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const AccountScreen()))),
-          ],
-        ),
         body: RefreshIndicator(
           onRefresh: () async {
-            await provider.loadAllData();
+            await provider.refreshHomeData();
             if (context.mounted) await context.read<UserActivityProvider>().load();
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
             children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: "علاقه‌مندی‌ها",
+                    icon: const Icon(Icons.favorite_border_rounded),
+                    onPressed: () => Navigator.push(
+                      context,
+                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (auth.isAuthenticated)
+                    Expanded(
+                      child: _HomeProfileCard(
+                        displayName: auth.displayName,
+                        email: auth.email,
+                        onTap: () => Navigator.push(
+                          context,
+                          SlowMaterialPageRoute(builder: (_) => const AccountScreen()),
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      "mita",
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               if (recommendation != null) ...[
                 const SizedBox(height: 24),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
@@ -165,6 +191,77 @@ class _HomeScreenState extends State<HomeScreen> {
     Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
   ]);
 
+}
+
+
+class _HomeProfileCard extends StatelessWidget {
+  const _HomeProfileCard({
+    required this.displayName,
+    required this.email,
+    required this.onTap,
+  });
+
+  final String displayName;
+  final String email;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 23,
+                backgroundColor: colors.primaryContainer,
+                child: Icon(
+                  Icons.person_rounded,
+                  color: colors.onPrimaryContainer,
+                  size: 27,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.ltr,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_left_rounded, color: colors.onSurfaceVariant),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _DailyQuoteCard extends StatelessWidget {
