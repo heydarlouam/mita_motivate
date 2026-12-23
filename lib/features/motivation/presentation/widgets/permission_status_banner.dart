@@ -144,6 +144,7 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
   bool? _batteryExempt;
   bool _workingNotifications = false;
   bool _workingBattery = false;
+  bool _notificationNeedsSettings = false;
   bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
@@ -183,25 +184,7 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     final service = context.read<NotificationService>();
     try {
       final granted = await service.requestPermission();
-      if (!granted && mounted) {
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text("اجازه اعلان‌ها فعال نشد"),
-            content: const Text("اگر درخواست سیستم قبلاً رد شده یا دیگر نمایش داده نمی‌شود، از تنظیمات برنامه اجازه اعلان‌ها را فعال کن."),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text("بعداً")),
-              FilledButton(
-                onPressed: () async {
-                  Navigator.pop(dialogContext);
-                  await service.openApplicationSettings();
-                },
-                child: const Text("تنظیمات برنامه"),
-              ),
-            ],
-          ),
-        );
-      }
+      if (mounted) setState(() => _notificationNeedsSettings = !granted);
       if (granted && mounted) await context.read<NotificationsProvider>().reschedule();
     } finally {
       if (mounted) setState(() => _workingNotifications = false);
@@ -251,6 +234,10 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 busy: _workingNotifications || _notificationsGranted == null,
                 actionLabel: "فعال‌سازی اعلان‌ها",
                 onPressed: _enableNotifications,
+                showSettingsAction: _notificationNeedsSettings,
+                onSettingsPressed: () async {
+                  await context.read<NotificationService>().openApplicationSettings();
+                },
               ),
               if (_showBattery) ...[
                 const SizedBox(height: 12),
@@ -287,6 +274,8 @@ class _PermissionRow extends StatelessWidget {
     required this.busy,
     required this.actionLabel,
     required this.onPressed,
+    this.showSettingsAction = false,
+    this.onSettingsPressed,
   });
   final IconData icon;
   final String title;
@@ -295,6 +284,8 @@ class _PermissionRow extends StatelessWidget {
   final bool busy;
   final String actionLabel;
   final VoidCallback onPressed;
+  final bool showSettingsAction;
+  final VoidCallback? onSettingsPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -332,6 +323,13 @@ class _PermissionRow extends StatelessWidget {
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(actionLabel),
             ),
+            if (showSettingsAction && onSettingsPressed != null) ...[
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: onSettingsPressed,
+                child: const Text("باز کردن تنظیمات برنامه"),
+              ),
+            ],
           ],
         ],
       ),
