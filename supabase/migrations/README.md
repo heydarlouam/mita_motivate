@@ -18,6 +18,7 @@
 | 20261222183708 | `20261222183708_add_user_content_views.sql` | ثبت بازدید روزانه از محتوا برای پیشنهادها و تحلیل فعالیت | Applied |
 | 20261223103034 | `20261223103034_add_user_item_events.sql` | ژورنال append-only تعاملات اعلان، محتوا، صوت و علاقه‌مندی با RLS مالکیت کاربر | Applied |
 | 20261223104206 | `20261223104206_add_admin_engagement_rollups.sql` | تجمیع روزانه خصوصی و RPC گزارش مدیریتی با RLS بدون نمایش تاریخچه فردی | Applied |
+| 20261223104917 | `20261223104917_fix_admin_engagement_rollup_upsert.sql` | اصلاح upsert تریگر تجمیع و backfill رویدادهای قبلی | Applied |
 
 ## Rules
 - فایل‌های اعمال‌شده immutable هستند؛ تغییر بعدی با migration جدید.
