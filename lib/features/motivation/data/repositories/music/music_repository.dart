@@ -5,6 +5,7 @@ import 'package:mita_motivate/features/motivation/data/models/music_item_model.d
 
 abstract class MusicRepository {
   Future<List<MusicItemModel>> getAllMusic();
+  Future<List<MusicItemModel>> getMusicForRecommendations();
   Future<List<MusicItemModel>> getMusicBySubcategory(String subcategoryId);
   Future<MusicItemModel?> getMusicById(String id);
 }
@@ -18,6 +19,10 @@ class MusicRepositoryImpl implements MusicRepository {
   @override
   Future<List<MusicItemModel>> getMusicBySubcategory(String subcategoryId) =>
       _dataSource.getBySubcategoryId(subcategoryId);
+
+  @override
+  Future<List<MusicItemModel>> getMusicForRecommendations() =>
+      _dataSource.getForRecommendations();
 
   @override
   Future<MusicItemModel?> getMusicById(String id) => _dataSource.getById(id);
