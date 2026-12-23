@@ -27,6 +27,8 @@ class NotificationsProvider extends ChangeNotifier {
   List<NotificationConfig> configs = [];
   List<ScheduledItemRule> rules = [];
   bool _didInit = false;
+  late final Future<void> _initFuture;
+  Future<void> _scopeQueue = Future<void>.value();
 
   NotificationsProvider() {
     _local = locator.get<NotificationsLocalDataSource>();
@@ -34,7 +36,7 @@ class NotificationsProvider extends ChangeNotifier {
     _quoteRepo = locator.get<QuoteRepository>();
     _musicRepo = locator.get<MusicRepository>();
     _mantraRepo = locator.get<MantraRepository>();
-    _init();
+    _initFuture = _init();
   }
 
   void attachMotivation(MotivationProvider mp) {
@@ -45,10 +47,17 @@ class NotificationsProvider extends ChangeNotifier {
   Future<void> _init() async {
     if (_didInit) return;
     _didInit = true;
+    await _loadScopedSchedules();
+    // منتظر میمونیم تا MotivationProvider آماده بشه
+    await Future.delayed(const Duration(milliseconds: 500));
+    await _reschedule();
+    isReady = true;
+    notifyListeners();
+  }
 
+  Future<void> _loadScopedSchedules() async {
     configs = _local.loadConfigs();
     rules = _local.loadRules();
-
     if (configs.isEmpty) {
       configs = [
         NotificationConfig(
@@ -63,13 +72,19 @@ class NotificationsProvider extends ChangeNotifier {
       ];
       await _local.saveConfigs(configs);
     }
+  }
 
-    // منتظر میمونیم تا MotivationProvider آماده بشه
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    await _reschedule();
-    isReady = true;
-    notifyListeners();
+  /// Keeps scheduled reminders private to the active guest/account profile.
+  Future<void> setUserScope(String? userId) {
+    _scopeQueue = _scopeQueue.then((_) async {
+      await _initFuture;
+      await _local.setScope(userId);
+      await _loadScopedSchedules();
+      await _reschedule();
+      isReady = true;
+      notifyListeners();
+    });
+    return _scopeQueue;
   }
 
   // متد جدید برای reschedule از بیرون
