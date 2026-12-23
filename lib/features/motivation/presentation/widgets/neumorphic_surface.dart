@@ -190,3 +190,56 @@ class AdaptiveNeumorphicPanel extends StatelessWidget {
     );
   }
 }
+
+
+/// A filled action button that uses the package's dual-shadow surface when
+/// the active theme is Neumorphic, and falls back to Material otherwise.
+class NeumorphicActionButton extends StatelessWidget {
+  const NeumorphicActionButton({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    this.radius = 16,
+    this.depth = 7,
+    this.expand = false,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+  final double depth;
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context) {
+    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
+    if (neumorphic == null) {
+      return FilledButton(onPressed: onPressed, child: child);
+    }
+
+    final button = Opacity(
+      opacity: onPressed == null ? 0.52 : 1,
+      child: NeumorphicSurface(
+        onTap: onPressed,
+        radius: radius,
+        depth: onPressed == null ? 2 : depth,
+        padding: padding,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(
+            color: neumorphic.accent,
+            fontWeight: FontWeight.w700,
+          ),
+          child: IconTheme.merge(
+            data: IconThemeData(color: neumorphic.accent),
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+
+    if (!expand) return button;
+    return SizedBox(width: double.infinity, child: button);
+  }
+}
