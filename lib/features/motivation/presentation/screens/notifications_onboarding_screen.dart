@@ -82,12 +82,15 @@ class NotificationsOnboardingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
+    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
 
     return Scaffold(
       body: Stack(
         children: [
           ConcentricPageView(
-            colors: _pages.map((p) => p.bgColor).toList(),
+            colors: neumorphic == null
+                ? _pages.map((p) => p.bgColor).toList()
+                : List<Color>.filled(_pages.length, neumorphic.background),
             radius: screenWidth * 0.10,
             scaleFactor: 2,
             nextButtonBuilder: (context) => Padding(
@@ -154,29 +157,40 @@ class _OnboardingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenHeight = MediaQuery.of(context).size.height;
+    final theme = Theme.of(context);
+    final neumorphic = theme.extension<NeumorphicThemeData>();
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.all(16.0),
-          margin: const EdgeInsets.all(16.0),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: page.textColor,
+        if (neumorphic != null)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: NeumorphicSurface(
+              shape: BoxShape.circle,
+              width: screenHeight * 0.22,
+              height: screenHeight * 0.22,
+              radius: screenHeight * 0.11,
+              depth: 10,
+              padding: EdgeInsets.zero,
+              child: Center(
+                child: Icon(page.icon, size: screenHeight * 0.10, color: neumorphic.accent),
+              ),
+            ),
+          )
+        else
+          Container(
+            padding: const EdgeInsets.all(16.0),
+            margin: const EdgeInsets.all(16.0),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: page.textColor),
+            child: Icon(page.icon, size: screenHeight * 0.10, color: page.bgColor),
           ),
-          child: Icon(
-            page.icon,
-            size: screenHeight * 0.10,
-            color: page.bgColor,
-          ),
-        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Text(
             page.title,
             style: TextStyle(
-              color: page.textColor,
+              color: neumorphic?.text ?? page.textColor,
               fontSize: screenHeight * 0.032,
               fontWeight: FontWeight.bold,
             ),
