@@ -77,7 +77,6 @@ class NotificationsProvider extends ChangeNotifier {
         ),
       ];
       await _local.saveConfigs(configs);
-    await _saveAndSyncNotifications();
     }
   }
 
@@ -181,6 +180,7 @@ class NotificationsProvider extends ChangeNotifier {
   Future<void> addConfig(NotificationConfig c) async {
     configs = [...configs, c];
     await _local.saveConfigs(configs);
+    await _saveAndSyncNotifications();
     await _reschedule();
     notifyListeners();
   }
@@ -246,6 +246,7 @@ class NotificationsProvider extends ChangeNotifier {
       if (idx >= 0) ...rules.skip(idx + 1),
     ];
     await _local.saveRules(rules);
+    await _saveAndSyncNotifications();
     if (enabled && !wasEnabled) {
       await locator<EngagementRepository>().record(
         itemId: itemId,
@@ -285,6 +286,7 @@ class NotificationsProvider extends ChangeNotifier {
     }
 
     await _local.saveRules(rules);
+    await _saveAndSyncNotifications();
     if (nextEnabled) {
       await locator<EngagementRepository>().record(
         itemId: itemId,
