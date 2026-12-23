@@ -571,14 +571,14 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
             ),
             const SizedBox(height: 12),
 
-            TextField(
+            NeumorphicInputSurface(child: TextField(
               controller: _name,
               decoration: const InputDecoration(
                 labelText: "اسم",
                 hintText: "مثلاً: صبح‌ها / قبل خواب / سه‌شنبه‌ها",
                 border: OutlineInputBorder(),
               ),
-            ),
+            )),
             const SizedBox(height: 12),
 
             Row(
