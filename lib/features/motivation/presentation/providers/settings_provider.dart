@@ -8,6 +8,9 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/settings/settings_local_datasource.dart";
 import "package:mita_motivate/core/navigation/motion_timing.dart";
+import "package:mita_motivate/core/sync/user_preferences_sync_service.dart";
+import "package:mita_motivate/core/storage/app_storage.dart";
+import "package:supabase_flutter/supabase_flutter.dart";
 
 
 enum AppThemeMode { system, light, dark, smart, neumorphicLight, neumorphicDark }
@@ -15,6 +18,9 @@ enum AppThemeMode { system, light, dark, smart, neumorphicLight, neumorphicDark 
 class SettingsProvider extends ChangeNotifier {
   // با GetIt مقداردهی می‌شه
   late final SettingsLocalDataSource _local;
+  late final AppStorage _storage;
+  final UserPreferencesSyncService _sync = UserPreferencesSyncService();
+  final SupabaseClient _client = Supabase.instance.client;
 
   bool isReady = false;
   AppThemeMode appThemeMode = AppThemeMode.system;
@@ -30,6 +36,7 @@ class SettingsProvider extends ChangeNotifier {
 
   SettingsProvider() {
     _local = locator.get<SettingsLocalDataSource>();
+    _storage = locator<AppStorage>();
     _init();
   }
 
@@ -67,6 +74,9 @@ class SettingsProvider extends ChangeNotifier {
   Future<void> setUserScope(String? userId) {
     _scopeQueue = _scopeQueue.then((_) async {
       await _local.setScope(userId);
+      if (userId != null) {
+        await _syncSettingsForUser(userId);
+      }
       _readCurrentScope();
       isReady = true;
       _syncSmartTimer();
@@ -75,23 +85,58 @@ class SettingsProvider extends ChangeNotifier {
     return _scopeQueue;
   }
 
+  Future<void> _syncSettingsForUser(String userId) async {
+    try {
+      final pending = _storage.getBool(
+        '${StorageKeys.settingsSyncPending}::user_$userId',
+      ) ?? false;
+      final remote = await _sync.load(userId);
+      final remoteSettings = remote?['settings'];
+      if (pending || remoteSettings is! Map || remoteSettings.isEmpty) {
+        await _sync.saveSettings(userId, _local.exportSnapshot());
+        await _storage.remove(
+          '${StorageKeys.settingsSyncPending}::user_$userId',
+        );
+      } else {
+        await _local.importSnapshot(Map<String, dynamic>.from(remoteSettings));
+      }
+    } catch (_) {
+      // Keep local preferences and the pending marker; retry on next login
+      // or preference change instead of blocking the app.
+    }
+  }
+
+  Future<void> _saveAndSyncSettings(Future<void> Function() saveLocal) async {
+    await saveLocal();
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    final pendingKey = '${StorageKeys.settingsSyncPending}::user_$userId';
+    await _storage.setBool(pendingKey, true);
+    try {
+      await _sync.saveSettings(userId, _local.exportSnapshot());
+      await _storage.remove(pendingKey);
+    } catch (_) {
+      // The local value remains available and marked for the next retry.
+    }
+  }
+
   Future<void> setAppThemeMode(AppThemeMode mode) async {
     appThemeMode = mode;
     _syncSmartTimer();
     notifyListeners();
-    await _local.saveThemeMode(_modeToString(mode));
+    await _saveAndSyncSettings(() => _local.saveThemeMode(_modeToString(mode)));
   }
 
   Future<void> setTextScale(double scale) async {
     textScale = scale.clamp(0.85, 1.30);
     notifyListeners();
-    await _local.saveTextScale(textScale);
+    await _saveAndSyncSettings(() => _local.saveTextScale(textScale));
   }
 
   Future<void> setFontFamily(String family) async {
     fontFamily = family;
     notifyListeners();
-    await _local.saveFontFamily(family);
+    await _saveAndSyncSettings(() => _local.saveFontFamily(family));
   }
 
   /// Updates the global animation speed immediately while the slider moves.
@@ -104,7 +149,7 @@ class SettingsProvider extends ChangeNotifier {
   /// Persists the selected global animation speed on the device.
   Future<void> setMotionSlowdown(double value) async {
     previewMotionSlowdown(value);
-    await _local.saveMotionSlowdown(motionSlowdown);
+    await _saveAndSyncSettings(() => _local.saveMotionSlowdown(motionSlowdown));
   }
 
   bool get isNeumorphicTheme => appThemeMode == AppThemeMode.neumorphicLight || appThemeMode == AppThemeMode.neumorphicDark;
@@ -122,8 +167,8 @@ class SettingsProvider extends ChangeNotifier {
     paletteId = id;
     sectionColors = {};
     notifyListeners();
-    await _local.savePaletteId(id);
-    await _local.saveSectionColors(sectionColors);
+    await _saveAndSyncSettings(() => _local.savePaletteId(id));
+    await _saveAndSyncSettings(() => _local.saveSectionColors(sectionColors));
   }
 
   Color sectionColor(String section) {
@@ -154,14 +199,14 @@ class SettingsProvider extends ChangeNotifier {
     customPaletteColor = color.toARGB32();
     paletteId = "custom";
     notifyListeners();
-    await _local.saveCustomPaletteColor(customPaletteColor);
+    await _saveAndSyncSettings(() => _local.saveCustomPaletteColor(customPaletteColor));
     await _local.savePaletteId(paletteId);
   }
 
   Future<void> setCustomPaletteTarget(String target) async {
     customPaletteTarget = target;
     notifyListeners();
-    await _local.saveCustomPaletteTarget(target);
+    await _saveAndSyncSettings(() => _local.saveCustomPaletteTarget(target));
   }
 
   ThemeMode get effectiveThemeMode {
