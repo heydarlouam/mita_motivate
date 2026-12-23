@@ -4,10 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({required this.onPasswordRecovery}) {
+  AuthProvider({
+    required this.onPasswordRecovery,
+    this.onUserChanged,
+  }) {
     _user = _client.auth.currentUser;
+    if (onUserChanged != null) {
+      unawaited(onUserChanged!(_user?.id));
+    }
     _authSubscription = _client.auth.onAuthStateChange.listen((state) {
       _user = state.session?.user;
+      if (onUserChanged != null) {
+        unawaited(onUserChanged!(_user?.id));
+      }
       if (state.event == AuthChangeEvent.passwordRecovery) {
         onPasswordRecovery();
       }
@@ -18,6 +27,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   final VoidCallback onPasswordRecovery;
+  final Future<void> Function(String? userId)? onUserChanged;
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
 
