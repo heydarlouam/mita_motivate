@@ -227,6 +227,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       'بازکردن': group.events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
       'خواندم': group.count('notification_marked_read'),
       'بستن اعلان': group.count('notification_dismissed'),
+      'یادآوری': group.count('notification_scheduled'),
       'صوت': group.events.where((e) => e.eventType == 'audio_started' || e.eventType == 'audio_completed').length,
     }..removeWhere((_, value) => value == 0);
 
