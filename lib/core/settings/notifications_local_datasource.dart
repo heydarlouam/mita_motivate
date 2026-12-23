@@ -55,4 +55,36 @@ class NotificationsLocalDataSource {
     final raw = encodeList(rules, (r) => r.toMap());
     return storage.setString(_key(_kRules), raw);
   }
+
+  List<Map<String, dynamic>> exportConfigs() =>
+      configsToMaps(loadConfigs());
+
+  List<Map<String, dynamic>> exportRules() =>
+      rulesToMaps(loadRules());
+
+  Future<void> importSnapshot({
+    required List<dynamic> configs,
+    required List<dynamic> rules,
+  }) async {
+    final parsedConfigs = configs
+        .whereType<Map>()
+        .map((row) => NotificationConfig.fromMap(
+              Map<String, dynamic>.from(row),
+            ))
+        .toList(growable: false);
+    final parsedRules = rules
+        .whereType<Map>()
+        .map((row) => ScheduledItemRule.fromMap(
+              Map<String, dynamic>.from(row),
+            ))
+        .toList(growable: false);
+    await saveConfigs(parsedConfigs);
+    await saveRules(parsedRules);
+  }
+
+  List<Map<String, dynamic>> configsToMaps(List<NotificationConfig> values) =>
+      values.map((value) => value.toMap()).toList(growable: false);
+
+  List<Map<String, dynamic>> rulesToMaps(List<ScheduledItemRule> values) =>
+      values.map((value) => value.toMap()).toList(growable: false);
 }
