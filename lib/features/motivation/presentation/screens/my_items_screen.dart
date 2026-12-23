@@ -23,7 +23,9 @@ class _ItemGroup {
 }
 
 class MyItemsScreen extends StatefulWidget {
-  const MyItemsScreen({super.key});
+  const MyItemsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<MyItemsScreen> createState() => _MyItemsScreenState();
@@ -135,8 +137,8 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('آیتم‌های من'),
+        appBar: widget.embedded ? null : AppBar(
+          title: const Text('ردپای من'),
           actions: [
             IconButton(
               tooltip: 'گزارش تعامل',
