@@ -1,6 +1,8 @@
 import "package:flutter/material.dart";
 import "package:provider/provider.dart";
 import "package:uuid/uuid.dart";
+import "../../data/models/item_entity.dart";
+import "../providers/motivation_provider.dart";
 
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
@@ -121,7 +123,6 @@ class _ConfigTile extends StatelessWidget {
     final np = context.read<NotificationsProvider>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-
     final subtitle = _configSubtitle(config);
 
     return Card(
@@ -133,10 +134,8 @@ class _ConfigTile extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    config.name,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
-                  ),
+                  child: Text(config.name,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
                 ),
                 Switch(
                   value: config.enabled,
@@ -150,10 +149,8 @@ class _ConfigTile extends StatelessWidget {
             ),
             Align(
               alignment: Alignment.centerRight,
-              child: Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70)),
-              ),
+              child: Text(subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70))),
             ),
             const SizedBox(height: 8),
             Row(
@@ -165,10 +162,8 @@ class _ConfigTile extends StatelessWidget {
                     onPressed: () async {
                       final ok = await _ensureNotifPermission(context);
                       if (!ok) return;
-
                       final edited = await _showConfigEditor(context, initial: config);
-                      if (edited == null) return;
-                      await np.updateConfig(edited);
+                      if (edited != null) await np.updateConfig(edited);
                     },
                   ),
                 ),
@@ -180,7 +175,6 @@ class _ConfigTile extends StatelessWidget {
                     onPressed: () async {
                       final ok = await _ensureNotifPermission(context);
                       if (!ok) return;
-
                       final yes = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
@@ -192,13 +186,21 @@ class _ConfigTile extends StatelessWidget {
                           ],
                         ),
                       );
-                      if (yes == true) {
-                        await np.deleteConfig(config.id);
-                      }
+                      if (yes == true) await np.deleteConfig(config.id);
                     },
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.tune),
+                label: const Text("مدیریت آیتم‌های این اعلان"),
+                onPressed: () => _showNotificationItems(context, config),
+              ),
             ),
           ],
         ),
@@ -206,6 +208,154 @@ class _ConfigTile extends StatelessWidget {
     );
   }
 }
+
+Future<void> _showNotificationItems(
+  BuildContext context,
+  NotificationConfig config,
+) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => _NotificationItemsSheet(config: config),
+  );
+}
+
+class _NotificationItemsSheet extends StatefulWidget {
+  final NotificationConfig config;
+  const _NotificationItemsSheet({required this.config});
+
+  @override
+  State<_NotificationItemsSheet> createState() => _NotificationItemsSheetState();
+}
+
+class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
+  late Future<List<ItemEntity>> _itemsFuture;
+  String _filter = "all";
+  String _query = "";
+
+  @override
+  void initState() {
+    super.initState();
+    _itemsFuture = context.read<NotificationsProvider>().getAllNotificationItems();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final np = context.watch<NotificationsProvider>();
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.88,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text("آیتم‌های اعلان «${widget.config.name}»",
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text("از اینجا مشخص کن این زمان‌بندی برای کدام آیتم‌ها فعال باشد.",
+                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72))),
+              const SizedBox(height: 12),
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: "جست‌وجوی آیتم",
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+              ),
+              const SizedBox(height: 10),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: "all", label: Text("همه")),
+                  ButtonSegment(value: "enabled", label: Text("فعال")),
+                  ButtonSegment(value: "disabled", label: Text("غیرفعال")),
+                ],
+                selected: {_filter},
+                onSelectionChanged: (values) => setState(() => _filter = values.first),
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: FutureBuilder<List<ItemEntity>>(
+                  future: _itemsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.hasError) {
+                      return Center(child: Text("دریافت آیتم‌ها انجام نشد: ${snapshot.error}"));
+                    }
+                    final all = snapshot.data ?? const <ItemEntity>[];
+                    final filtered = all.where((item) {
+                      final enabled = np.isItemScheduledWith(item.id, widget.config.id);
+                      if (_filter == "enabled" && !enabled) return false;
+                      if (_filter == "disabled" && enabled) return false;
+                      if (_query.isNotEmpty &&
+                          !item.title.toLowerCase().contains(_query) &&
+                          !item.content.toLowerCase().contains(_query)) return false;
+                      return true;
+                    }).toList(growable: false);
+
+                    final enabledCount = all.where((item) =>
+                      np.isItemScheduledWith(item.id, widget.config.id)).length;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text("$enabledCount از ${all.length} آیتم فعال هستند",
+                          style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: filtered.isEmpty
+                            ? const Center(child: Text("آیتمی با این فیلتر پیدا نشد."))
+                            : ListView.separated(
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, __) => const Divider(height: 1),
+                                itemBuilder: (context, index) {
+                                  final item = filtered[index];
+                                  final enabled = np.isItemScheduledWith(item.id, widget.config.id);
+                                  return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                                    title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    subtitle: Text(switch (item.categoryId) {
+                                      "quotes" => "جملات انگیزشی",
+                                      "music" => "موسیقی",
+                                      "mantra" => "مانترا",
+                                      _ => item.categoryId,
+                                    }),
+                                    trailing: Switch(
+                                      value: enabled,
+                                      onChanged: (value) async {
+                                        await np.setItemSchedule(
+                                          itemId: item.id,
+                                          configId: widget.config.id,
+                                          enabled: value,
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
+                              ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 
 String _configSubtitle(NotificationConfig c) {
   final t = "${c.hour.toString().padLeft(2, "0")}:${c.minute.toString().padLeft(2, "0")}";
