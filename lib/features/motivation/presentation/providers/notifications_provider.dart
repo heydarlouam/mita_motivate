@@ -1,4 +1,5 @@
 import "package:flutter/foundation.dart";
+import "package:flutter/widgets.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/engagement/engagement_repository.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
@@ -18,7 +19,7 @@ import "package:supabase_flutter/supabase_flutter.dart";
 
 
 
-class NotificationsProvider extends ChangeNotifier {
+class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   late final NotificationsLocalDataSource _local;
   late final AppStorage _storage;
   final UserPreferencesSyncService _sync = UserPreferencesSyncService();
@@ -40,6 +41,7 @@ class NotificationsProvider extends ChangeNotifier {
   NotificationsProvider() {
     _local = locator.get<NotificationsLocalDataSource>();
     _storage = locator<AppStorage>();
+    WidgetsBinding.instance.addObserver(this);
     _notif = locator.get<NotificationService>();
     _quoteRepo = locator.get<QuoteRepository>();
     _musicRepo = locator.get<MusicRepository>();
@@ -141,6 +143,21 @@ class NotificationsProvider extends ChangeNotifier {
     } catch (_) {
       // Retry the latest local snapshot at next account sync.
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    unawaited(() async {
+      await _syncNotificationsForUser(userId);
+      if (_client.auth.currentUser?.id != userId) return;
+      configs = _local.loadConfigs();
+      rules = _local.loadRules();
+      await _reschedule();
+      notifyListeners();
+    }());
   }
 
   // متد جدید برای reschedule از بیرون
@@ -300,6 +317,11 @@ class NotificationsProvider extends ChangeNotifier {
     }
     await _reschedule();
     notifyListeners();
+  }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 }
 
