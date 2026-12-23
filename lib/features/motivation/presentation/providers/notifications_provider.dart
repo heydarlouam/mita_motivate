@@ -48,9 +48,7 @@ class NotificationsProvider extends ChangeNotifier {
     if (_didInit) return;
     _didInit = true;
     await _loadScopedSchedules();
-    // منتظر میمونیم تا MotivationProvider آماده بشه
-    await Future.delayed(const Duration(milliseconds: 500));
-    await _reschedule();
+    // SplashGate reschedules after the content catalog has loaded.
     isReady = true;
     notifyListeners();
   }
@@ -80,7 +78,10 @@ class NotificationsProvider extends ChangeNotifier {
       await _initFuture;
       await _local.setScope(userId);
       await _loadScopedSchedules();
-      await _reschedule();
+      // On cold start the catalog is loaded by SplashGate afterwards.
+      if (_mp != null && !_mp!.isCacheEmpty()) {
+        await _reschedule();
+      }
       isReady = true;
       notifyListeners();
     });
