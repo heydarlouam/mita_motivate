@@ -56,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Row(children: [
                 Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("فعلاً نه"))),
                 const SizedBox(width: 10),
-                Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("فعال کن"))),
+                Expanded(child: NeumorphicActionButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("فعال کن"))),
               ]),
             ]),
           ),
@@ -595,7 +595,7 @@ class _JourneyCard extends StatelessWidget {
                     description: item.$2,
                   ),
                 const SizedBox(height: 12),
-                FilledButton(
+                NeumorphicActionButton(
                   onPressed: () => Navigator.pop(sheetContext),
                   child: const Text("متوجه شدم"),
                 ),
