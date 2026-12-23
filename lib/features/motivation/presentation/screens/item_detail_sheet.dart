@@ -210,10 +210,15 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
 // Notifications section
 // =======================
 
-class _NotificationSection extends StatelessWidget {
+class _NotificationSection extends StatefulWidget {
   final String itemId;
   const _NotificationSection({required this.itemId});
 
+  @override
+  State<_NotificationSection> createState() => _NotificationSectionState();
+}
+
+class _NotificationSectionState extends State<_NotificationSection> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -268,6 +273,7 @@ class _NotificationSection extends StatelessWidget {
                     final ok = await _ensureNotifPermission(context);
                     if (!ok) return;
                     if (!context.mounted) return;
+                    setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text("اعلان‌ها فعال شد ✅"),
@@ -300,7 +306,7 @@ class _NotificationSection extends StatelessWidget {
                     await context.read<NotificationsProvider>().addConfig(created);
 
                     await context.read<NotificationsProvider>().toggleScheduleItem(
-                      itemId: itemId,
+                      widget.itemId: widget.itemId,
                       configId: created.id,
                     );
 
@@ -322,7 +328,7 @@ class _NotificationSection extends StatelessWidget {
                 ),
               ] else ...[
                 ...np.configs.map((c) {
-                  final isOn = np.isItemScheduledWith(itemId, c.id);
+                  final isOn = np.isItemScheduledWith(widget.itemId, c.id);
                   final subtitle = _configSubtitle(c);
 
                   return Padding(
@@ -335,7 +341,7 @@ class _NotificationSection extends StatelessWidget {
                           final ok = await _ensureNotifPermission(context);
                           if (!ok) return;
                           await context.read<NotificationsProvider>().toggleScheduleItem(
-                            itemId: itemId,
+                            widget.itemId: widget.itemId,
                             configId: c.id,
                           );
                         },
@@ -372,7 +378,7 @@ class _NotificationSection extends StatelessWidget {
                                   final ok = await _ensureNotifPermission(context);
                                   if (!ok) return;
                                   await context.read<NotificationsProvider>().toggleScheduleItem(
-                                    itemId: itemId,
+                                    widget.itemId: widget.itemId,
                                     configId: c.id,
                                   );
                                 },
