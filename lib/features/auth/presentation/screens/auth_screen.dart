@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -93,7 +94,11 @@ class _AuthScreenState extends State<AuthScreen> {
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Form(
                   key: _formKey,
-                  child: Column(
+                  child: AdaptiveNeumorphicPanel(
+                    padding: const EdgeInsets.all(24),
+                    radius: 26,
+                    depth: 8,
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Icon(Icons.auto_awesome, size: 54, color: theme.colorScheme.primary),
@@ -235,6 +240,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                     ],
+                    ),
                   ),
                 ),
               ),
