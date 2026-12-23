@@ -1,0 +1,340 @@
+import "package:flutter/foundation.dart";
+import "package:flutter/material.dart";
+import "package:mita_motivate/core/notifications/notification_service.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
+import "package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:provider/provider.dart";
+
+class PermissionStatusBanner extends StatefulWidget {
+  const PermissionStatusBanner({super.key});
+
+  @override
+  State<PermissionStatusBanner> createState() => _PermissionStatusBannerState();
+}
+
+class _PermissionStatusBannerState extends State<PermissionStatusBanner>
+    with WidgetsBindingObserver {
+  bool? _notificationsGranted;
+  bool? _batteryExempt;
+  bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final service = context.read<NotificationService>();
+    final values = await Future.wait([
+      service.isPermissionGranted(),
+      if (_showBattery) service.isBatteryOptimizationExempt(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _notificationsGranted = values[0];
+      _batteryExempt = _showBattery ? values[1] : true;
+    });
+  }
+
+  Future<void> _openManager() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const _PermissionManagerSheet(),
+    );
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_notificationsGranted == null || (_showBattery && _batteryExempt == null)) {
+      return const SizedBox.shrink();
+    }
+    final notificationsOn = _notificationsGranted!;
+    final batteryOn = _batteryExempt ?? true;
+    if (notificationsOn && batteryOn) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final accent = theme.extension<NeumorphicThemeData>()?.accent ?? theme.colorScheme.primary;
+    final title = !notificationsOn ? "یادآوری‌ها خاموش‌اند" : "وضعیت باتری نیاز به بررسی دارد";
+    final subtitle = !notificationsOn
+        ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
+        : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
+
+    return NeumorphicSurface(
+      onTap: _openManager,
+      radius: 14,
+      depth: 3,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          Icon(Icons.notifications_active_outlined, color: accent, size: 21),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 3,
+                  children: [
+                    _PermissionMiniStatus(label: "اعلان", enabled: notificationsOn),
+                    if (_showBattery) _PermissionMiniStatus(label: "باتری", enabled: batteryOn),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_left_rounded, color: theme.colorScheme.onSurfaceVariant),
+        ],
+      ),
+    );
+  }
+}
+
+class _PermissionMiniStatus extends StatelessWidget {
+  const _PermissionMiniStatus({required this.label, required this.enabled});
+  final String label;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(enabled ? Icons.check_circle : Icons.cancel_outlined, size: 13,
+        color: enabled ? Colors.green : Theme.of(context).colorScheme.error),
+      const SizedBox(width: 4),
+      Text("$label: ${enabled ? "فعال" : "غیرفعال"}", style: Theme.of(context).textTheme.labelSmall),
+    ],
+  );
+}
+
+class _PermissionManagerSheet extends StatefulWidget {
+  const _PermissionManagerSheet();
+
+  @override
+  State<_PermissionManagerSheet> createState() => _PermissionManagerSheetState();
+}
+
+class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
+    with WidgetsBindingObserver {
+  bool? _notificationsGranted;
+  bool? _batteryExempt;
+  bool _workingNotifications = false;
+  bool _workingBattery = false;
+  bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final service = context.read<NotificationService>();
+    final values = await Future.wait([
+      service.isPermissionGranted(),
+      if (_showBattery) service.isBatteryOptimizationExempt(),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _notificationsGranted = values[0];
+      _batteryExempt = _showBattery ? values[1] : true;
+    });
+  }
+
+  Future<void> _enableNotifications() async {
+    if (_workingNotifications) return;
+    setState(() => _workingNotifications = true);
+    final service = context.read<NotificationService>();
+    try {
+      final granted = await service.requestPermission();
+      if (!granted && mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text("اجازه اعلان‌ها فعال نشد"),
+            content: const Text("اگر درخواست سیستم قبلاً رد شده یا دیگر نمایش داده نمی‌شود، از تنظیمات برنامه اجازه اعلان‌ها را فعال کن."),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text("بعداً")),
+              FilledButton(
+                onPressed: () async {
+                  Navigator.pop(dialogContext);
+                  await service.openApplicationSettings();
+                },
+                child: const Text("تنظیمات برنامه"),
+              ),
+            ],
+          ),
+        );
+      }
+      if (granted && mounted) await context.read<NotificationsProvider>().reschedule();
+    } finally {
+      if (mounted) setState(() => _workingNotifications = false);
+      await _refresh();
+    }
+  }
+
+  Future<void> _enableBattery() async {
+    if (_workingBattery) return;
+    setState(() => _workingBattery = true);
+    try {
+      await context.read<NotificationService>().requestBatteryOptimizationExemption();
+    } finally {
+      if (mounted) setState(() => _workingBattery = false);
+      await _refresh();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final notificationsOn = _notificationsGranted ?? false;
+    final batteryOn = _batteryExempt ?? false;
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .82),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text("وضعیت دسترسی‌های یادآوری",
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Text("هر دسترسی را همین‌جا فعال کن. وضعیت‌ها بعد از پاسخ سیستم به‌روزرسانی می‌شوند.",
+                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.6)),
+              const SizedBox(height: 16),
+              _PermissionRow(
+                icon: Icons.notifications_active_outlined,
+                title: "اعلان‌ها",
+                description: notificationsOn
+                    ? "اجازه نمایش اعلان‌ها فعال است."
+                    : "برای دریافت یادآوری‌های روزانه باید اجازه نمایش اعلان‌ها را بدهی.",
+                enabled: notificationsOn,
+                busy: _workingNotifications || _notificationsGranted == null,
+                actionLabel: "فعال‌سازی اعلان‌ها",
+                onPressed: _enableNotifications,
+              ),
+              if (_showBattery) ...[
+                const SizedBox(height: 12),
+                _PermissionRow(
+                  icon: Icons.battery_saver_outlined,
+                  title: "بهینه‌سازی باتری",
+                  description: batteryOn
+                      ? "Mita از محدودیت بهینه‌سازی باتری مستثنا شده است."
+                      : "این دسترسی اختیاری است و می‌تواند احتمال تأخیر یادآوری‌ها در پس‌زمینه را کمتر کند.",
+                  enabled: batteryOn,
+                  busy: _workingBattery || _batteryExempt == null,
+                  actionLabel: "بررسی دسترسی باتری",
+                  onPressed: _enableBattery,
+                ),
+              ],
+              const SizedBox(height: 14),
+              if (notificationsOn && batteryOn)
+                const Text("همه دسترسی‌های موردنیاز فعال هستند.", textAlign: TextAlign.center),
+              TextButton(onPressed: () => Navigator.pop(context), child: const Text("بستن")),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PermissionRow extends StatelessWidget {
+  const _PermissionRow({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.enabled,
+    required this.busy,
+    required this.actionLabel,
+    required this.onPressed,
+  });
+  final IconData icon;
+  final String title;
+  final String description;
+  final bool enabled;
+  final bool busy;
+  final String actionLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return NeumorphicSurface(
+      radius: 16,
+      depth: 4,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: enabled ? Colors.green : theme.colorScheme.error),
+              const SizedBox(width: 9),
+              Expanded(child: Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              Icon(enabled ? Icons.check_circle : Icons.cancel_outlined,
+                color: enabled ? Colors.green : theme.colorScheme.error),
+              const SizedBox(width: 5),
+              Text(enabled ? "فعال" : "غیرفعال",
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: enabled ? Colors.green : theme.colorScheme.error,
+                  fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(description, style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant, height: 1.6)),
+          if (!enabled) ...[
+            const SizedBox(height: 10),
+            NeumorphicActionButton(
+              expand: true,
+              onPressed: busy ? null : onPressed,
+              child: busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(actionLabel),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

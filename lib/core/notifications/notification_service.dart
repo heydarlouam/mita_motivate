@@ -235,16 +235,28 @@ class NotificationService {
 
   /// Android-only special access. This is optional: users can keep reminders
   /// enabled without granting battery-optimization exemption.
+  static const MethodChannel _batteryChannel = MethodChannel('mita_motivate/battery_optimization');
+
   Future<bool> isBatteryOptimizationExempt() async {
     if (!_isAndroid) return true;
-    final status = await ph.Permission.ignoreBatteryOptimizations.status;
-    return status.isGranted;
+    try {
+      return await _batteryChannel.invokeMethod<bool>('isIgnoringBatteryOptimizations') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   Future<bool> requestBatteryOptimizationExemption() async {
     if (!_isAndroid) return true;
-    final status = await ph.Permission.ignoreBatteryOptimizations.request();
-    return status.isGranted;
+    try {
+      return await _batteryChannel.invokeMethod<bool>('requestIgnoreBatteryOptimizations') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
   }
 
   Future<bool> openApplicationSettings() => ph.openAppSettings();

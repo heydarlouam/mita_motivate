@@ -1,6 +1,6 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
-import "package:mita_motivate/core/notifications/notification_service.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/auth/presentation/screens/auth_screen.dart";
@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 else
                   const _GuestWelcomeCard(),
                 const SizedBox(height: 12),
-                const _NotificationPermissionBanner(),
+                const PermissionStatusBanner(),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -222,145 +222,6 @@ class _GuestWelcomeCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(padding: const EdgeInsets.all(17), child: content),
-    );
-  }
-}
-
-class _NotificationPermissionBanner extends StatefulWidget {
-  const _NotificationPermissionBanner();
-
-  @override
-  State<_NotificationPermissionBanner> createState() =>
-      _NotificationPermissionBannerState();
-}
-
-class _NotificationPermissionBannerState
-    extends State<_NotificationPermissionBanner> with WidgetsBindingObserver {
-  bool? _granted;
-  bool _working = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _refresh();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
-  }
-
-  Future<void> _refresh() async {
-    final granted = await context.read<NotificationService>().isPermissionGranted();
-    if (mounted) setState(() => _granted = granted);
-  }
-
-  Future<void> _enable() async {
-    if (_working) return;
-    setState(() => _working = true);
-    final service = context.read<NotificationService>();
-    var granted = false;
-    try {
-      granted = await service.requestPermission();
-    } catch (_) {}
-    if (!granted && mounted) {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text("اعلان‌ها هنوز فعال نیستند"),
-          content: const Text(
-            "اگر قبلاً درخواست را رد کرده‌ای، از تنظیمات گوشی اجازه اعلان‌های Mita را فعال کن.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text("بعداً"),
-            ),
-            FilledButton(
-              onPressed: () async {
-                Navigator.pop(dialogContext);
-                await service.openApplicationSettings();
-              },
-              child: const Text("تنظیمات برنامه"),
-            ),
-          ],
-        ),
-      );
-    }
-    if (mounted) {
-      setState(() {
-        _granted = granted;
-        _working = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_granted != false) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final content = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.notifications_off_outlined, color: colors.error, size: 25),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "یادآوری‌های روزانه خاموش‌اند",
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                "تا وقتی اعلان‌ها فعال نباشند، Mita نمی‌تواند یادآوری‌های برنامه‌ریزی‌شده را به تو نشان بدهد.",
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: NeumorphicActionButton(
-                  onPressed: _working ? null : _enable,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: _working
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text("فعال‌سازی اعلان‌ها"),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-    if (theme.extension<NeumorphicThemeData>() != null) {
-      return NeumorphicSurface(
-        radius: 18,
-        depth: 5,
-        padding: const EdgeInsets.all(14),
-        child: content,
-      );
-    }
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(padding: const EdgeInsets.all(14), child: content),
     );
   }
 }

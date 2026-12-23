@@ -1,6 +1,10 @@
 package com.mita.mita_motivate
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -8,6 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "mita_motivate/media_session"
+        private const val BATTERY_CHANNEL = "mita_motivate/battery_optimization"
         private const val MAX_PENDING_MEDIA_EVENTS = 16
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
@@ -28,6 +33,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private lateinit var mediaControlChannel: MethodChannel
+    private lateinit var batteryChannel: MethodChannel
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -73,6 +79,39 @@ class MainActivity : FlutterActivity() {
                 "getPendingItem" -> {
                     result.success(pendingItemId)
                     pendingItemId = null
+                }
+                else -> result.notImplemented()
+            }
+        }
+        batteryChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            BATTERY_CHANNEL
+        )
+        batteryChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "isIgnoringBatteryOptimizations" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                        result.success(true)
+                    } else {
+                        val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+                        result.success(powerManager.isIgnoringBatteryOptimizations(packageName))
+                    }
+                }
+                "requestIgnoreBatteryOptimizations" -> {
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                        result.success(true)
+                    } else {
+                        try {
+                            val request = Intent(
+                                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                Uri.parse("package:$packageName")
+                            )
+                            startActivity(request)
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("battery_request_failed", error.message, null)
+                        }
+                    }
                 }
                 else -> result.notImplemented()
             }
