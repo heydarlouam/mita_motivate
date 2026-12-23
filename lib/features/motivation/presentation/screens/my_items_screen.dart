@@ -11,7 +11,7 @@ import 'package:mita_motivate/features/motivation/presentation/screens/engagemen
 import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
-enum _MyItemsFilter { all, opened, read, dismissed, audio }
+enum _MyItemsFilter { all, opened, read, dismissed, audio, reminders }
 
 class _ItemGroup {
   const _ItemGroup({required this.itemId, required this.events, this.item});
@@ -83,6 +83,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     _MyItemsFilter.read => event.eventType == 'notification_marked_read',
     _MyItemsFilter.dismissed => event.eventType == 'notification_dismissed',
     _MyItemsFilter.audio => event.eventType == 'audio_started' || event.eventType == 'audio_completed',
+    _MyItemsFilter.reminders => event.eventType == 'notification_scheduled',
   };
 
   List<_ItemGroup> get _groups {
@@ -163,6 +164,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
                   _filterChip('خواندم', _MyItemsFilter.read),
                   _filterChip('بستن با دکمه', _MyItemsFilter.dismissed),
                   _filterChip('صوتی', _MyItemsFilter.audio),
+                  _filterChip('یادآوری‌ها', _MyItemsFilter.reminders),
                 ],
               ),
               const SizedBox(height: 14),
