@@ -197,7 +197,11 @@ class NotificationsProvider extends ChangeNotifier {
         itemId: itemId,
         eventType: 'notification_scheduled',
         source: 'notification',
-        metadata: {'config_id': configId},
+        metadata: {
+          'config_id': configId,
+          if (_mp?.getItemById(itemId)?.title != null)
+            'item_title': _mp!.getItemById(itemId)!.title,
+        },
       );
     }
     await _reschedule();
