@@ -95,9 +95,7 @@ class EngagementRepository {
 
     await _mutate((events) {
       events.add(event);
-      if (events.length > _maxLocalEvents) {
-        events.removeRange(0, events.length - _maxLocalEvents);
-      }
+      _pruneSyncedEvents(events);
     });
 
     final userId = _userIdFromScope(ownerScope);
@@ -283,6 +281,14 @@ class EngagementRepository {
     }
   }
 
+  static void _pruneSyncedEvents(List<EngagementEvent> events) {
+    while (events.length > _maxLocalEvents) {
+      final oldestSynced = events.indexWhere((event) => event.synced);
+      if (oldestSynced < 0) break; // Never discard events waiting for upload.
+      events.removeAt(oldestSynced);
+    }
+  }
+
   List<EngagementEvent> _readEvents() => EngagementEvent.decodeList(
         _storage.getString(StorageKeys.engagementEvents),
       );
@@ -352,8 +358,10 @@ class EngagementRepository {
         },
       );
       events.add(event);
-      if (events.length > _maxLocalEvents) {
-        events.removeRange(0, events.length - _maxLocalEvents);
+      while (events.length > _maxLocalEvents) {
+        final oldestSynced = events.indexWhere((entry) => entry.synced);
+        if (oldestSynced < 0) break;
+        events.removeAt(oldestSynced);
       }
       final saved = await preferences.setString(
         key,
