@@ -17,12 +17,12 @@ class AccountScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('ویرایش نام'),
-        content: TextField(
+        content: NeumorphicInputSurface(child: TextField(
           controller: controller,
           autofocus: true,
           textDirection: TextDirection.rtl,
           decoration: const InputDecoration(labelText: 'نام نمایشی'),
-        ),
+        )),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
