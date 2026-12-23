@@ -1,4 +1,5 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
 import "package:uuid/uuid.dart";
 import "../../data/models/item_entity.dart";
@@ -125,7 +126,7 @@ class _ConfigTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final subtitle = _configSubtitle(config);
 
-    return Card(
+    return NeumorphicCard(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -685,7 +686,7 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return NeumorphicCard(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
         child: Column(
