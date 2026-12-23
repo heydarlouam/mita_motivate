@@ -1,0 +1,111 @@
+import "package:flutter/material.dart";
+import "package:flutter_neumorphism_ui/flutter_neumorphism_ui.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
+
+class NeumorphicSurface extends StatelessWidget {
+  const NeumorphicSurface({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.padding = const EdgeInsets.all(16),
+    this.margin,
+    this.radius = 20,
+    this.depth = 7,
+    this.pressed = false,
+    this.shape = BoxShape.rectangle,
+    this.width,
+    this.height,
+    this.clipBehavior = Clip.none,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry? margin;
+  final double radius;
+  final double depth;
+  final bool pressed;
+  final BoxShape shape;
+  final double? width;
+  final double? height;
+  final Clip clipBehavior;
+
+  @override
+  Widget build(BuildContext context) {
+    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
+    if (neumorphic == null) {
+      return Container(
+        width: width,
+        height: height,
+        margin: margin,
+        padding: padding,
+        clipBehavior: clipBehavior,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: shape == BoxShape.circle ? null : BorderRadius.circular(radius),
+          shape: shape,
+        ),
+        child: child,
+      );
+    }
+
+    return Padding(
+      padding: margin ?? EdgeInsets.zero,
+      child: FlutterNeumorphism(
+        width: width,
+        height: height,
+        padding: padding,
+        onTap: onTap,
+        style: NeumorphismStyle(
+          color: neumorphic.background,
+          borderRadius: radius,
+          depth: depth,
+          type: pressed ? NeumorphismType.pressed : NeumorphismType.flat,
+          shape: shape,
+          lightShadow: neumorphic.lightShadow,
+          darkShadow: neumorphic.darkShadow,
+        ),
+        child: ClipRRect(
+          borderRadius: shape == BoxShape.circle ? BorderRadius.circular(999) : BorderRadius.circular(radius),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class NeumorphicIconButton extends StatelessWidget {
+  const NeumorphicIconButton({
+    super.key,
+    required this.icon,
+    required this.onTap,
+    this.size = 48,
+    this.iconSize = 21,
+    this.tooltip,
+    this.color,
+  });
+
+  final IconData icon;
+  final VoidCallback onTap;
+  final double size;
+  final double iconSize;
+  final String? tooltip;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
+    final button = NeumorphicSurface(
+      width: size,
+      height: size,
+      padding: EdgeInsets.zero,
+      radius: size / 2,
+      depth: 5,
+      onTap: onTap,
+      child: Center(
+        child: Icon(icon, size: iconSize, color: color ?? neumorphic?.accent ?? Theme.of(context).colorScheme.primary),
+      ),
+    );
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
+  }
+}

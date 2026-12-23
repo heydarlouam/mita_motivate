@@ -22,7 +22,7 @@ dependencies:
   shamsi_date: ^1.1.1
   media_kit: ^1.2.6
   media_kit_libs_audio: ^1.0.7
-  flutter_neumorphism_ui: ^1.0.2
+  neumorphic_ui: ^1.0.1
 
 dev_dependencies:
   flutter_test:

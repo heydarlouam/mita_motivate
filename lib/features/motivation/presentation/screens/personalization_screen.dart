@@ -668,4 +668,16 @@ const List<_ThemeCardModel> _themeCards = [
     subtitle: "همیشه تاریک",
     icon: Icons.dark_mode,
   ),
+  _ThemeCardModel(
+    mode: AppThemeMode.neumorphicLight,
+    title: "لایت نیومورفیسم",
+    subtitle: "روشن برجسته با سایه‌های دوطرفه",
+    icon: Icons.light_mode_rounded,
+  ),
+  _ThemeCardModel(
+    mode: AppThemeMode.neumorphicDark,
+    title: "دارک نیومورفیسم",
+    subtitle: "تیره برجسته با سایه‌های عمقی",
+    icon: Icons.dark_mode_rounded,
+  ),
 ];
