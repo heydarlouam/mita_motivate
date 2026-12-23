@@ -1,230 +1,305 @@
+import "dart:io";
 
 import "package:flutter/material.dart";
-import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/notifications/notification_service.dart";
+import "package:mita_motivate/core/services/service_locator.dart";
+import "package:mita_motivate/core/settings/app_launch_local_datasource.dart";
+import "package:mita_motivate/core/storage/app_storage.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
-
-import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
-import 'package:mita_motivate/core/services/service_locator.dart';
-import 'package:mita_motivate/core/storage/app_storage.dart';
+import "package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
 
-import "../../../../core/notifications/notification_service.dart";
-import "../../../../core/settings/app_launch_local_datasource.dart";
 import "home_screen.dart";
 
-
-
-class ConcentricPageView extends StatelessWidget {
-  final List<Color> colors;
-  final double radius;
-  final double scaleFactor;
-  final Widget Function(BuildContext context) nextButtonBuilder;
-  final Widget Function(int index) itemBuilder;
-
-  const ConcentricPageView({
-    super.key,
-    required this.colors,
-    required this.radius,
-    required this.scaleFactor,
-    required this.nextButtonBuilder,
-    required this.itemBuilder,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // این یه پیاده‌سازی ساده‌ست، اگه پکیج خاصی استفاده می‌کنی جایگزین کن
-    return PageView.builder(
-      itemCount: colors.length,
-      itemBuilder: (context, index) => itemBuilder(index),
-    );
-  }
-}
-
-final _pages = [
-  const _PageData(
-    icon: Icons.notifications_active_outlined,
-    title: "برای یادآوری‌های روزانه، اعلان‌ها رو فعال کن",
-    bgColor: Color(0xff3b1791),
-    textColor: Colors.white,
-  ),
-  const _PageData(
-    icon: Icons.self_improvement_outlined,
-    title: "یادآوری مانترا و جملات انگیزشی",
-    bgColor: Color(0xfffab800),
-    textColor: Color(0xff3b1790),
-  ),
-  const _PageData(
-    icon: Icons.nightlight_round,
-    title: "حتی شب‌ها هم می‌تونیم آروم‌ یادت بندازیم",
-    bgColor: Color(0xffffffff),
-    textColor: Color(0xff3b1790),
-  ),
-];
-
-class NotificationsOnboardingScreen extends StatelessWidget {
+class NotificationsOnboardingScreen extends StatefulWidget {
   const NotificationsOnboardingScreen({super.key});
 
-  Future<void> _finish(BuildContext context) async {
-    // فقط یک بار نمایش داده می‌شود، حتی اگر کاربر Permission نداد
-    final appLaunchDS = AppLaunchLocalDataSource(locator.get<AppStorage>());
-    await appLaunchDS.saveOnboardingSeen(true);
+  @override
+  State<NotificationsOnboardingScreen> createState() =>
+      _NotificationsOnboardingScreenState();
+}
 
-    if (context.mounted) {
-      Navigator.of(context).pushReplacement(
-        SlowMaterialPageRoute(builder: (_) => const HomeScreen()),
-      );
+class _NotificationsOnboardingScreenState
+    extends State<NotificationsOnboardingScreen> {
+  late final PageController _controller;
+  int _index = 0;
+  bool _busy = false;
+  bool _finishing = false;
+
+  bool get _hasBatteryStep => Platform.isAndroid;
+  int get _pageCount => _hasBatteryStep ? 3 : 2;
+  bool get _isLast => _index == _pageCount - 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = PageController();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _goNext() async {
+    if (_isLast) {
+      await _finish();
+      return;
+    }
+    await _controller.nextPage(
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _requestNotifications() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final service = context.read<NotificationService>();
+      final granted = await service.requestPermission();
+      if (granted && mounted) {
+        await context.read<NotificationsProvider>().reschedule();
+      }
+    } catch (_) {
+      // Permission is optional. Continue even if the platform request fails.
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return;
+    if (_hasBatteryStep) {
+      await _goNext();
+    } else {
+      await _finish();
     }
   }
 
-  Future<void> _requestPermission(BuildContext context) async {
-    final notif = context.read<NotificationService>();
-    await notif.requestPermission();
-    await _finish(context);
+  Future<void> _requestBatteryAccess() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await context
+          .read<NotificationService>()
+          .requestBatteryOptimizationExemption();
+    } catch (_) {
+      // This is optional and must never block the user from entering the app.
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) await _finish();
+  }
+
+  Future<void> _finish() async {
+    if (_finishing) return;
+    _finishing = true;
+    final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
+    await appLaunchDS.saveOnboardingSeen(true);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
+    final theme = Theme.of(context);
+    final neumorphic = theme.extension<NeumorphicThemeData>();
+    final textColor = neumorphic?.text ?? theme.colorScheme.onSurface;
+    final mutedColor = neumorphic?.mutedText ?? theme.colorScheme.onSurfaceVariant;
+    final accent = neumorphic?.accent ?? theme.colorScheme.primary;
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          ConcentricPageView(
-            colors: neumorphic == null
-                ? _pages.map((p) => p.bgColor).toList()
-                : List<Color>.filled(_pages.length, neumorphic.background),
-            radius: screenWidth * 0.10,
-            scaleFactor: 2,
-            nextButtonBuilder: (context) => Padding(
-              padding: const EdgeInsets.only(left: 3),
-              child: Icon(Icons.navigate_next, size: screenWidth * 0.08),
-            ),
-            itemBuilder: (index) {
-              final page = _pages[index % _pages.length];
-              final isLast = (index % _pages.length) == _pages.length - 1;
-
-              return SafeArea(
-                child: _OnboardingPage(
-                  page: page,
-                  isLast: isLast,
-                  onAllow: () => _requestPermission(context),
-                  onSkip: () => _finish(context),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: List.generate(_pageCount, (index) {
+                          final active = index == _index;
+                          return Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              height: 4,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                color: active
+                                    ? accent
+                                    : mutedColor.withValues(alpha: 0.28),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    TextButton(
+                      onPressed: _busy ? null : _finish,
+                      child: const Text("رد کردن"),
+                    ),
+                  ],
                 ),
-              );
-            },
+              ),
+              Expanded(
+                child: PageView(
+                  controller: _controller,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onPageChanged: (value) => setState(() => _index = value),
+                  children: [
+                    _OnboardingStep(
+                      icon: Icons.notifications_active_rounded,
+                      title: "یادآوری‌ها، درست سر وقت",
+                      description:
+                          "Mita می‌تواند در زمان‌هایی که خودت انتخاب می‌کنی، جملات انگیزشی و یادآوری‌های روزانه را به تو نشان دهد.",
+                      accent: accent,
+                      textColor: textColor,
+                      mutedColor: mutedColor,
+                    ),
+                    _OnboardingStep(
+                      icon: Icons.notifications_outlined,
+                      title: "اجازه نمایش اعلان‌ها",
+                      description:
+                          "برای دیدن یادآوری‌ها حتی وقتی برنامه بسته است، اجازه اعلان‌ها را فعال کن. این دسترسی اختیاری است و هر زمان خواستی می‌توانی آن را تغییر بدهی.",
+                      accent: accent,
+                      textColor: textColor,
+                      mutedColor: mutedColor,
+                    ),
+                    if (_hasBatteryStep)
+                      _OnboardingStep(
+                        icon: Icons.battery_saver_rounded,
+                        title: "تحویل مطمئن‌تر یادآوری‌ها",
+                        description:
+                            "حالت ذخیره باتری و محدودیت فعالیت پس‌زمینه ممکن است بعضی یادآوری‌ها را به تأخیر بیندازد. در صورت تمایل، اجازه بده Mita از محدودیت بهینه‌سازی باتری مستثنا شود. این گزینه اجباری نیست.",
+                        accent: accent,
+                        textColor: textColor,
+                        mutedColor: mutedColor,
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_index == 0)
+                      NeumorphicActionButton(
+                        onPressed: _busy ? null : _goNext,
+                        child: const Text("ادامه"),
+                      )
+                    else if (_index == 1) ...[
+                      NeumorphicActionButton(
+                        onPressed: _busy ? null : _requestNotifications,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text("فعال‌سازی اعلان‌ها"),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _hasBatteryStep ? _goNext() : _finish(),
+                        child: const Text("فعلاً نه"),
+                      ),
+                    ] else ...[
+                      NeumorphicActionButton(
+                        onPressed: _busy ? null : _requestBatteryAccess,
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text("بررسی تنظیمات باتری"),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _busy ? null : _finish,
+                        child: const Text("ادامه بدون این دسترسی"),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-
-          // Skip بالا
-          Positioned(
-            top: 12,
-            left: 12,
-            child: TextButton(
-              onPressed: () => _finish(context),
-              child: const Text("رد کردن"),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _PageData {
-  final String title;
-  final IconData icon;
-  final Color bgColor;
-  final Color textColor;
-
-  const _PageData({
-    required this.title,
+class _OnboardingStep extends StatelessWidget {
+  const _OnboardingStep({
     required this.icon,
-    required this.bgColor,
+    required this.title,
+    required this.description,
+    required this.accent,
     required this.textColor,
+    required this.mutedColor,
   });
-}
 
-class _OnboardingPage extends StatelessWidget {
-  final _PageData page;
-  final bool isLast;
-  final VoidCallback onAllow;
-  final VoidCallback onSkip;
-
-  const _OnboardingPage({
-    required this.page,
-    required this.isLast,
-    required this.onAllow,
-    required this.onSkip,
-  });
+  final IconData icon;
+  final String title;
+  final String description;
+  final Color accent;
+  final Color textColor;
+  final Color mutedColor;
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
     final theme = Theme.of(context);
-    final neumorphic = theme.extension<NeumorphicThemeData>();
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (neumorphic != null)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: NeumorphicSurface(
+    final size = MediaQuery.of(context).size;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NeumorphicSurface(
               shape: BoxShape.circle,
-              width: screenHeight * 0.22,
-              height: screenHeight * 0.22,
-              radius: screenHeight * 0.11,
+              width: size.height * 0.22,
+              height: size.height * 0.22,
+              radius: size.height * 0.11,
               depth: 10,
               padding: EdgeInsets.zero,
               child: Center(
-                child: Icon(page.icon, size: screenHeight * 0.10, color: neumorphic.accent),
+                child: Icon(icon, size: size.height * 0.10, color: accent),
               ),
             ),
-          )
-        else
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            margin: const EdgeInsets.all(16.0),
-            decoration: BoxDecoration(shape: BoxShape.circle, color: page.textColor),
-            child: Icon(page.icon, size: screenHeight * 0.10, color: page.bgColor),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: Text(
-            page.title,
-            style: TextStyle(
-              color: neumorphic?.text ?? page.textColor,
-              fontSize: screenHeight * 0.032,
-              fontWeight: FontWeight.bold,
+            const SizedBox(height: 34),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: textColor,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-            textAlign: TextAlign.center,
-          ),
+            const SizedBox(height: 14),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: mutedColor,
+                height: 1.9,
+              ),
+            ),
+          ],
         ),
-
-        if (isLast) ...[
-          const SizedBox(height: 26),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Row(
-              children: [
-                Expanded(
-                  child: NeumorphicActionButton(
-                    onPressed: onAllow,
-                    child: const Text("فعال‌سازی اعلان‌ها"),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                TextButton(
-                  onPressed: onSkip,
-                  child: const Text("بعداً"),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
-
-
