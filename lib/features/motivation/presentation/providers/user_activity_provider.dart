@@ -29,7 +29,7 @@ class UserActivityProvider extends ChangeNotifier {
       errorMessage = null;
       isLoading = false;
       notifyListeners();
-      if (nextUserId != null) unawaited(load());
+      unawaited(load());
     });
     if (_userId != null) unawaited(load());
   }
@@ -54,11 +54,22 @@ class UserActivityProvider extends ChangeNotifier {
 
   Future<void> load() async {
     final userId = _userId;
-    if (userId == null) return;
     isLoading = true;
     errorMessage = null;
     notifyListeners();
+    if (userId == null) {
+      try {
+        await _loadGuestActivity();
+      } catch (_) {
+        errorMessage = 'دریافت سابقه فعالیت محلی انجام نشد.';
+      } finally {
+        isLoading = false;
+        notifyListeners();
+      }
+      return;
+    }
     try {
+      await locator<EngagementRepository>().syncPendingForCurrentUser();
       await _syncPendingDailyGoal(userId);
       await _syncPendingPlayback(userId);
       final activityWindowStart = ActivityStats.dateKey(
@@ -165,8 +176,17 @@ class UserActivityProvider extends ChangeNotifier {
     }
   }
 
-  /// Counts an item view for the signed-in user. Guest activity stays local.
+  /// Records content opening locally first. The server trigger projects
+  /// synced events into daily_progress and user_content_views.
   Future<void> recordContentOpened(ItemEntity item) async {
+    final now = DateTime.now();
+    final activityDate = ActivityStats.dateKey(now);
+    final contentType = switch (item) {
+      QuoteItemModel _ => 'quote',
+      MusicItemModel _ => 'audio',
+      MantraItemModel _ => 'mantra',
+      _ => 'content',
+    };
     await locator<EngagementRepository>().record(
       itemId: item.id,
       eventType: 'item_opened',
@@ -175,73 +195,13 @@ class UserActivityProvider extends ChangeNotifier {
         'item_title': item.title,
         'category_id': item.categoryId,
         'subcategory_id': item.subcategoryId,
+        'content_type': contentType,
+        'activity_date': activityDate,
       },
     );
 
-    final userId = _userId;
-    if (userId == null) return;
-
-    try {
-      final content = await _client
-          .from('content_items')
-          .select('id, content_type')
-          .eq('legacy_key', item.id)
-          .maybeSingle();
-      if (content == null || _userId != userId) return;
-
-      final now = DateTime.now();
-      final date = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      try {
-        await _client.from('user_content_views').upsert({
-          'user_id': userId,
-          'content_item_id': content['id'],
-          'viewed_on': date,
-          'last_viewed_at': now.toUtc().toIso8601String(),
-        }, onConflict: 'user_id,content_item_id,viewed_on');
-      } catch (_) {
-        // Recommendations are best-effort and must never block content access.
-      }
-      final activityType = switch (item) {
-        QuoteItemModel _ => 'quote_opened',
-        MusicItemModel _ => 'audio_opened',
-        MantraItemModel _ => 'mantra_opened',
-        _ => 'content_opened',
-      };
-
-      final existing = await _client
-          .from('daily_progress')
-          .select('id, count, metadata')
-          .eq('user_id', userId)
-          .eq('progress_date', date)
-          .eq('activity_type', activityType)
-          .maybeSingle();
-
-      final metadata = <String, dynamic>{
-        'last_content_item_id': content['id'],
-        'content_type': content['content_type'],
-      };
-      if (existing == null) {
-        await _client.from('daily_progress').insert({
-          'user_id': userId,
-          'progress_date': date,
-          'activity_type': activityType,
-          'count': 1,
-          'metadata': metadata,
-        });
-      } else {
-        await _client
-            .from('daily_progress')
-            .update({
-              'count': (existing['count'] as num).toInt() + 1,
-              'metadata': metadata,
-            })
-            .eq('id', existing['id'].toString())
-            .eq('user_id', userId);
-      }
-      if (_userId == userId) await load();
-    } catch (_) {
-      // Activity tracking must not block opening content.
-    }
+    await locator<EngagementRepository>().syncPendingForCurrentUser();
+    await load();
   }
 
   /// Records the first successful play of an audio item.
@@ -253,8 +213,16 @@ class UserActivityProvider extends ChangeNotifier {
       itemId: legacyContentId,
       eventType: 'audio_started',
       source: 'audio',
-      metadata: {'item_title': title},
+      metadata: {
+        'item_title': title,
+        'activity_date': ActivityStats.dateKey(DateTime.now()),
+      },
     );
+    if (_userId == null) {
+      await load();
+    } else {
+      unawaited(locator<EngagementRepository>().syncPendingForCurrentUser());
+    }
   }
 
   /// Records audio completion independently from playback position snapshots.
@@ -266,8 +234,16 @@ class UserActivityProvider extends ChangeNotifier {
       itemId: legacyContentId,
       eventType: 'audio_completed',
       source: 'audio',
-      metadata: {'item_title': title},
+      metadata: {
+        'item_title': title,
+        'activity_date': ActivityStats.dateKey(DateTime.now()),
+      },
     );
+    if (_userId == null) {
+      await load();
+    } else {
+      unawaited(locator<EngagementRepository>().syncPendingForCurrentUser());
+    }
   }
 
   Future<String?> _resolveAudioContentId(String legacyContentId) async {
@@ -374,6 +350,70 @@ class UserActivityProvider extends ChangeNotifier {
     }
   }
 
+
+  Future<void> _loadGuestActivity() async {
+    final repository = locator<EngagementRepository>();
+    final scope = await repository.currentOwnerScope();
+    final events = await repository.loadLocalEvents(ownerScope: scope);
+    final counts = <String, int>{};
+    final viewKeys = <String>{};
+
+    for (final event in events) {
+      String? activityType;
+      switch (event.eventType) {
+        case 'item_opened':
+          activityType = switch (event.metadata['content_type']?.toString()) {
+            'quote' => 'quote_opened',
+            'audio' => 'audio_opened',
+            'mantra' => 'mantra_opened',
+            'meditation' => 'meditation_opened',
+            _ => 'content_opened',
+          };
+          viewKeys.add('${event.itemId}::${ActivityStats.dateKey(event.occurredAt.toLocal())}');
+          break;
+        case 'audio_started':
+          activityType = 'audio_started';
+          break;
+        case 'audio_completed':
+          activityType = 'audio_completed';
+          break;
+      }
+      if (activityType == null) continue;
+      final date = event.metadata['activity_date']?.toString() ??
+          ActivityStats.dateKey(event.occurredAt.toLocal());
+      final key = '$date::$activityType';
+      counts.update(key, (value) => value + 1, ifAbsent: () => 1);
+    }
+
+    dailyProgress = counts.entries.map((entry) {
+      final parts = entry.key.split('::');
+      return <String, dynamic>{
+        'progress_date': parts.first,
+        'activity_type': parts.last,
+        'count': entry.value,
+      };
+    }).toList(growable: false)
+      ..sort((a, b) => b['progress_date'].toString().compareTo(a['progress_date'].toString()));
+
+    contentViews = viewKeys.map((key) {
+      final parts = key.split('::');
+      return <String, dynamic>{
+        'item_id': parts.first,
+        'viewed_on': parts.last,
+      };
+    }).toList(growable: false);
+
+    final playback = _readLocalPlayback(null);
+    playbackHistory = playback.entries.map((entry) => <String, dynamic>{
+      'legacy_item_id': entry.key,
+      'position_seconds': entry.value['position_seconds'],
+      'completed': entry.value['completed'],
+      'last_played_at': entry.value['last_played_at'],
+    }).toList(growable: false);
+
+    xpTotal = counts.length * 10;
+    dailyGoal = _readLocalDailyGoal(null);
+  }
 
   String _dailyGoalLocalKey(String? userId) =>
       '${StorageKeys.dailyGoal}::${userId == null ? 'guest' : 'user_$userId'}';
