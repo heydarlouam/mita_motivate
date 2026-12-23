@@ -366,7 +366,24 @@ class NotificationService {
   Future<void> ensureInitialized() {
     // Share one initialization future so concurrent permission/status calls
     // cannot initialize the plugin and method channels more than once.
-    return _initialization ??= _init();
+    //
+    // Notifications are an optional app capability: a platform/plugin setup
+    // problem must never prevent Flutter from rendering the main application.
+    // Keep the failure visible in release logs and allow a later call to retry.
+    return _initialization ??= _init().catchError(
+      (Object error, StackTrace stackTrace) {
+        _initialization = null;
+        debugPrint(
+          '[MITA_REMINDER][INIT] initialization failed; '
+          'application startup will continue and a later call may retry. '
+          'error=$error',
+        );
+        debugPrintStack(
+          label: '[MITA_REMINDER][INIT] stack trace',
+          stackTrace: stackTrace,
+        );
+      },
+    );
   }
 
   Future<bool> isPermissionGranted() async {
