@@ -69,10 +69,10 @@ class EngagementEvent {
   }
 
   static List<EngagementEvent> decodeList(String? raw) {
-    if (raw == null || raw.isEmpty) return const [];
+    if (raw == null || raw.isEmpty) return <EngagementEvent>[];
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return const [];
+      if (decoded is! List) return <EngagementEvent>[];
       return decoded
           .whereType<Map>()
           .map((row) => EngagementEvent.fromMap(
@@ -85,7 +85,7 @@ class EngagementEvent {
               event.ownerScope.isNotEmpty)
           .toList(growable: true);
     } catch (_) {
-      return const [];
+      return <EngagementEvent>[];
     }
   }
 }
