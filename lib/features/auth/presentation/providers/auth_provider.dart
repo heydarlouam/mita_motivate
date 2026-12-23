@@ -12,15 +12,15 @@ class AuthProvider extends ChangeNotifier {
     if (onUserChanged != null) {
       unawaited(onUserChanged!(_user?.id));
     }
-    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) async {
       _user = state.session?.user;
-      if (onUserChanged != null) {
-        unawaited(onUserChanged!(_user?.id));
-      }
+      // Switch the active local profile before notifying screens about the
+      // newly authenticated identity.
+      await onUserChanged?.call(_user?.id);
       if (state.event == AuthChangeEvent.passwordRecovery) {
         onPasswordRecovery();
       }
-      unawaited(_loadProfile());
+      await _loadProfile();
       notifyListeners();
     });
     unawaited(_loadProfile());
