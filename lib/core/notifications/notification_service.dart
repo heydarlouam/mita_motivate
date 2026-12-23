@@ -442,8 +442,12 @@ class NotificationService {
       await _batteryChannel.invokeMethod<bool>('requestExactAlarmPermission');
     } on PlatformException catch (error) {
       debugPrint('[MITA_REMINDER][EXACT_ALARM] settings launch failed: ${error.code}');
+      // Some OEM builds may not expose the dedicated exact-alarm screen.
+      // Fall back to the app details page instead of leaving the user stuck.
+      await openApplicationSettings();
       return false;
     } on MissingPluginException {
+      await openApplicationSettings();
       return false;
     }
     // The user must return from Settings; permission is checked again then.
