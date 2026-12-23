@@ -247,6 +247,39 @@ class NotificationService {
     return true;
   }
 
+  /// True only when another runtime permission prompt cannot solve the issue.
+  /// A normal denial stays retryable; permanently denied permissions and a
+  /// blocked reminder channel must be changed from Android/iOS Settings.
+  Future<bool> shouldOpenNotificationSettings() async {
+    if (_isAndroid) {
+      final status = await ph.Permission.notification.status;
+      if (status.isPermanentlyDenied) return true;
+
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final enabled = await android?.areNotificationsEnabled();
+      if (enabled == true) {
+        try {
+          final channels = await android?.getNotificationChannels();
+          final channel = channels
+              ?.where((entry) => entry.id == channelId)
+              .firstOrNull;
+          return channel?.importance == Importance.none;
+        } on PlatformException {
+          return false;
+        } on MissingPluginException {
+          return false;
+        }
+      }
+      return false;
+    }
+    if (_isIOS) {
+      final status = await ph.Permission.notification.status;
+      return status.isPermanentlyDenied;
+    }
+    return false;
+  }
+
   /// Android-only special access. This is optional: users can keep reminders
   /// enabled without granting battery-optimization exemption.
   static const MethodChannel _batteryChannel = MethodChannel('mita_motivate/battery_optimization');
