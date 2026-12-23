@@ -154,3 +154,39 @@ class NeumorphicCard extends StatelessWidget {
     );
   }
 }
+
+
+/// Leaves the original layout untouched outside Neumorphic themes.
+class AdaptiveNeumorphicPanel extends StatelessWidget {
+  const AdaptiveNeumorphicPanel({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.margin = EdgeInsets.zero,
+    this.radius = 22,
+    this.depth = 7,
+    this.pressed = false,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
+  final double radius;
+  final double depth;
+  final bool pressed;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).extension<NeumorphicThemeData>() == null) {
+      return child;
+    }
+    return NeumorphicSurface(
+      padding: padding is EdgeInsets ? padding : EdgeInsets.zero,
+      margin: margin,
+      radius: radius,
+      depth: depth,
+      pressed: pressed,
+      child: padding is EdgeInsets ? child : Padding(padding: padding, child: child),
+    );
+  }
+}
