@@ -100,8 +100,8 @@ class MyApp extends StatelessWidget {
             scaffoldBackgroundColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : bgColor),
             cardColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : cardColor),
             iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
-            appBarTheme: settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
-            navigationBarTheme: settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
+            appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: isNeumorphicDark ? NeumorphicThemeData.dark.text : NeumorphicThemeData.light.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
+            navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: (isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light).accent.withValues(alpha: 0.18)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
             elevatedButtonTheme: keepOriginalTheme ? const ElevatedButtonThemeData() : ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
@@ -117,14 +117,14 @@ class MyApp extends StatelessWidget {
           );
 
           final darkTheme = ThemeData(
-            extensions: isNeumorphic ? [NeumorphicThemeData(background: neumorphicBg, lightShadow: neumorphicLightShadow, darkShadow: neumorphicDarkShadow, accent: const Color(0xFF8B80FF))] : const <ThemeExtension<dynamic>>[],
+            extensions: isNeumorphic ? [isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light] : const <ThemeExtension<dynamic>>[],
             useMaterial3: true,
             colorScheme: keepOriginalTheme ? darkBase : buildScheme(darkBase, dark: true),
             scaffoldBackgroundColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : bgColor.withOpacity(0.18)),
             cardColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : cardColor.withOpacity(0.16)),
             iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
-            appBarTheme: settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white)),
-            navigationBarTheme: settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))),
+            appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: NeumorphicThemeData.dark.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
+            navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: NeumorphicThemeData.dark.accent.withValues(alpha: 0.22)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor))));
             elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: buttonColor, foregroundColor: Colors.white)),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
