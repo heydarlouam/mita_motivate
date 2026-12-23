@@ -1,0 +1,293 @@
+import 'package:flutter/material.dart';
+import 'package:mita_motivate/core/engagement/engagement_event.dart';
+import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
+import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
+import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
+import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
+import 'package:mita_motivate/features/motivation/presentation/screens/engagement_report_screen.dart';
+import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
+import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
+
+enum _MyItemsFilter { all, opened, read, dismissed, audio }
+
+class _ItemGroup {
+  const _ItemGroup({required this.itemId, required this.events, this.item});
+  final String itemId;
+  final List<EngagementEvent> events;
+  final ItemEntity? item;
+  EngagementEvent get latest => events.first;
+  int count(String type) => events.where((event) => event.eventType == type).length;
+}
+
+class MyItemsScreen extends StatefulWidget {
+  const MyItemsScreen({super.key});
+
+  @override
+  State<MyItemsScreen> createState() => _MyItemsScreenState();
+}
+
+class _MyItemsScreenState extends State<MyItemsScreen> {
+  _MyItemsFilter _filter = _MyItemsFilter.all;
+  bool _loading = true;
+  String? _error;
+  List<EngagementEvent> _events = const [];
+  Map<String, ItemEntity> _itemsById = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final engagement = locator<EngagementRepository>();
+      await engagement.syncPendingForCurrentUser();
+      final results = await Future.wait<dynamic>([
+        engagement.loadEventsForCurrentUser(),
+        locator<QuoteRepository>().getAllQuotes(),
+        locator<MusicRepository>().getAllMusic(),
+        locator<MantraRepository>().getAllMantras(),
+      ]);
+      final items = <ItemEntity>[
+        ...(results[1] as List).cast<ItemEntity>(),
+        ...(results[2] as List).cast<ItemEntity>(),
+        ...(results[3] as List).cast<ItemEntity>(),
+      ];
+      if (!mounted) return;
+      setState(() {
+        _events = (results[0] as List<EngagementEvent>)
+          ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+        _itemsById = {for (final item in items) item.id: item};
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'دریافت تاریخچه تعاملات انجام نشد. اتصال اینترنت را بررسی کن.';
+        _loading = false;
+      });
+    }
+  }
+
+  bool _matches(EngagementEvent event) => switch (_filter) {
+    _MyItemsFilter.all => true,
+    _MyItemsFilter.opened => event.eventType == 'item_opened' || event.eventType == 'notification_opened',
+    _MyItemsFilter.read => event.eventType == 'notification_marked_read',
+    _MyItemsFilter.dismissed => event.eventType == 'notification_dismissed',
+    _MyItemsFilter.audio => event.eventType == 'audio_started' || event.eventType == 'audio_completed',
+  };
+
+  List<_ItemGroup> get _groups {
+    final grouped = <String, List<EngagementEvent>>{};
+    for (final event in _events.where(_matches)) {
+      grouped.putIfAbsent(event.itemId, () => <EngagementEvent>[]).add(event);
+    }
+    final result = grouped.entries.map((entry) {
+      entry.value.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+      return _ItemGroup(itemId: entry.key, events: entry.value, item: _itemsById[entry.key]);
+    }).toList();
+    result.sort((a, b) => b.latest.occurredAt.compareTo(a.latest.occurredAt));
+    return result;
+  }
+
+  String _eventLabel(String type) => switch (type) {
+    'notification_dismissed' => 'اعلان بسته شد',
+    'notification_marked_read' => 'خواندم',
+    'notification_opened' => 'بازشدن از اعلان',
+    'item_opened' => 'محتوا باز شد',
+    'item_viewed' => 'مشاهده محتوا',
+    'item_completed' => 'محتوا تکمیل شد',
+    'audio_started' => 'صوت پخش شد',
+    'audio_completed' => 'صوت کامل شد',
+    'item_favorited' => 'به علاقه‌مندی اضافه شد',
+    'item_unfavorited' => 'از علاقه‌مندی حذف شد',
+    _ => 'تعامل ثبت شد',
+  };
+
+  String _dateLabel(DateTime value) {
+    final date = value.toLocal();
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return day + '/' + month + ' · ' + hour + ':' + minute;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final groups = _groups;
+    final opens = _events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
+    final reads = _events.where((e) => e.eventType == 'notification_marked_read').length;
+    final dismissed = _events.where((e) => e.eventType == 'notification_dismissed').length;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('آیتم‌های من'),
+          actions: [
+            IconButton(
+              tooltip: 'گزارش تعامل',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const EngagementReportScreen())),
+              icon: const Icon(Icons.analytics_outlined),
+            ),
+          ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            children: [
+              _summaryCard(theme, opens, reads, dismissed),
+              const SizedBox(height: 16),
+              Text('تاریخچه محتوا', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  _filterChip('همه', _MyItemsFilter.all),
+                  _filterChip('بازشده', _MyItemsFilter.opened),
+                  _filterChip('خواندم', _MyItemsFilter.read),
+                  _filterChip('اعلان بسته‌شده', _MyItemsFilter.dismissed),
+                  _filterChip('صوتی', _MyItemsFilter.audio),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (_loading)
+                const Padding(padding: EdgeInsets.symmetric(vertical: 50), child: Center(child: CircularProgressIndicator()))
+              else if (_error != null)
+                _emptyState(theme, Icons.cloud_off_outlined, _error!)
+              else if (groups.isEmpty)
+                _emptyState(theme, Icons.auto_awesome_outlined,
+                  _filter == _MyItemsFilter.all
+                    ? 'هنوز تعاملی ثبت نشده است. وقتی محتوایی را باز کنی یا با اعلان آن واکنش نشان بدهی، اینجا نمایش داده می‌شود.'
+                    : 'برای این فیلتر هنوز آیتمی ثبت نشده است.')
+              else
+                ...groups.map((group) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _itemCard(theme, colors, group),
+                )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, _MyItemsFilter value) => ChoiceChip(
+    label: Text(label),
+    selected: _filter == value,
+    onSelected: (_) => setState(() => _filter = value),
+  );
+
+  Widget _summaryCard(ThemeData theme, int opens, int reads, int dismissed) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('ردپای تعامل تو', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        Text('تمام محتواهایی که با آن‌ها تعاملی داشته‌ای؛ حتی اعلان‌هایی که فقط بسته‌ای.',
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5)),
+        const SizedBox(height: 16),
+        Row(children: [
+          _metric(theme, _events.map((e) => e.itemId).toSet().length.toString(), 'آیتم'),
+          _metric(theme, opens.toString(), 'بازشدن'),
+          _metric(theme, reads.toString(), 'خواندم'),
+          _metric(theme, dismissed.toString(), 'بستن اعلان'),
+        ]),
+      ],
+    );
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(radius: 22, depth: 7, padding: const EdgeInsets.all(17), child: content);
+    }
+    return Card(child: Padding(padding: const EdgeInsets.all(17), child: content));
+  }
+
+  Widget _metric(ThemeData theme, String value, String label) => Expanded(
+    child: Column(children: [
+      Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+      const SizedBox(height: 3),
+      Text(label, textAlign: TextAlign.center, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+    ]),
+  );
+
+  Widget _itemCard(ThemeData theme, ColorScheme colors, _ItemGroup group) {
+    final item = group.item;
+    final counts = <String, int>{
+      'بازکردن': group.events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
+      'خواندم': group.count('notification_marked_read'),
+      'بستن اعلان': group.count('notification_dismissed'),
+      'صوت': group.events.where((e) => e.eventType == 'audio_started' || e.eventType == 'audio_completed').length,
+    }..removeWhere((_, value) => value == 0);
+
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(color: colors.primary.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+          child: Icon(switch (item?.categoryType) {
+            CategoryType.music => Icons.headphones_rounded,
+            CategoryType.mantra => Icons.self_improvement_rounded,
+            _ => Icons.format_quote_rounded,
+          }, color: colors.primary),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item?.title ?? 'محتوای در دسترس نیست', maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(_eventLabel(group.latest.eventType) + ' · ' + _dateLabel(group.latest.occurredAt),
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+              if (counts.isNotEmpty) ...[
+                const SizedBox(height: 9),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 5,
+                  children: counts.entries.map((entry) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
+                    child: Text(entry.key + ' ' + entry.value.toString(), style: theme.textTheme.labelSmall),
+                  )).toList(),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 5),
+        Icon(Icons.chevron_left_rounded, color: colors.onSurfaceVariant),
+      ],
+    );
+
+    return NeumorphicSurface(
+      onTap: item == null ? null : () => ItemDetailSheet.show(context, itemId: item.id),
+      radius: 18,
+      depth: 5,
+      padding: const EdgeInsets.all(13),
+      child: content,
+    );
+  }
+
+  Widget _emptyState(ThemeData theme, IconData icon, String message) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 42, horizontal: 18),
+    child: Column(children: [
+      Icon(icon, size: 42, color: theme.colorScheme.onSurfaceVariant),
+      const SizedBox(height: 12),
+      Text(message, textAlign: TextAlign.center,
+        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.7)),
+    ]),
+  );
+}
