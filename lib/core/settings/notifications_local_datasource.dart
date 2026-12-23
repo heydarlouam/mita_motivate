@@ -6,33 +6,53 @@ class NotificationsLocalDataSource {
   final AppStorage storage;
   NotificationsLocalDataSource(this.storage);
 
+  String _scope = "guest";
+  String _key(String key) => "${_scope}::${key}";
+
+  /// Reminder schedules are isolated per guest/account on this device.
+  Future<void> setScope(String? userId) async {
+    final nextScope = userId == null ? "guest" : "user_${userId}";
+    if (nextScope == _scope) return;
+    _scope = nextScope;
+    if (userId == null) return;
+
+    for (final key in [_kConfigs, _kRules]) {
+      final scopedKey = _key(key);
+      if (storage.getString(scopedKey) != null) continue;
+      final legacyValue = storage.getString(key);
+      if (legacyValue == null) continue;
+      await storage.setString(scopedKey, legacyValue);
+      await storage.remove(key);
+    }
+  }
+
   static const _kConfigs = "notif_configs_v1";
   static const _kRules = "notif_rules_v1";
   static const _kOnboardingSeen = "notif_onboarding_seen_v1";
 
   // ---- Onboarding flag ----
-  bool loadOnboardingSeen() => storage.getBool(_kOnboardingSeen) ?? false;
-  Future<void> saveOnboardingSeen(bool v) => storage.setBool(_kOnboardingSeen, v);
+  bool loadOnboardingSeen() => storage.getBool(_key(_kOnboardingSeen)) ?? false;
+  Future<void> saveOnboardingSeen(bool v) => storage.setBool(_key(_kOnboardingSeen), v);
 
   // ---- Configs ----
   List<NotificationConfig> loadConfigs() {
-    final raw = storage.getString(_kConfigs);
+    final raw = storage.getString(_key(_kConfigs));
     return decodeList(raw, NotificationConfig.fromMap);
   }
 
   Future<void> saveConfigs(List<NotificationConfig> configs) {
     final raw = encodeList(configs, (c) => c.toMap());
-    return storage.setString(_kConfigs, raw);
+    return storage.setString(_key(_kConfigs), raw);
   }
 
   // ---- Rules (ItemId + ConfigId) ----
   List<ScheduledItemRule> loadRules() {
-    final raw = storage.getString(_kRules);
+    final raw = storage.getString(_key(_kRules));
     return decodeList(raw, ScheduledItemRule.fromMap);
   }
 
   Future<void> saveRules(List<ScheduledItemRule> rules) {
     final raw = encodeList(rules, (r) => r.toMap());
-    return storage.setString(_kRules, raw);
+    return storage.setString(_key(_kRules), raw);
   }
 }
