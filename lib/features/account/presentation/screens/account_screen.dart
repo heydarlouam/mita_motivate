@@ -132,7 +132,7 @@ class AccountScreen extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    OutlinedButton.icon(
+                    NeumorphicIconActionButton(outlined: true, 
                       onPressed: auth.isLoading
                           ? null
                           : () async {
