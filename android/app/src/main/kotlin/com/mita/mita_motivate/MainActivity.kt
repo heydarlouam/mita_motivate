@@ -1,6 +1,8 @@
 package com.mita.mita_motivate
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -14,6 +16,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL = "mita_motivate/media_session"
         private const val BATTERY_CHANNEL = "mita_motivate/battery_optimization"
         private const val MAX_PENDING_MEDIA_EVENTS = 16
+        private const val NOTIFICATION_PERMISSION_REQUEST = 7301
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
         private var flutterHandlerReady = false
@@ -34,6 +37,7 @@ class MainActivity : FlutterActivity() {
 
     private lateinit var mediaControlChannel: MethodChannel
     private lateinit var batteryChannel: MethodChannel
+    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -89,6 +93,25 @@ class MainActivity : FlutterActivity() {
         )
         batteryChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "requestNotificationPermission" -> {
+                    if (Build.VERSION.SDK_INT < 33) {
+                        result.success(
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        )
+                    } else if (
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        result.success(true)
+                    } else if (pendingNotificationPermissionResult != null) {
+                        result.error("permission_request_in_progress", "A notification permission request is already active.", null)
+                    } else {
+                        pendingNotificationPermissionResult = result
+                        requestPermissions(
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            NOTIFICATION_PERMISSION_REQUEST
+                        )
+                    }
+                }
                 "isIgnoringBatteryOptimizations" -> {
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
                         result.success(true)
@@ -179,6 +202,20 @@ class MainActivity : FlutterActivity() {
             }
         }
         dispatchLaunchIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingNotificationPermissionResult?.success(granted)
+            pendingNotificationPermissionResult = null
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
