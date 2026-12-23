@@ -11,6 +11,16 @@ class PermissionStatusBanner extends StatefulWidget {
 
   @override
   State<PermissionStatusBanner> createState() => _PermissionStatusBannerState();
+
+  static Future<void> showPermissionManager(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => const _PermissionManagerSheet(),
+    );
+  }
 }
 
 class _PermissionStatusBannerState extends State<PermissionStatusBanner>
@@ -48,16 +58,6 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
       _notificationsGranted = values[0];
       _batteryExempt = _showBattery ? values[1] : true;
     });
-  }
-
-  static Future<void> showPermissionManager(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => const _PermissionManagerSheet(),
-    );
   }
 
   Future<void> _openManager() async {
