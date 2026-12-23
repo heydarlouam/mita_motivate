@@ -28,6 +28,8 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     with WidgetsBindingObserver {
   bool? _notificationsGranted;
   bool? _batteryExempt;
+  bool? _exactAlarmGranted;
+  bool get _showExactAlarm => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
@@ -52,12 +54,14 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     final service = context.read<NotificationService>();
     final values = await Future.wait([
       service.isPermissionGranted(),
+      if (_showExactAlarm) service.isExactAlarmPermissionGranted(),
       if (_showBattery) service.isBatteryOptimizationExempt(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
-      _batteryExempt = _showBattery ? values[1] : true;
+      _exactAlarmGranted = _showExactAlarm ? values[1] : true;
+      _batteryExempt = _showBattery ? values[_showExactAlarm ? 2 : 1] : true;
     });
   }
 
@@ -68,19 +72,28 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
 
   @override
   Widget build(BuildContext context) {
-    if (_notificationsGranted == null || (_showBattery && _batteryExempt == null)) {
+    if (_notificationsGranted == null ||
+        (_showExactAlarm && _exactAlarmGranted == null) ||
+        (_showBattery && _batteryExempt == null)) {
       return const SizedBox.shrink();
     }
     final notificationsOn = _notificationsGranted!;
+    final exactAlarmOn = _exactAlarmGranted ?? true;
     final batteryOn = _batteryExempt ?? true;
-    if (notificationsOn && batteryOn) return const SizedBox.shrink();
+    if (notificationsOn && exactAlarmOn && batteryOn) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final accent = theme.extension<NeumorphicThemeData>()?.accent ?? theme.colorScheme.primary;
-    final title = !notificationsOn ? "یادآوری‌ها خاموش‌اند" : "وضعیت باتری نیاز به بررسی دارد";
+    final title = !notificationsOn
+        ? "اعلان‌ها غیرفعال‌اند"
+        : !exactAlarmOn
+            ? "زمان‌بندی دقیق غیرفعال است"
+            : "وضعیت باتری نیاز به بررسی دارد";
     final subtitle = !notificationsOn
         ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
-        : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
+        : !exactAlarmOn
+            ? "برای اجرای یادآوری در ساعت انتخاب‌شده، آلارم دقیق را فعال کن."
+            : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -107,6 +120,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
                   runSpacing: 3,
                   children: [
                     _PermissionMiniStatus(label: "اعلان", enabled: notificationsOn),
+                    if (_showExactAlarm) _PermissionMiniStatus(label: "آلارم دقیق", enabled: exactAlarmOn),
                     if (_showBattery) _PermissionMiniStatus(label: "باتری", enabled: batteryOn),
                   ],
                 ),
@@ -150,8 +164,11 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     with WidgetsBindingObserver {
   bool? _notificationsGranted;
   bool? _batteryExempt;
+  bool? _exactAlarmGranted;
+  bool _workingExactAlarm = false;
   bool _workingNotifications = false;
   bool _workingBattery = false;
+  bool get _showExactAlarm => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
@@ -169,19 +186,28 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      _refresh().then((_) async {
+        if (!mounted) return;
+        if (_notificationsGranted == true && _exactAlarmGranted == true) {
+          await context.read<NotificationsProvider>().reschedule();
+        }
+      });
+    }
   }
 
   Future<void> _refresh() async {
     final service = context.read<NotificationService>();
     final values = await Future.wait([
       service.isPermissionGranted(),
+      if (_showExactAlarm) service.isExactAlarmPermissionGranted(),
       if (_showBattery) service.isBatteryOptimizationExempt(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
-      _batteryExempt = _showBattery ? values[1] : true;
+      _exactAlarmGranted = _showExactAlarm ? values[1] : true;
+      _batteryExempt = _showBattery ? values[_showExactAlarm ? 2 : 1] : true;
     });
   }
 
@@ -211,6 +237,23 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     }
   }
 
+  Future<void> _enableExactAlarm() async {
+    if (_workingExactAlarm) return;
+    setState(() => _workingExactAlarm = true);
+    try {
+      final service = context.read<NotificationService>();
+      await service.requestExactAlarmPermission();
+      // Android opens a system page; its result is authoritative only after
+      // the user returns and the lifecycle refresh checks it again.
+      await _refresh();
+      if (mounted && _exactAlarmGranted == true && _notificationsGranted == true) {
+        await context.read<NotificationsProvider>().reschedule();
+      }
+    } finally {
+      if (mounted) setState(() => _workingExactAlarm = false);
+    }
+  }
+
   Future<void> _enableBattery() async {
     if (_workingBattery) return;
     setState(() => _workingBattery = true);
@@ -229,6 +272,7 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     final theme = Theme.of(context);
     final notificationsOn = _notificationsGranted ?? false;
     final batteryOn = _batteryExempt ?? false;
+    final exactAlarmOn = _exactAlarmGranted ?? false;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: ConstrainedBox(
@@ -263,6 +307,25 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                   await context.read<NotificationService>().openNotificationSettings();
                 },
               ),
+              if (_showExactAlarm) ...[
+                const SizedBox(height: 12),
+                _PermissionRow(
+                  icon: Icons.alarm_on_outlined,
+                  title: "زمان‌بندی دقیق آلارم",
+                  description: exactAlarmOn
+                      ? "اجازه زمان‌بندی دقیق فعال است؛ یادآوری‌ها می‌توانند در زمان انتخاب‌شده و در حالت Doze زمان‌بندی شوند."
+                      : "برای زمان‌بندی دقیق یادآوری‌ها در Android 12 به بعد، دسترسی «Alarms & reminders» را برای Mita فعال کن. پس از بازگشت، وضعیت خودکار بررسی و زمان‌بندی‌ها دوباره ثبت می‌شوند.",
+                  enabled: exactAlarmOn,
+                  busy: _workingExactAlarm || _exactAlarmGranted == null,
+                  actionLabel: "فعال‌سازی آلارم دقیق",
+                  onPressed: _enableExactAlarm,
+                  showSettingsAction: !exactAlarmOn,
+                  settingsLabel: "باز کردن تنظیمات آلارم دقیق",
+                  onSettingsPressed: () async {
+                    await context.read<NotificationService>().requestExactAlarmPermission();
+                  },
+                ),
+              ],
               if (_showBattery) ...[
                 const SizedBox(height: 12),
                 _PermissionRow(
@@ -284,8 +347,8 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 ),
               ],
               const SizedBox(height: 14),
-              if (notificationsOn && batteryOn)
-                const Text("همه دسترسی‌های موردنیاز فعال هستند.", textAlign: TextAlign.center),
+              if (notificationsOn && exactAlarmOn && batteryOn)
+                const Text("همه دسترسی‌های یادآوری فعال هستند.", textAlign: TextAlign.center),
               TextButton(onPressed: () => Navigator.pop(context), child: const Text("بستن")),
             ],
           ),
