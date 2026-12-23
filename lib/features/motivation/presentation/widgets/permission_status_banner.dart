@@ -15,7 +15,6 @@ class PermissionStatusBanner extends StatefulWidget {
   static Future<void> showPermissionManager(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
-      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -82,18 +81,13 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
         ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
         : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return NeumorphicSurface(
       onTap: _openManager,
-      child: NeumorphicSurface(
-        // Handle the tap on the outer gesture detector rather than relying
-        // on the package's internal onTap recognizer. This keeps the whole
-        // banner reliably tappable across Neumorphic themes.
-        radius: 14,
-        depth: 3,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
+      radius: 14,
+      depth: 3,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
           Icon(Icons.notifications_active_outlined, color: accent, size: 21),
           const SizedBox(width: 9),
           Expanded(
@@ -118,8 +112,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
           ),
           const SizedBox(width: 6),
           Icon(Icons.chevron_left_rounded, color: theme.colorScheme.onSurfaceVariant),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -199,15 +192,10 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       // return value (older Android versions have no runtime permission
       // prompt and app-level notifications may still be disabled in Settings).
       final granted = await service.isPermissionGranted();
-      final needsSettings = !granted
-          ? await service.shouldOpenNotificationSettings()
-          : false;
       if (mounted) {
         setState(() {
           _notificationsGranted = granted;
-          // A first denial remains retryable. Show Settings only when the OS
-          // has permanently blocked the prompt or the reminder channel.
-          _notificationNeedsSettings = needsSettings;
+          _notificationNeedsSettings = !granted;
         });
       }
       if (granted && mounted) {
@@ -221,11 +209,11 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     }
   }
 
-  Future<void> _openBatterySettings() async {
+  Future<void> _enableBattery() async {
     if (_workingBattery) return;
     setState(() => _workingBattery = true);
     try {
-      await context.read<NotificationService>().openAppBatterySettings();
+      await context.read<NotificationService>().requestBatteryOptimizationExemption();
     } finally {
       if (mounted) {
         setState(() => _workingBattery = false);
@@ -268,7 +256,6 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 showSettingsAction: _notificationNeedsSettings,
                 onSettingsPressed: () async {
                   await context.read<NotificationService>().openApplicationSettings();
-                  if (mounted) await _refresh();
                 },
               ),
               if (_showBattery) ...[
