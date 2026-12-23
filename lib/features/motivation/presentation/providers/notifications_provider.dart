@@ -172,12 +172,12 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     print('🔄 Rescheduling all notifications...');
     print('📋 Rules count: ${rules.length}');
 
-    // صبر می‌کنیم تا MotivationProvider و کشش آماده بشه
-    int retry = 0;
-    while ((_mp == null || _mp!.isCacheEmpty()) && retry < 10) {
-      print('⚠️ Waiting for MotivationProvider cache... (${retry + 1}/10)');
-      await Future.delayed(Duration(milliseconds: 500));
-      retry++;
+    // The catalog is now lazy-loaded. Do not cancel existing OS reminders
+    // while their item text is not in memory yet.
+    final hasEnabledRules = rules.any((rule) => rule.enabled);
+    if (hasEnabledRules && (_mp == null || _mp!.isCacheEmpty())) {
+      print('⏭️ Keeping existing reminders; catalog items have not been loaded yet.');
+      return;
     }
 
     print('📦 MotivationProvider cache size: ${_mp?.getCacheSize() ?? 0}');
