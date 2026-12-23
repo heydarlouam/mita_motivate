@@ -7,6 +7,7 @@ import "package:flutter/services.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/audio_player_section.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/models/mantra_item_model.dart";
@@ -426,10 +427,9 @@ String _configSubtitle(NotificationConfig c) {
 
 Future<bool> _ensureNotifPermission(BuildContext context) async {
   final notif = context.read<NotificationService>();
-  final granted = await notif.isPermissionGranted();
-  if (granted) return true;
+  if (await notif.isPermissionGranted()) return true;
 
-  final ok = await showModalBottomSheet<bool>(
+  final continueToPermissions = await showModalBottomSheet<bool>(
     context: context,
     useSafeArea: true,
     showDragHandle: true,
@@ -456,14 +456,15 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
               ),
               const SizedBox(height: 10),
               Text(
-                "برای ساخت یا فعال‌کردن زمان‌بندی‌ها، باید اعلان‌ها فعال باشن.",
+                "برای فعال‌کردن زمان‌بندی این آیتم، باید دسترسی اعلان را فعال کنی. در مرحله بعد، وضعیت همه دسترسی‌های لازم را می‌بینی.",
                 style: Theme.of(ctx).textTheme.bodyMedium,
               ),
               const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
-                    child: NeumorphicActionButton(outlined: true, 
+                    child: NeumorphicActionButton(
+                      outlined: true,
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text("فعلاً نه"),
                     ),
@@ -485,9 +486,14 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
     },
   );
 
-  if (ok != true) return false;
-  final res = await notif.requestPermission();
-  return res;
+  if (continueToPermissions != true || !context.mounted) return false;
+
+  // Close the introductory sheet first, then open the same permission
+  // manager used on Home so the user can grant every missing permission.
+  await PermissionStatusBanner.showPermissionManager(context);
+  if (!context.mounted) return false;
+
+  return notif.isPermissionGranted();
 }
 
 Future<NotificationConfig?> _showConfigEditor(
