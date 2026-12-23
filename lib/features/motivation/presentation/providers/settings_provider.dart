@@ -10,7 +10,7 @@ import "package:mita_motivate/core/settings/settings_local_datasource.dart";
 import "package:mita_motivate/core/navigation/motion_timing.dart";
 
 
-enum AppThemeMode { system, light, dark, smart }
+enum AppThemeMode { system, light, dark, smart, neumorphicLight, neumorphicDark }
 
 class SettingsProvider extends ChangeNotifier {
   // با GetIt مقداردهی می‌شه
@@ -39,6 +39,8 @@ class SettingsProvider extends ChangeNotifier {
       "light" => AppThemeMode.light,
       "dark" => AppThemeMode.dark,
       "smart" => AppThemeMode.smart,
+      "neumorphic_light" => AppThemeMode.neumorphicLight,
+      "neumorphic_dark" => AppThemeMode.neumorphicDark,
       _ => AppThemeMode.system,
     };
 
@@ -88,6 +90,9 @@ class SettingsProvider extends ChangeNotifier {
     previewMotionSlowdown(value);
     await _local.saveMotionSlowdown(motionSlowdown);
   }
+
+  bool get isNeumorphicTheme => appThemeMode == AppThemeMode.neumorphicLight || appThemeMode == AppThemeMode.neumorphicDark;
+  bool get isNeumorphicDark => appThemeMode == AppThemeMode.neumorphicDark;
 
   Color get paletteSeedColor => switch (paletteId) {
     "ocean" => const Color(0xFF008C95),
@@ -149,6 +154,8 @@ class SettingsProvider extends ChangeNotifier {
       AppThemeMode.dark => ThemeMode.dark,
       AppThemeMode.system => ThemeMode.system,
       AppThemeMode.smart => _isDayNow() ? ThemeMode.light : ThemeMode.dark,
+      AppThemeMode.neumorphicLight => ThemeMode.light,
+      AppThemeMode.neumorphicDark => ThemeMode.dark,
     };
   }
 
@@ -199,6 +206,8 @@ class SettingsProvider extends ChangeNotifier {
     AppThemeMode.light => "light",
     AppThemeMode.dark => "dark",
     AppThemeMode.smart => "smart",
+    AppThemeMode.neumorphicLight => "neumorphic_light",
+    AppThemeMode.neumorphicDark => "neumorphic_dark",
     _ => "system",
   };
 
