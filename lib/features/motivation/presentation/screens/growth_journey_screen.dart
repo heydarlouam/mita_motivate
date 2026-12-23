@@ -1,6 +1,8 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/my_items_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/engagement_report_screen.dart";
 import "package:provider/provider.dart";
 import "package:shamsi_date/shamsi_date.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
@@ -34,6 +36,24 @@ class GrowthJourneyScreen extends StatelessWidget {
         appBar: AppBar(
           title: const Text("مسیر رشد من"),
           centerTitle: false,
+          actions: [
+            IconButton(
+              tooltip: "آیتم‌های من",
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MyItemsScreen()),
+              ),
+              icon: const Icon(Icons.library_books_outlined),
+            ),
+            IconButton(
+              tooltip: "گزارش تعامل",
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EngagementReportScreen()),
+              ),
+              icon: const Icon(Icons.analytics_outlined),
+            ),
+          ],
         ),
         body: activity.isLoading && activity.dailyProgress.isEmpty
             ? const Center(child: CircularProgressIndicator())
