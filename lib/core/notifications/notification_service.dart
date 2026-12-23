@@ -275,6 +275,20 @@ class NotificationService {
 
   Future<bool> openApplicationSettings() => ph.openAppSettings();
 
+  Future<void> openAppBatterySettings() async {
+    if (!_isAndroid) {
+      await openApplicationSettings();
+      return;
+    }
+    try {
+      await _batteryChannel.invokeMethod<void>('openAppBatterySettings');
+    } on PlatformException {
+      await openApplicationSettings();
+    } on MissingPluginException {
+      await openApplicationSettings();
+    }
+  }
+
   Future<void> rescheduleAll({
     required List<NotificationConfig> configs,
     required List<ScheduledItemRule> rules,
