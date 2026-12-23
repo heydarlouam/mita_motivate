@@ -1,3 +1,4 @@
+import "dart:io";
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
@@ -24,6 +25,90 @@ class NotificationsSettingsScreen extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _BatteryOptimizationStatusCard extends StatefulWidget {
+  const _BatteryOptimizationStatusCard();
+
+  @override
+  State<_BatteryOptimizationStatusCard> createState() =>
+      _BatteryOptimizationStatusCardState();
+}
+
+class _BatteryOptimizationStatusCardState
+    extends State<_BatteryOptimizationStatusCard> {
+  late Future<bool> _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = context.read<NotificationService>().isBatteryOptimizationExempt();
+  }
+
+  Future<void> _request() async {
+    final service = context.read<NotificationService>();
+    await service.requestBatteryOptimizationExemption();
+    if (!mounted) return;
+    setState(() => _status = service.isBatteryOptimizationExempt());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return NeumorphicSurface(
+      radius: 16,
+      depth: 4,
+      padding: const EdgeInsets.all(13),
+      child: FutureBuilder<bool>(
+        future: _status,
+        builder: (context, snapshot) {
+          final exempt = snapshot.data ?? false;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                exempt ? Icons.battery_charging_full : Icons.battery_saver_outlined,
+                color: exempt ? theme.colorScheme.primary : theme.colorScheme.error,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "محدودیت بهینه‌سازی باتری",
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      exempt
+                          ? "Mita از محدودیت بهینه‌سازی باتری مستثنا شده است."
+                          : "برای کاهش احتمال تأخیر در یادآوری‌های پس‌زمینه، می‌توانی این محدودیت را برداری.",
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.6,
+                      ),
+                    ),
+                    if (!exempt) ...[
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: snapshot.connectionState == ConnectionState.waiting
+                            ? null
+                            : _request,
+                        child: const Text("درخواست دسترسی باتری"),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _NotificationsSettingsCard extends StatelessWidget {
@@ -77,6 +162,11 @@ class _NotificationsSettingsCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
+              ],
+
+              if (Platform.isAndroid) ...[
+                const SizedBox(height: 12),
+                const _BatteryOptimizationStatusCard(),
               ],
 
               Row(
