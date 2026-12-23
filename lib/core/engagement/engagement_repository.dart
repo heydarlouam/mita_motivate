@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,9 +13,10 @@ import 'engagement_event.dart';
 
 /// Local-first event journal. Guest events remain on-device until an account
 /// signs in; account events are synced idempotently to Supabase.
-class EngagementRepository {
+class EngagementRepository with WidgetsBindingObserver {
   EngagementRepository({required AppStorage storage})
       : _storage = storage {
+    WidgetsBinding.instance.addObserver(this);
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       unawaited(syncPendingForCurrentUser());
     });
@@ -311,7 +313,15 @@ class EngagementRepository {
     return next;
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(syncPendingForCurrentUser());
+    }
+  }
+
   Future<void> dispose() async {
+    WidgetsBinding.instance.removeObserver(this);
     await _authSubscription.cancel();
   }
 
