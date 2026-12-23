@@ -26,10 +26,20 @@ class PersonalizationScreen extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (sheetContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: ConstrainedBox(
+      // Keep the modal route itself transparent. Its visible surface is
+      // painted by the builder below so it follows live theme changes.
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final sheetTheme = Theme.of(sheetContext);
+        final neumorphic = sheetTheme.extension<NeumorphicThemeData>();
+        final sheetBackground =
+            neumorphic?.background ?? sheetTheme.colorScheme.surface;
+
+        return Material(
+          color: sheetBackground,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
           ),
@@ -64,9 +74,10 @@ class PersonalizationScreen extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
