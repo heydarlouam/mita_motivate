@@ -618,6 +618,65 @@ class _CollectionItemTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: cs.primary.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: icon == null
+              ? Text(number.toString().padLeft(2, "0"), style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w900))
+              : Icon(icon, color: cs.primary, size: 22),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+              if (preview.trim().isNotEmpty) ...[
+                const SizedBox(height: 7),
+                Text(preview, maxLines: 3, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(height: 1.55, color: cs.onSurfaceVariant)),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text("مشاهده", style: theme.textTheme.labelMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 5),
+                  Icon(Icons.arrow_back_rounded, size: 15, color: cs.primary),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (isFavorite) ...[
+          const SizedBox(width: 10),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.10), shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: const Icon(Icons.favorite_rounded, color: Colors.redAccent, size: 19),
+          ),
+        ],
+      ],
+    );;
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        onTap: onTap,
+        radius: 20,
+        depth: 7,
+        padding: const EdgeInsets.all(16),
+        child: content,
+      );
+    }
     return Material(
       color: cs.surface,
       borderRadius: BorderRadius.circular(20),
@@ -630,82 +689,7 @@ class _CollectionItemTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: cs.outlineVariant.withOpacity(0.7)),
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: cs.primary.withOpacity(0.09),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: icon == null
-                    ? Text(number.toString().padLeft(2, "0"), style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w900))
-                    : Icon(icon, color: cs.primary, size: 22),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    if (preview.trim().isNotEmpty) ...[
-                      const SizedBox(height: 7),
-                      Text(
-                        preview,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          height: 1.55,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          "مشاهده",
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: cs.primary,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Icon(Icons.arrow_back_rounded,
-                            size: 15, color: cs.primary),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (isFavorite) ...[
-                const SizedBox(width: 10),
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: Colors.red.withValues(alpha: 0.10),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.favorite_rounded,
-                    color: Colors.redAccent,
-                    size: 19,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          child: content,
         ),
       ),
     );
