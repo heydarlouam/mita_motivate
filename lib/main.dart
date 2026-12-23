@@ -145,7 +145,7 @@ class MyApp extends StatelessWidget {
             ) : null,
             inputDecorationTheme: isNeumorphic ? InputDecorationTheme(
               filled: true,
-              fillColor: neumorphicBg,
+              fillColor: Colors.transparent,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               border: neumorphicInputBorder,
               enabledBorder: neumorphicInputBorder,
@@ -333,7 +333,7 @@ class MyApp extends StatelessWidget {
             ) : null,
             inputDecorationTheme: isNeumorphic ? InputDecorationTheme(
               filled: true,
-              fillColor: neumorphicBg,
+              fillColor: Colors.transparent,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
               border: neumorphicInputBorder,
               enabledBorder: neumorphicInputBorder,
