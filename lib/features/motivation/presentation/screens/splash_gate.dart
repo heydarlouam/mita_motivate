@@ -87,27 +87,42 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final neumorphic = theme.extension<NeumorphicThemeData>();
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.auto_awesome, size: 54, color: neumorphic?.accent ?? scheme.primary),
+        const SizedBox(height: 12),
+        Text(
+          "mita",
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: neumorphic?.text ?? scheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 20),
+        const SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(),
+        ),
+      ],
+    );
 
     return Scaffold(
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.auto_awesome, size: 54, color: scheme.primary),
-            const SizedBox(height: 12),
-            const Text(
-              "mita",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(),
-            ),
-          ],
-        ),
+        child: neumorphic == null
+            ? content
+            : NeumorphicSurface(
+                radius: 28,
+                depth: 9,
+                padding: const EdgeInsets.symmetric(horizontal: 42, vertical: 36),
+                child: content,
+              ),
       ),
     );
   }
