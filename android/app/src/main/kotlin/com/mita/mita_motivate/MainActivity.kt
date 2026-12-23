@@ -17,6 +17,7 @@ class MainActivity : FlutterActivity() {
         private const val BATTERY_CHANNEL = "mita_motivate/battery_optimization"
         private const val MAX_PENDING_MEDIA_EVENTS = 16
         private const val NOTIFICATION_PERMISSION_REQUEST = 7301
+        private const val NOTIFICATION_PERMISSION_DENIALS_KEY = "notification_permission_denials"
         private var mediaEvents: MethodChannel? = null
         private var pendingItemId: String? = null
         private var flutterHandlerReady = false
@@ -101,15 +102,36 @@ class MainActivity : FlutterActivity() {
                     } else if (
                         checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                     ) {
+                        getSharedPreferences("mita_permissions", MODE_PRIVATE)
+                            .edit()
+                            .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
+                            .apply()
                         result.success(true)
                     } else if (pendingNotificationPermissionResult != null) {
                         result.error("permission_request_in_progress", "A notification permission request is already active.", null)
                     } else {
-                        pendingNotificationPermissionResult = result
-                        requestPermissions(
-                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                            NOTIFICATION_PERMISSION_REQUEST
-                        )
+                        val denials = getSharedPreferences("mita_permissions", MODE_PRIVATE)
+                            .getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
+                        if (denials >= 2) {
+                            // Android no longer displays the runtime dialog after
+                            // repeated denials. Send the user to this app's notification settings.
+                            try {
+                                val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(settingsIntent)
+                                result.success(false)
+                            } catch (error: Exception) {
+                                result.error("notification_settings_unavailable", error.message, null)
+                            }
+                        } else {
+                            pendingNotificationPermissionResult = result
+                            requestPermissions(
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                NOTIFICATION_PERMISSION_REQUEST
+                            )
+                        }
                     }
                 }
                 "isIgnoringBatteryOptimizations" -> {
@@ -213,6 +235,26 @@ class MainActivity : FlutterActivity() {
         if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
             val granted = grantResults.isNotEmpty() &&
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (Build.VERSION.SDK_INT >= 33) {
+                val preferences = getSharedPreferences("mita_permissions", MODE_PRIVATE)
+                if (granted) {
+                    preferences.edit().putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0).apply()
+                } else {
+                    val currentDenials = preferences.getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
+                    val updatedDenials = if (
+                        !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+                    ) {
+                        // A false rationale after a denial means Android has fixed the denial
+                        // (for example, after the second rejection).
+                        2
+                    } else {
+                        (currentDenials + 1).coerceAtMost(2)
+                    }
+                    preferences.edit()
+                        .putInt(NOTIFICATION_PERMISSION_DENIALS_KEY, updatedDenials)
+                        .apply()
+                }
+            }
             pendingNotificationPermissionResult?.success(granted)
             pendingNotificationPermissionResult = null
         }
