@@ -208,7 +208,22 @@ class NotificationService {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       final enabled = await android?.areNotificationsEnabled();
-      return enabled ?? false;
+      if (enabled != true) return false;
+
+      // App-level permission can be enabled while the dedicated reminder
+      // channel is individually blocked by the user on Android 8+.
+      try {
+        final channels = await android?.getNotificationChannels();
+        final reminderChannel = channels
+            ?.where((channel) => channel.id == channelId)
+            .firstOrNull;
+        if (reminderChannel?.importance == Importance.none) return false;
+      } on PlatformException {
+        // Fall back to the app-level status if channel inspection is unavailable.
+      } on MissingPluginException {
+        // Older plugin/platform implementations may not expose channel data.
+      }
+      return true;
     }
     if (_isIOS) {
       final status = await ph.Permission.notification.status;
