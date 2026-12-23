@@ -1,4 +1,6 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 
 /// Activity chart for the last seven or thirty days, backed by daily_progress.
 class ActivityWeekChart extends StatefulWidget {
@@ -41,7 +43,7 @@ class _ActivityWeekChartState extends State<ActivityWeekChart> {
     final colors = theme.colorScheme;
     const dayNames = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
-    return Column(
+    final chartContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -155,6 +157,16 @@ class _ActivityWeekChartState extends State<ActivityWeekChart> {
         ],
       ],
     );
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 18,
+        depth: 6,
+        padding: const EdgeInsets.all(14),
+        child: chartContent,
+      );
+    }
+    return chartContent;
   }
 }
 
