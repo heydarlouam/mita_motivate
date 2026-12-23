@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
@@ -13,9 +14,10 @@ import 'package:mita_motivate/features/motivation/data/models/quote_item_model.d
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Syncs private user activity. RLS remains the source of truth for ownership.
-class UserActivityProvider extends ChangeNotifier {
+class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   UserActivityProvider() {
     _userId = _client.auth.currentUser?.id;
+    WidgetsBinding.instance.addObserver(this);
     dailyGoal = _readLocalDailyGoal(_userId);
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       final nextUserId = _client.auth.currentUser?.id;
@@ -498,7 +500,13 @@ class UserActivityProvider extends ChangeNotifier {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(load());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _authSubscription.cancel();
     super.dispose();
   }
