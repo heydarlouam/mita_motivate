@@ -315,6 +315,36 @@ class _GrowthCalendarState extends State<_GrowthCalendar> {
                 colors.primary.withOpacity(0.62),
                 colors.primary,
               ];
+              final dayLabel = Center(
+                child: Text(
+                  _fa(day),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: selected || today ? FontWeight.w900 : FontWeight.w500,
+                    color: intensity >= 3 ? colors.onPrimary : colors.onSurface,
+                  ),
+                ),
+              );
+              final neumorphic = theme.extension<NeumorphicThemeData>();
+              if (neumorphic != null) {
+                return NeumorphicSurface(
+                  onTap: () => setState(() => _selectedDate = date),
+                  pressed: selected,
+                  radius: 10,
+                  depth: selected ? 2 : intensity == 0 ? 6 : 4,
+                  padding: EdgeInsets.zero,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: neumorphic.accent.withValues(alpha: intensity == 0 ? 0 : intensity * 0.055),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: selected ? neumorphic.accent : today ? neumorphic.mutedText : Colors.transparent,
+                        width: selected || today ? 1.5 : 0,
+                      ),
+                    ),
+                    child: dayLabel,
+                  ),
+                );
+              }
               return InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () => setState(() => _selectedDate = date),
@@ -328,15 +358,7 @@ class _GrowthCalendarState extends State<_GrowthCalendar> {
                       width: selected || today ? 2 : 0,
                     ),
                   ),
-                  child: Center(
-                    child: Text(
-                      _fa(day),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: selected || today ? FontWeight.w900 : FontWeight.w500,
-                        color: intensity >= 3 ? colors.onPrimary : colors.onSurface,
-                      ),
-                    ),
-                  ),
+                  child: dayLabel,
                 ),
               );
             },
