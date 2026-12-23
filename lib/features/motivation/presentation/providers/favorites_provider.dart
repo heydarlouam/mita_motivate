@@ -245,6 +245,7 @@ class FavoritesProvider extends ChangeNotifier {
 
   Future<void> clear() async {
     await _guard(() async {
+      final removedIds = _ids.toList(growable: false);
       final user = _client.auth.currentUser;
       if (user == null) {
         await _local.clear();
@@ -253,6 +254,13 @@ class FavoritesProvider extends ChangeNotifier {
       }
       _ids.clear();
       _cache.clear();
+      for (final itemId in removedIds) {
+        await locator<EngagementRepository>().record(
+          itemId: itemId,
+          eventType: 'item_unfavorited',
+          source: 'app',
+        );
+      }
     });
   }
 
