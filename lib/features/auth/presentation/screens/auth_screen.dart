@@ -117,7 +117,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 28),
                       if (_isRegister) ...[
-                        TextFormField(
+                        NeumorphicInputSurface(child: TextFormField(
                           controller: _nameController,
                           textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
@@ -129,10 +129,10 @@ class _AuthScreenState extends State<AuthScreen> {
                             if (value == null || value.trim().isEmpty) return 'نام را وارد کنید.';
                             return null;
                           },
-                        ),
+                        )),
                         const SizedBox(height: 14),
                       ],
-                      TextFormField(
+                      NeumorphicInputSurface(child: TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         autofillHints: const [AutofillHints.email],
@@ -149,9 +149,9 @@ class _AuthScreenState extends State<AuthScreen> {
                           }
                           return null;
                         },
-                      ),
+                      )),
                       const SizedBox(height: 14),
-                      TextFormField(
+                      NeumorphicInputSurface(child: TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
                         autofillHints: _isRegister
@@ -174,10 +174,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         onFieldSubmitted: (_) {
                           if (!_isRegister) _submit();
                         },
-                      ),
+                      )),
                       if (_isRegister) ...[
                         const SizedBox(height: 14),
-                        TextFormField(
+                        NeumorphicInputSurface(child: TextFormField(
                           controller: _confirmController,
                           obscureText: _obscureConfirm,
                           textInputAction: TextInputAction.done,
@@ -195,7 +195,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             return null;
                           },
                           onFieldSubmitted: (_) => _submit(),
-                        ),
+                        )),
                       ],
                       if (!_isRegister)
                         Align(
