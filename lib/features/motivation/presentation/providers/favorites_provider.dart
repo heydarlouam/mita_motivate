@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
@@ -18,6 +19,7 @@ class FavoritesProvider extends ChangeNotifier {
   late final MantraRepository _mantraRepo;
 
   final SupabaseClient _client = Supabase.instance.client;
+  final AppStorage _storage = locator<AppStorage>();
   late final StreamSubscription<AuthState> _authSubscription;
 
   bool isLoading = false;
@@ -79,8 +81,18 @@ class FavoritesProvider extends ChangeNotifier {
         return;
       }
 
-      // Merge guest favorites into the signed-in account once, using stable
-      // database UUIDs while the UI continues to use the existing legacy keys.
+      // Restore this account's local snapshot immediately. Any queued edits
+      // are replayed before pulling the authoritative cloud snapshot.
+      final accountCacheKey = _favoritesCacheKey(user.id);
+      if (_storage.getString(accountCacheKey) != null) {
+        _ids
+          ..clear()
+          ..addAll(_storage.getStringList(accountCacheKey));
+        await _hydrateMissing();
+      }
+      await _syncPendingFavoriteOps(user.id);
+
+      // Merge guest favorites into the signed-in account once.
       final guestIds = await _local.loadIds();
       if (guestIds.isNotEmpty) {
         final contentRows = await _client
@@ -126,6 +138,7 @@ class FavoritesProvider extends ChangeNotifier {
       _ids
         ..clear()
         ..addAll(nextIds);
+      await _storage.setStringList(accountCacheKey, _ids.toList());
       await _hydrateMissing();
 
       // Guest favorites are now safely merged into this account. Clear the
@@ -176,27 +189,17 @@ class FavoritesProvider extends ChangeNotifier {
         return;
       }
 
-      final contentUuid = await _contentUuidFor(item.id);
-      if (contentUuid == null) {
-        throw StateError('Content item was not found or is not accessible.');
-      }
-
-      if (_ids.contains(item.id)) {
-        await _client
-            .from('favorites')
-            .delete()
-            .eq('user_id', user.id)
-            .eq('content_item_id', contentUuid);
-        _ids.remove(item.id);
-        _cache.remove(item.id);
-      } else {
-        await _client.from('favorites').upsert({
-          'user_id': user.id,
-          'content_item_id': contentUuid,
-        }, onConflict: 'user_id,content_item_id');
+      final nextFavorite = !wasFavorite;
+      if (nextFavorite) {
         _ids.add(item.id);
         _cache[item.id] = item;
+      } else {
+        _ids.remove(item.id);
+        _cache.remove(item.id);
       }
+      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      await _queueFavoriteOperation(user.id, item.id, nextFavorite);
+      unawaited(_syncPendingFavoriteOps(user.id));
       await locator<EngagementRepository>().record(
         itemId: item.id,
         eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
@@ -229,16 +232,13 @@ class FavoritesProvider extends ChangeNotifier {
         return;
       }
 
-      final contentUuid = await _contentUuidFor(itemId);
-      if (contentUuid != null) {
-        await _client
-            .from('favorites')
-            .delete()
-            .eq('user_id', user.id)
-            .eq('content_item_id', contentUuid);
-      }
       _ids.remove(itemId);
       _cache.remove(itemId);
+      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      if (wasFavorite) {
+        await _queueFavoriteOperation(user.id, itemId, false);
+        unawaited(_syncPendingFavoriteOps(user.id));
+      }
       if (wasFavorite) {
         await locator<EngagementRepository>().record(
           itemId: itemId,
@@ -263,10 +263,18 @@ class FavoritesProvider extends ChangeNotifier {
       if (user == null) {
         await _local.clear();
       } else {
-        await _client.from('favorites').delete().eq('user_id', user.id);
+        for (final itemId in removedIds) {
+          await _queueFavoriteOperation(user.id, itemId, false);
+        }
+        _ids.clear();
+        _cache.clear();
+        await _storage.setStringList(_favoritesCacheKey(user.id), const []);
+        unawaited(_syncPendingFavoriteOps(user.id));
       }
-      _ids.clear();
-      _cache.clear();
+      if (user == null) {
+        _ids.clear();
+        _cache.clear();
+      }
       for (final itemId in removedIds) {
         await locator<EngagementRepository>().record(
           itemId: itemId,
@@ -278,6 +286,87 @@ class FavoritesProvider extends ChangeNotifier {
         );
       }
     });
+  }
+
+  String _favoritesCacheKey(String userId) =>
+      '${StorageKeys.favoritesItemIds}::user_$userId';
+
+  String _favoritesPendingKey(String userId) =>
+      'favorites_pending_ops_v1::user_$userId';
+
+  Future<void> _queueFavoriteOperation(
+    String userId,
+    String itemId,
+    bool favorite,
+  ) async {
+    final key = _favoritesPendingKey(userId);
+    final raw = _storage.getString(key);
+    List<Map<String, dynamic>> operations = [];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          operations = decoded.whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    operations.add({
+      'item_id': itemId,
+      'favorite': favorite,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await _storage.setString(key, jsonEncode(operations));
+  }
+
+  Future<void> _syncPendingFavoriteOps(String userId) async {
+    if (_client.auth.currentUser?.id != userId) return;
+    final key = _favoritesPendingKey(userId);
+    final raw = _storage.getString(key);
+    if (raw == null || raw.isEmpty) return;
+    List<Map<String, dynamic>> operations;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      operations = decoded.whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    } catch (_) {
+      return;
+    }
+
+    while (operations.isNotEmpty) {
+      if (_client.auth.currentUser?.id != userId) return;
+      final operation = operations.first;
+      final itemId = operation['item_id']?.toString() ?? '';
+      final favorite = operation['favorite'] == true;
+      if (itemId.isEmpty) {
+        operations.removeAt(0);
+        await _storage.setString(key, jsonEncode(operations));
+        continue;
+      }
+      try {
+        final contentUuid = await _contentUuidFor(itemId);
+        if (contentUuid == null) return;
+        if (favorite) {
+          await _client.from('favorites').upsert({
+            'user_id': userId,
+            'content_item_id': contentUuid,
+          }, onConflict: 'user_id,content_item_id');
+        } else {
+          await _client.from('favorites')
+              .delete()
+              .eq('user_id', userId)
+              .eq('content_item_id', contentUuid);
+        }
+        operations.removeAt(0);
+        await _storage.setString(key, jsonEncode(operations));
+      } catch (_) {
+        return;
+      }
+    }
+    await _storage.remove(key);
   }
 
   Future<void> _hydrateMissing() async {
