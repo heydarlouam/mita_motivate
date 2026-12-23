@@ -40,6 +40,15 @@ class NotificationService {
   }
 
   Future<void> _handleNotificationResponse(NotificationResponse response) async {
+    // The close action is handled by Android's notification action itself.
+    // Do not route it to the item-opening handler.
+    if (response.actionId == 'dismiss_notification') return;
+
+    if (response.actionId == 'open_item') {
+      await _handleTap(response.payload);
+      return;
+    }
+
     if (response.actionId == 'toggle_playback') {
       final handler = _nowPlayingActionHandler;
       if (handler == null) {
@@ -403,6 +412,11 @@ class NotificationService {
     final safeBody0 = body.trim().isEmpty ? "برای دیدن آیتم، باز کن 👀" : body.trim();
     final b = safeBody0.length > 140 ? "${safeBody0.substring(0, 140)}…" : safeBody0;
 
+    // Force RTL paragraph direction even when a title/body starts with a
+    // number, emoji, or Latin character.
+    final rtlTitle = '\u200F$t\u200F';
+    final rtlBody = '\u200F$b\u200F';
+
     final id = _notifId(itemId, c.id);
     final payload = jsonEncode({"itemId": itemId, "configId": c.id});
 
@@ -413,6 +427,23 @@ class NotificationService {
         channelDescription: NotificationService.channelDesc,
         importance: Importance.high,
         priority: Priority.high,
+        // Keep reminders visible until the user explicitly presses "بستن".
+        autoCancel: false,
+        ongoing: true,
+        actions: const <AndroidNotificationAction>[
+          AndroidNotificationAction(
+            'open_item',
+            'باز کردن آیتم',
+            showsUserInterface: true,
+            cancelNotification: false,
+          ),
+          AndroidNotificationAction(
+            'dismiss_notification',
+            'بستن',
+            showsUserInterface: false,
+            cancelNotification: true,
+          ),
+        ],
       ),
       iOS: const DarwinNotificationDetails(
         presentAlert: true,
@@ -426,8 +457,8 @@ class NotificationService {
       try {
         await _plugin.zonedSchedule(
           id: id,
-          title: t,
-          body: b,
+          title: rtlTitle,
+          body: rtlBody,
           scheduledDate: next,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -447,8 +478,8 @@ class NotificationService {
       try {
         await _plugin.zonedSchedule(
           id: wId,
-          title: t,
-          body: b,
+          title: rtlTitle,
+          body: rtlBody,
           scheduledDate: next,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
