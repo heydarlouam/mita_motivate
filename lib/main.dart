@@ -404,6 +404,45 @@ class MyApp extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               textStyle: TextStyle(color: neumorphicColors.text),
             ) : null,
+            iconButtonTheme: isNeumorphic ? IconButtonThemeData(
+              style: IconButton.styleFrom(
+                foregroundColor: neumorphicColors.mutedText,
+                backgroundColor: neumorphicBg,
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(10),
+              ),
+            ) : null,
+            chipTheme: isNeumorphic ? ChipThemeData(
+              backgroundColor: neumorphicBg,
+              selectedColor: neumorphicColors.accent.withValues(alpha: 0.20),
+              side: BorderSide.none,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              labelStyle: TextStyle(color: neumorphicColors.text, fontWeight: FontWeight.w600),
+              secondaryLabelStyle: TextStyle(color: neumorphicColors.accent),
+              elevation: 3,
+              pressElevation: 1,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            ) : null,
+            switchTheme: isNeumorphic ? SwitchThemeData(
+              thumbColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? neumorphicColors.accent : neumorphicColors.mutedText),
+              trackColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected)
+                    ? neumorphicColors.accent.withValues(alpha: 0.32)
+                    : neumorphicDarkShadow.withValues(alpha: 0.72)),
+              trackOutlineColor: WidgetStatePropertyAll(neumorphicDarkShadow.withValues(alpha: 0.45)),
+            ) : null,
+            checkboxTheme: isNeumorphic ? CheckboxThemeData(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              fillColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? neumorphicColors.accent : neumorphicBg),
+              checkColor: WidgetStatePropertyAll(neumorphicBg),
+              side: BorderSide(color: neumorphicColors.mutedText),
+            ) : null,
+            radioTheme: isNeumorphic ? RadioThemeData(
+              fillColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? neumorphicColors.accent : neumorphicColors.mutedText),
+            ) : null,
             listTileTheme: isNeumorphic ? ListTileThemeData(
               iconColor: neumorphicColors.mutedText,
               textColor: neumorphicColors.text,
