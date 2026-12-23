@@ -104,15 +104,6 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Row(
                 children: [
-                  IconButton(
-                    tooltip: "علاقه‌مندی‌ها",
-                    icon: const Icon(Icons.favorite_border_rounded),
-                    onPressed: () => Navigator.push(
-                      context,
-                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                    ),
-                  ),
-                  const Spacer(),
                   if (auth.isAuthenticated)
                     Expanded(
                       child: _HomeProfileCard(
@@ -132,6 +123,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         letterSpacing: 0.4,
                       ),
                     ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: "علاقه‌مندی‌ها",
+                    icon: const Icon(Icons.favorite_border_rounded),
+                    onPressed: () => Navigator.push(
+                      context,
+                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
