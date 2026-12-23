@@ -30,7 +30,8 @@ supabase/
     ├── 20261223103034_add_user_item_events.sql
     ├── 20261223104206_add_admin_engagement_rollups.sql
     ├── 20261223104917_fix_admin_engagement_rollup_upsert.sql
-    └── 20261223105133_exclude_dismissals_from_top_engagement_items.sql
+    ├── 20261223105133_exclude_dismissals_from_top_engagement_items.sql
+    └── 20261223105439_preserve_content_engagement_history.sql
 ```
 
 ## آنچه اکنون روی پروژه اجرا شده است
@@ -54,7 +55,7 @@ supabase/
 - anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
 - کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
 - بررسی زنده Supabase Issues: یک هشدار امنیتی برای خاموش بودن Leaked Password Protection، دو مورد info برای جدول‌های خصوصی بدون policy (با دسترسی مستقیم بسته)، و ۱۷ index استفاده‌نشده در دیتابیس کم‌ترافیک.
-- ۱۵ migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261223105133` است و فایل migration با همین version ثبت شده است.
+- ۱۶ migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261223105439` است و فایل migration با همین version ثبت شده است.
 - در حال حاضر هیچ Edge Function در پروژه deploy نشده است.
 - ممیزی مجوزها نشان داده جدول `public.user_content_views` به‌صورت پیش‌فرض امتیازهای اضافی `DELETE`، `TRUNCATE`، `REFERENCES` و `TRIGGER` را برای `authenticated` دارد؛ این مورد باید در migration بعدی با `REVOKE ALL` و اعطای مجدد فقط `SELECT, INSERT, UPDATE` اصلاح شود. هنوز روی دیتابیس تغییری اعمال نشده است.
 - هیچ محصول Myket، خرید یا اشتراکی seed نشده؛ SKUها باید از پنل واقعی فروشگاه تأیید شوند.
@@ -72,6 +73,7 @@ supabase/
 - بازشدن محتوا برای کاربر واردشده در `daily_progress` ثبت می‌شود. پخش صوت به `playback_history` متصل است و موقعیت پخش هر ۱۵ ثانیه و هنگام pause/seek/completion ذخیره می‌شود.
 - ژورنال تعاملات در `user_item_events` برای کاربر واردشده append-only است؛ RLS فقط خواندن و درج رکوردهای خود کاربر را اجازه می‌دهد و UPDATE/DELETE برای authenticated بسته است. رویدادهای مهمان ابتدا در حافظه محلی دستگاه نگهداری می‌شوند.
 - آمار مدیریتی از `private.user_item_event_rollups` ساخته می‌شود؛ این جدول RLS مدیریتی دارد و RPC `admin_engagement_summary` فقط شمارش‌های تجمیعی، کاربران فعال و محتواهای پرتفاعل را برمی‌گرداند.
+- حذف فیزیکی یک محتوا پس از ثبت تعامل، به‌دلیل حفظ تاریخچه رویدادها محدود است؛ برای خارج‌کردن محتوا از کاتالوگ از غیرفعال‌سازی/عدم انتشار استفاده کنید.
 - Android و iOS برای callback بازیابی رمز scheme مربوط به `mita` را ثبت کرده‌اند؛ مجوز INTERNET نیز در Android اضافه شده است.
 
 برای بازیابی رمز، در Authentication → URL Configuration → Redirect URLs مقدار `mita://auth-callback` را به allow list اضافه کنید. برای اجرای محلی، `flutter pub get` سپس `flutter run` را اجرا کنید. در صورت نیاز URL و کلید عمومی با `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...` قابل override هستند. تست build و `flutter analyze`/`flutter test` در این محیط اجرا نشده‌اند؛ workflow مربوط به CI نیز به مخزن اضافه شده است.
