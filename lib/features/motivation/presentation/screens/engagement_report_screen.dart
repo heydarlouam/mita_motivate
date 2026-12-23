@@ -66,8 +66,9 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final audioStarted = recent.where((e) => e.eventType == 'audio_started').length;
     final audioCompleted = recent.where((e) => e.eventType == 'audio_completed').length;
     final favorites = recent.where((e) => e.eventType == 'item_favorited').length;
+    final reminders = recent.where((e) => e.eventType == 'notification_scheduled').length;
     final uniqueItems = recent.map((e) => e.itemId).toSet().length;
-    final positive = opened + read + audioStarted + audioCompleted + favorites;
+    final positive = opened + read + audioStarted + audioCompleted + favorites + reminders;
     final categoryCounts = <String, int>{};
     for (final event in recent) {
       if (event.eventType == 'notification_dismissed') continue;
@@ -94,7 +95,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
               else ...[
                 _intro(theme),
                 const SizedBox(height: 14),
-                _metricGrid(theme, uniqueItems, opened, read, dismissed, audioCompleted, favorites),
+                _metricGrid(theme, uniqueItems, opened, read, dismissed, audioCompleted, favorites, reminders),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'الگوی تعامل'),
                 const SizedBox(height: 10),
@@ -103,6 +104,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 _bar(theme, 'شروع پخش صوت', audioStarted, positive),
                 _bar(theme, 'تکمیل صوت', audioCompleted, positive),
                 _bar(theme, 'افزودن به علاقه‌مندی', favorites, positive),
+                _bar(theme, 'فعال‌سازی یادآوری', reminders, positive),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'موضوعات پرتعامـل'),
                 const SizedBox(height: 10),
@@ -139,7 +141,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: text));
   }
 
-  Widget _metricGrid(ThemeData theme, int items, int opened, int read, int dismissed, int audio, int favorites) {
+  Widget _metricGrid(ThemeData theme, int items, int opened, int read, int dismissed, int audio, int favorites, int reminders) {
     final values = [
       (items.toString(), 'آیتم یکتا'),
       (opened.toString(), 'بازکردن'),
@@ -147,6 +149,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       (dismissed.toString(), 'بستن اعلان'),
       (audio.toString(), 'تکمیل صوت'),
       (favorites.toString(), 'ذخیره علاقه‌مندی'),
+      (reminders.toString(), 'فعال‌سازی یادآوری'),
     ];
     return GridView.builder(
       shrinkWrap: true,
