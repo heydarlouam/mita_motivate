@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 
 import 'package:mita_motivate/features/auth/presentation/providers/auth_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
-import 'package:mita_motivate/features/motivation/presentation/screens/notifications_settings_screen.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -89,23 +88,9 @@ class AccountScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Card(
                       child: ListTile(
-                        leading: const Icon(Icons.notifications_active_outlined),
-                        title: const Text('اعلان‌ها'),
-                        subtitle: const Text('مدیریت یادآوری‌ها و زمان‌بندی اعلان‌ها'),
-                        trailing: const Icon(Icons.chevron_left_rounded),
-                        onTap: () => Navigator.of(context).push(
-                          SlowMaterialPageRoute(
-                            builder: (_) => const NotificationsSettingsScreen(),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Card(
-                      child: ListTile(
                         leading: const Icon(Icons.tune_rounded),
                         title: const Text('تنظیمات و شخصی‌سازی'),
-                        subtitle: const Text('اعلان‌ها، ظاهر، رنگ‌ها و تجربه برنامه'),
+                        subtitle: const Text('ظاهر، رنگ‌ها و تجربه برنامه'),
                         trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: () => Navigator.of(context).push(
                           SlowMaterialPageRoute(
