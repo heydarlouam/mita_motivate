@@ -54,7 +54,7 @@ class _NotificationsSettingsCard extends StatelessWidget {
               const SizedBox(height: 10),
 
               if (!granted) ...[
-                FilledButton.icon(
+                NeumorphicIconActionButton(
                   icon: const Icon(Icons.lock_open),
                   label: const Text("فعال‌سازی اعلان‌ها"),
                   onPressed: () async {
@@ -82,7 +82,7 @@ class _NotificationsSettingsCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: FilledButton.icon(
+                    child: NeumorphicIconActionButton(
                       icon: const Icon(Icons.add_alarm),
                       label: const Text("ساخت کانفیگ"),
                       onPressed: () async {
@@ -196,7 +196,7 @@ class _ConfigTile extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 50,
-              child: FilledButton.icon(
+              child: NeumorphicIconActionButton(
                 icon: const Icon(Icons.tune),
                 label: const Text("مدیریت آیتم‌های این اعلان"),
                 onPressed: () => _showNotificationItems(context, config),
