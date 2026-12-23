@@ -109,6 +109,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 10),
+                _HomeQuickAction(
+                  icon: Icons.admin_panel_settings_outlined,
+                  label: "وضعیت دسترسی‌های یادآوری",
+                  onTap: () => PermissionStatusBanner.showPermissionManager(context),
+                ),
 
               if (recommendation != null) ...[
                 const SizedBox(height: 24),
