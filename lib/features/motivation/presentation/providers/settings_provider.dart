@@ -15,7 +15,7 @@ import "package:supabase_flutter/supabase_flutter.dart";
 
 enum AppThemeMode { system, light, dark, smart, neumorphicLight, neumorphicDark }
 
-class SettingsProvider extends ChangeNotifier {
+class SettingsProvider extends ChangeNotifier with WidgetsBindingObserver {
   // با GetIt مقداردهی می‌شه
   late final SettingsLocalDataSource _local;
   late final AppStorage _storage;
@@ -37,6 +37,7 @@ class SettingsProvider extends ChangeNotifier {
   SettingsProvider() {
     _local = locator.get<SettingsLocalDataSource>();
     _storage = locator<AppStorage>();
+    WidgetsBinding.instance.addObserver(this);
     _init();
   }
 
@@ -285,7 +286,22 @@ class SettingsProvider extends ChangeNotifier {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    unawaited(() async {
+      await _syncSettingsForUser(userId);
+      if (_client.auth.currentUser?.id != userId) return;
+      _readCurrentScope();
+      _syncSmartTimer();
+      notifyListeners();
+    }());
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _smartTimer?.cancel();
     super.dispose();
   }
