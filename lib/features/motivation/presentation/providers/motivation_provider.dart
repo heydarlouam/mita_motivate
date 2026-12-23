@@ -42,6 +42,7 @@ class MotivationProvider extends ChangeNotifier {
   List<ItemEntity> recommendationItems = const [];
   bool isLoadingRecommendations = false;
   String? recommendationError;
+  int _recommendationRequestId = 0;
 
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
@@ -77,6 +78,8 @@ class MotivationProvider extends ChangeNotifier {
   Future<void> _refreshForAccountChange() async {
     // Drop every previously visible item before requesting the new RLS view.
     _itemCache.clear();
+    _recommendationRequestId++;
+    isLoadingRecommendations = false;
     recommendationItems = const [];
     categories = [];
     subcategories = [];
@@ -102,6 +105,8 @@ class MotivationProvider extends ChangeNotifier {
   Future<void> refreshHomeData() async {
     // Pull-to-refresh clears every lazy catalog cache and reloads categories only.
     _itemCache.clear();
+    _recommendationRequestId++;
+    isLoadingRecommendations = false;
     recommendationItems = const [];
     _subcategoryCache.clear();
     _itemsBySubcategoryCache.clear();
@@ -134,7 +139,7 @@ class MotivationProvider extends ChangeNotifier {
   /// Loads metadata/content needed for recommendations without touching the
   /// screen-level lazy caches or requesting signed audio URLs.
   Future<void> loadRecommendationItems() async {
-    if (isLoadingRecommendations) return;
+    final requestId = ++_recommendationRequestId;
     isLoadingRecommendations = true;
     recommendationError = null;
     notifyListeners();
@@ -145,15 +150,21 @@ class MotivationProvider extends ChangeNotifier {
         _mantraRepo.getAllMantras(),
         _musicRepo.getMusicForRecommendations(),
       ]);
-      recommendationItems = results
-          .expand((group) => group)
-          .toList(growable: false);
+      if (requestId == _recommendationRequestId) {
+        recommendationItems = results
+            .expand((group) => group)
+            .toList(growable: false);
+      }
     } catch (_) {
-      recommendationError =
-          'دریافت پیشنهاد روزانه انجام نشد. اتصال اینترنت را بررسی کنید.';
+      if (requestId == _recommendationRequestId) {
+        recommendationError =
+            'دریافت پیشنهاد روزانه انجام نشد. اتصال اینترنت را بررسی کنید.';
+      }
     } finally {
-      isLoadingRecommendations = false;
-      notifyListeners();
+      if (requestId == _recommendationRequestId) {
+        isLoadingRecommendations = false;
+        notifyListeners();
+      }
     }
   }
 
