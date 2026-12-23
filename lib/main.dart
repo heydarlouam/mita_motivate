@@ -1,6 +1,7 @@
 
 
 import "package:flutter/material.dart";
+import "core/theme/neumorphic_theme_data.dart";
 import "package:flutter_neumorphism_ui/flutter_neumorphism_ui.dart";
 import "core/navigation/slow_material_page_route.dart";
 import "package:media_kit/media_kit.dart";
@@ -93,7 +94,7 @@ class MyApp extends StatelessWidget {
           );
 
           final lightTheme = ThemeData(
-            extensions: isNeumorphic ? [NeumorphicThemeData(background: neumorphicBg, lightShadow: neumorphicLightShadow, darkShadow: neumorphicDarkShadow, accent: const Color(0xFF8B80FF))] : const <ThemeExtension<dynamic>>[],
+            extensions: isNeumorphic ? [(isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light)] : const <ThemeExtension<dynamic>>[],
             useMaterial3: true,
             colorScheme: keepOriginalTheme ? lightBase : buildScheme(lightBase, dark: false),
             scaffoldBackgroundColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : bgColor),
