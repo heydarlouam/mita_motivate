@@ -124,6 +124,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
           rules: remoteRules is List ? remoteRules : const [],
         );
       }
+      await _local.clearGuestScope();
     } catch (_) {
       // Local schedules remain usable and the pending marker is retained.
     }
