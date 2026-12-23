@@ -20,7 +20,8 @@ class NotificationsOnboardingScreen extends StatefulWidget {
 }
 
 class _NotificationsOnboardingScreenState
-    extends State<NotificationsOnboardingScreen> {
+    extends State<NotificationsOnboardingScreen>
+    with WidgetsBindingObserver {
   late final PageController _controller;
   int _index = 0;
   bool _busy = false;
