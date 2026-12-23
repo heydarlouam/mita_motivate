@@ -215,6 +215,14 @@ class MyApp extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               textStyle: TextStyle(color: neumorphicColors.text),
             ) : null,
+            iconButtonTheme: isNeumorphic ? IconButtonThemeData(
+              style: IconButton.styleFrom(
+                foregroundColor: neumorphicColors.mutedText,
+                backgroundColor: neumorphicBg,
+                shape: const CircleBorder(),
+                padding: const EdgeInsets.all(10),
+              ),
+            ) : null,
             listTileTheme: isNeumorphic ? ListTileThemeData(
               iconColor: neumorphicColors.mutedText,
               textColor: neumorphicColors.text,
