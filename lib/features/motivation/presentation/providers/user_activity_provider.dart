@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/activity_stats.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
@@ -147,6 +149,13 @@ class UserActivityProvider extends ChangeNotifier {
 
   /// Counts an item view for the signed-in user. Guest activity stays local.
   Future<void> recordContentOpened(ItemEntity item) async {
+    await locator<EngagementRepository>().record(
+      itemId: item.id,
+      eventType: 'item_opened',
+      source: 'app',
+      metadata: {'category_id': item.categoryId, 'subcategory_id': item.subcategoryId},
+    );
+
     final userId = _userId;
     if (userId == null) return;
 
@@ -211,6 +220,24 @@ class UserActivityProvider extends ChangeNotifier {
     } catch (_) {
       // Activity tracking must not block opening content.
     }
+  }
+
+  /// Records the first successful play of an audio item.
+  Future<void> recordAudioStarted({required String legacyContentId}) async {
+    await locator<EngagementRepository>().record(
+      itemId: legacyContentId,
+      eventType: 'audio_started',
+      source: 'audio',
+    );
+  }
+
+  /// Records audio completion independently from playback position snapshots.
+  Future<void> recordAudioCompleted({required String legacyContentId}) async {
+    await locator<EngagementRepository>().record(
+      itemId: legacyContentId,
+      eventType: 'audio_completed',
+      source: 'audio',
+    );
   }
 
   Future<String?> _resolveAudioContentId(String legacyContentId) async {
