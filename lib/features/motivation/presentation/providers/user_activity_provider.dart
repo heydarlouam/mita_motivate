@@ -517,7 +517,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (_userId != userId) return;
         if (accountValues.containsKey(entry.key)) continue;
         final contentId = await _resolveAudioContentId(entry.key);
-        if (contentId == null) continue;
+        if (contentId == null) return;
         final remote = await _client
             .from('playback_history')
             .select('position_seconds, completed, last_played_at')
