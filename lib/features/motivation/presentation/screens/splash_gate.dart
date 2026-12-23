@@ -1,3 +1,5 @@
+import "dart:async";
+
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
@@ -55,9 +57,12 @@ class _SplashGateState extends State<SplashGate> {
     // Reveal the home skeleton while the top-level categories are loading.
     if (mounted) setState(() => _ready = true);
 
-    // Load only top-level categories at startup. Deeper catalog levels are lazy-loaded.
-    print('📦 Loading categories...');
+    // Keep navigation lazy, but warm the separate lightweight recommendation
+    // catalog in the background so the home feature works on a cold launch.
     final motivationProvider = locator<MotivationProvider>();
+    unawaited(motivationProvider.loadRecommendationItems());
+
+    print('📦 Loading categories...');
     await motivationProvider.loadCategories();
     print('📦 Categories loaded: ${motivationProvider.categories.length}');
 
