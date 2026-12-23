@@ -243,3 +243,60 @@ class NeumorphicActionButton extends StatelessWidget {
     return SizedBox(width: double.infinity, child: button);
   }
 }
+
+
+class NeumorphicIconActionButton extends StatelessWidget {
+  const NeumorphicIconActionButton({
+    super.key,
+    required this.onPressed,
+    required this.icon,
+    required this.label,
+    this.tonal = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+    this.radius = 16,
+    this.depth = 7,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget icon;
+  final Widget label;
+  final bool tonal;
+  final EdgeInsets padding;
+  final double radius;
+  final double depth;
+
+  @override
+  Widget build(BuildContext context) {
+    final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
+    if (neumorphic == null) {
+      return tonal
+          ? FilledButton.tonalIcon(onPressed: onPressed, icon: icon, label: label)
+          : FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
+    }
+
+    return Opacity(
+      opacity: onPressed == null ? 0.52 : 1,
+      child: NeumorphicSurface(
+        onTap: onPressed,
+        radius: radius,
+        depth: onPressed == null ? 2 : depth,
+        padding: padding,
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: neumorphic.accent, fontWeight: FontWeight.w700),
+          child: IconTheme.merge(
+            data: IconThemeData(color: neumorphic.accent),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                icon,
+                const SizedBox(width: 8),
+                Flexible(child: label),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
