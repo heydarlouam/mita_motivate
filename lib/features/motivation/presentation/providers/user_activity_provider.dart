@@ -72,6 +72,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     try {
       await locator<EngagementRepository>().syncPendingForCurrentUser();
+      await _migrateGuestDailyGoal(userId);
       await _syncPendingDailyGoal(userId);
       await _syncPendingPlayback(userId);
       final activityWindowStart = ActivityStats.dateKey(
@@ -469,11 +470,39 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _migrateGuestDailyGoal(String userId) async {
+    if (_storage.getInt(_dailyGoalLocalKey(userId)) != null) return;
+    final guestGoal = _storage.getInt(_dailyGoalLocalKey(null));
+    if (guestGoal == null || guestGoal == ActivityStats.defaultDailyGoal) return;
+    try {
+      final profile = await _client
+          .from('profiles')
+          .select('daily_goal')
+          .eq('id', userId)
+          .maybeSingle();
+      if (_userId != userId) return;
+      final remoteGoal = (profile?['daily_goal'] as num?)?.toInt() ??
+          ActivityStats.defaultDailyGoal;
+      if (remoteGoal != ActivityStats.defaultDailyGoal) {
+        await _storage.remove(_dailyGoalLocalKey(null));
+        return;
+      }
+      await _storage.setInt(_dailyGoalLocalKey(userId), guestGoal);
+      await _storage.setBool(_dailyGoalPendingKey(userId), true);
+      dailyGoal = guestGoal;
+    } catch (_) {
+      // Keep the guest value locally until the account can be checked online.
+    }
+  }
+
   Future<void> _syncPendingDailyGoal(String userId) async {
     if (!(_storage.getBool(_dailyGoalPendingKey(userId)) ?? false)) return;
     final value = _readLocalDailyGoal(userId);
     await _client.from('profiles').update({'daily_goal': value}).eq('id', userId);
-    if (_userId == userId) await _storage.remove(_dailyGoalPendingKey(userId));
+    if (_userId == userId) {
+      await _storage.remove(_dailyGoalPendingKey(userId));
+      await _storage.remove(_dailyGoalLocalKey(null));
+    }
   }
 
   Future<void> _syncPendingPlayback(String userId) async {
