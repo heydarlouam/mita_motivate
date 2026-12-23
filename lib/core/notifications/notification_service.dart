@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:mita_motivate/core/notifications/notification_models.dart';
+import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -20,6 +21,20 @@ void notificationBackgroundActionHandler(NotificationResponse response) {
     '[MITA_REMINDER][BACKGROUND] actionId=${response.actionId}, '
     'notificationId=${response.id}, payload=${response.payload}',
   );
+
+  final eventType = switch (response.actionId) {
+    'dismiss_notification' => 'notification_dismissed',
+    'mark_as_read' => 'notification_marked_read',
+    'open_item' => 'notification_opened',
+    _ => null,
+  };
+  if (eventType != null) {
+    unawaited(EngagementRepository.recordBackgroundNotificationAction(
+      payload: response.payload,
+      eventType: eventType,
+      notificationId: response.id,
+    ));
+  }
 
   if (response.actionId == 'dismiss_notification' ||
       response.actionId == 'mark_as_read') {
@@ -57,8 +72,12 @@ void notificationBackgroundActionHandler(NotificationResponse response) {
 class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   final GlobalKey<NavigatorState> navigatorKey;
+  final EngagementRepository engagementRepository;
 
-  NotificationService({required this.navigatorKey});
+  NotificationService({
+    required this.navigatorKey,
+    required this.engagementRepository,
+  });
 
   static const String channelId = "mita_reminders_v2";
   static const String channelName = "یادآوری‌ها";
@@ -90,6 +109,7 @@ class NotificationService {
 
     // State 1: "بستن" — dismiss only, never open the item.
     if (response.actionId == 'dismiss_notification') {
+      await _recordNotificationEvent(response, 'notification_dismissed');
       final id = response.id;
       debugPrint(
         '[MITA_REMINDER][DISMISS] pressed; notificationId=$id',
@@ -114,6 +134,7 @@ class NotificationService {
 
     // State 2: "خواندم" — dismiss only, never open the item.
     if (response.actionId == 'mark_as_read') {
+      await _recordNotificationEvent(response, 'notification_marked_read');
       final id = response.id;
       debugPrint(
         '[MITA_REMINDER][READ] pressed; notificationId=$id',
@@ -138,6 +159,7 @@ class NotificationService {
 
     // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
+      await _recordNotificationEvent(response, 'notification_opened');
       debugPrint(
         '[MITA_REMINDER][OPEN] pressed; payload=${response.payload}',
       );
@@ -155,7 +177,36 @@ class NotificationService {
       }
       return;
     }
+    if (response.payload != null && response.payload!.isNotEmpty) {
+      await _recordNotificationEvent(response, 'notification_opened');
+    }
     await _handleTap(response.payload);
+  }
+
+  Future<void> _recordNotificationEvent(
+    NotificationResponse response,
+    String eventType,
+  ) async {
+    try {
+      final payload = response.payload;
+      if (payload == null || payload.isEmpty) return;
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return;
+      final itemId = decoded['itemId']?.toString() ?? '';
+      if (itemId.isEmpty) return;
+      final ownerScope = decoded['ownerScope']?.toString();
+      await engagementRepository.recordForScope(
+        ownerScope: ownerScope == null || ownerScope.isEmpty
+            ? await engagementRepository.currentOwnerScope()
+            : ownerScope,
+        itemId: itemId,
+        eventType: eventType,
+        source: 'notification',
+        notificationId: response.id?.toString(),
+      );
+    } catch (error) {
+      debugPrint('[MITA_ENGAGEMENT][NOTIFICATION] event record failed: $error');
+    }
   }
 
   static const MethodChannel _mediaChannel = MethodChannel('mita_motivate/media_session');
@@ -516,7 +567,12 @@ class NotificationService {
     final rtlBody = '\u200F$b\u200F';
 
     final id = _notifId(itemId, c.id);
-    final payload = jsonEncode({"itemId": itemId, "configId": c.id});
+    final ownerScope = await engagementRepository.currentOwnerScope();
+    final payload = jsonEncode({
+      "itemId": itemId,
+      "configId": c.id,
+      "ownerScope": ownerScope,
+    });
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -579,6 +635,14 @@ class NotificationService {
           matchDateTimeComponents: DateTimeComponents.time,
           payload: payload,
         );
+        await engagementRepository.recordForScope(
+          ownerScope: ownerScope,
+          itemId: itemId,
+          eventType: 'notification_scheduled',
+          source: 'notification',
+          notificationId: id.toString(),
+          metadata: {'config_id': c.id, 'repeat': 'daily'},
+        );
       } on PlatformException catch (e) {
         debugPrint("zonedSchedule(daily) failed: ${e.code} ${e.message}");
       }
@@ -599,6 +663,14 @@ class NotificationService {
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload,
+        );
+        await engagementRepository.recordForScope(
+          ownerScope: ownerScope,
+          itemId: itemId,
+          eventType: 'notification_scheduled',
+          source: 'notification',
+          notificationId: wId.toString(),
+          metadata: {'config_id': c.id, 'repeat': 'weekly', 'weekday': wd},
         );
       } on PlatformException catch (e) {
         debugPrint("zonedSchedule(weekly) failed: ${e.code} ${e.message}");
