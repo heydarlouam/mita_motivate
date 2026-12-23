@@ -564,6 +564,15 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
                       final t = await showTimePicker(
                         context: context,
                         initialTime: TimeOfDay(hour: _hour, minute: _minute),
+                        builder: (context, child) {
+                          final mediaQuery = MediaQuery.of(context);
+                          return MediaQuery(
+                            data: mediaQuery.copyWith(
+                              alwaysUse24HourFormat: true,
+                            ),
+                            child: child!,
+                          );
+                        },
                       );
                       if (t == null) return;
                       setState(() {
