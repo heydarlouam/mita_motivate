@@ -4,6 +4,8 @@ import "package:mita_motivate/features/motivation/presentation/providers/user_ac
 import "package:provider/provider.dart";
 import "package:shamsi_date/shamsi_date.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 
 class GrowthJourneyScreen extends StatelessWidget {
   const GrowthJourneyScreen({super.key});
@@ -586,6 +588,29 @@ class _SectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 3),
+        Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 15),
+        child,
+      ],
+    );
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 22,
+        depth: 7,
+        padding: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(17),
+          child: content,
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
@@ -593,16 +618,7 @@ class _SectionCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-          const SizedBox(height: 3),
-          Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 15),
-          child,
-        ],
-      ),
+      child: content,
     );
   }
 }
