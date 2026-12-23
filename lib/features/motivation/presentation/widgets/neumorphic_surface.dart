@@ -181,12 +181,12 @@ class AdaptiveNeumorphicPanel extends StatelessWidget {
       return child;
     }
     return NeumorphicSurface(
-      padding: padding is EdgeInsets ? padding : EdgeInsets.zero,
+      padding: EdgeInsets.zero,
       margin: margin,
       radius: radius,
       depth: depth,
       pressed: pressed,
-      child: padding is EdgeInsets ? child : Padding(padding: padding, child: child),
+      child: Padding(padding: padding, child: child),
     );
   }
 }
