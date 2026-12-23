@@ -25,21 +25,42 @@ class _NotificationsOnboardingScreenState
   int _index = 0;
   bool _busy = false;
   bool _finishing = false;
+  bool? _exactAlarmGranted;
 
-  bool get _hasBatteryStep => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-  int get _pageCount => _hasBatteryStep ? 3 : 2;
+  bool get _hasAndroidPermissionSteps => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _hasBatteryStep => _hasAndroidPermissionSteps;
+  int get _pageCount => _hasAndroidPermissionSteps ? 4 : 2;
   bool get _isLast => _index == _pageCount - 1;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = PageController();
+    _refreshExactAlarmStatus();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshExactAlarmStatus();
+  }
+
+  Future<void> _refreshExactAlarmStatus() async {
+    if (!_hasAndroidPermissionSteps) return;
+    final service = context.read<NotificationService>();
+    final granted = await service.isExactAlarmPermissionGranted();
+    if (!mounted) return;
+    setState(() => _exactAlarmGranted = granted);
+    if (granted && await service.isPermissionGranted()) {
+      await context.read<NotificationsProvider>().reschedule();
+    }
   }
 
   Future<void> _goNext() async {
@@ -72,6 +93,24 @@ class _NotificationsOnboardingScreenState
       await _goNext();
     } else {
       await _finish();
+    }
+  }
+
+  Future<void> _requestExactAlarmAccess() async {
+    if (_busy) return;
+    if (_exactAlarmGranted == true) {
+      await _goNext();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await context.read<NotificationService>().requestExactAlarmPermission();
+      // Android owns the choice; status is refreshed when the app resumes.
+      await _refreshExactAlarmStatus();
+    } catch (_) {
+      // This onboarding step is optional.
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -171,6 +210,16 @@ class _NotificationsOnboardingScreenState
                       textColor: textColor,
                       mutedColor: mutedColor,
                     ),
+                    if (_hasAndroidPermissionSteps)
+                      _OnboardingStep(
+                        icon: Icons.alarm_on_rounded,
+                        title: "زمان‌بندی دقیق یادآوری‌ها",
+                        description:
+                            "در Android 12 به بعد، برای اجرای یادآوری‌ها در ساعت انتخاب‌شده، دسترسی «Alarms & reminders» را فعال کن. بعد از بازگشت به Mita، وضعیت دسترسی به‌صورت خودکار بررسی می‌شود. این دسترسی اختیاری است.",
+                        accent: accent,
+                        textColor: textColor,
+                        mutedColor: mutedColor,
+                      ),
                     if (_hasBatteryStep)
                       _OnboardingStep(
                         icon: Icons.battery_saver_rounded,
@@ -210,6 +259,26 @@ class _NotificationsOnboardingScreenState
                         onPressed: _busy
                             ? null
                             : () => _hasBatteryStep ? _goNext() : _finish(),
+                        child: const Text("فعلاً نه"),
+                      ),
+                    ] else if (_hasAndroidPermissionSteps && _index == 2) ...[
+                      NeumorphicActionButton(
+                        onPressed: _busy
+                            ? null
+                            : (_exactAlarmGranted == true ? _goNext : _requestExactAlarmAccess),
+                        child: _busy
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Text(_exactAlarmGranted == true
+                                ? "دسترسی فعال است؛ ادامه"
+                                : "فعال‌سازی آلارم دقیق"),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: _busy ? null : _goNext,
                         child: const Text("فعلاً نه"),
                       ),
                     ] else ...[
