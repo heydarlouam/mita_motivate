@@ -10,6 +10,9 @@ import "package:uuid/uuid.dart";
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
 import "../../../../core/settings/notifications_local_datasource.dart";
+import "../../../../core/sync/user_preferences_sync_service.dart";
+import "../../../../core/storage/app_storage.dart";
+import "package:supabase_flutter/supabase_flutter.dart";
 
 
 
@@ -17,6 +20,9 @@ import "../../../../core/settings/notifications_local_datasource.dart";
 
 class NotificationsProvider extends ChangeNotifier {
   late final NotificationsLocalDataSource _local;
+  late final AppStorage _storage;
+  final UserPreferencesSyncService _sync = UserPreferencesSyncService();
+  final SupabaseClient _client = Supabase.instance.client;
   late final NotificationService _notif;
   late final QuoteRepository _quoteRepo;
   late final MusicRepository _musicRepo;
@@ -33,6 +39,7 @@ class NotificationsProvider extends ChangeNotifier {
 
   NotificationsProvider() {
     _local = locator.get<NotificationsLocalDataSource>();
+    _storage = locator<AppStorage>();
     _notif = locator.get<NotificationService>();
     _quoteRepo = locator.get<QuoteRepository>();
     _musicRepo = locator.get<MusicRepository>();
@@ -70,6 +77,7 @@ class NotificationsProvider extends ChangeNotifier {
         ),
       ];
       await _local.saveConfigs(configs);
+    await _saveAndSyncNotifications();
     }
   }
 
@@ -78,6 +86,9 @@ class NotificationsProvider extends ChangeNotifier {
     _scopeQueue = _scopeQueue.then((_) async {
       await _initFuture;
       await _local.setScope(userId);
+      if (userId != null) {
+        await _syncNotificationsForUser(userId);
+      }
       await _loadScopedSchedules();
       // On cold start the catalog is loaded by SplashGate afterwards.
       if (_mp != null && !_mp!.isCacheEmpty()) {
@@ -87,6 +98,48 @@ class NotificationsProvider extends ChangeNotifier {
       notifyListeners();
     });
     return _scopeQueue;
+  }
+
+  Future<void> _syncNotificationsForUser(String userId) async {
+    try {
+      final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
+      final pending = _storage.getBool(pendingKey) ?? false;
+      final remote = await _sync.load(userId);
+      final remoteConfigs = remote?['notification_configs'];
+      final remoteRules = remote?['notification_rules'];
+      if (pending || remoteConfigs is! List || remoteConfigs.isEmpty) {
+        await _sync.saveNotifications(
+          userId,
+          configs: _local.exportConfigs(),
+          rules: _local.exportRules(),
+        );
+        await _storage.remove(pendingKey);
+      } else {
+        await _local.importSnapshot(
+          configs: remoteConfigs,
+          rules: remoteRules is List ? remoteRules : const [],
+        );
+      }
+    } catch (_) {
+      // Local schedules remain usable and the pending marker is retained.
+    }
+  }
+
+  Future<void> _saveAndSyncNotifications() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
+    await _storage.setBool(pendingKey, true);
+    try {
+      await _sync.saveNotifications(
+        userId,
+        configs: _local.exportConfigs(),
+        rules: _local.exportRules(),
+      );
+      await _storage.remove(pendingKey);
+    } catch (_) {
+      // Retry the latest local snapshot at next account sync.
+    }
   }
 
   // متد جدید برای reschedule از بیرون
@@ -145,6 +198,7 @@ class NotificationsProvider extends ChangeNotifier {
 
     await _local.saveConfigs(configs);
     await _local.saveRules(rules);
+    await _saveAndSyncNotifications();
 
     await _reschedule();
     notifyListeners();
