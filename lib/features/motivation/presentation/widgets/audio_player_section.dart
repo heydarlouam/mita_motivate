@@ -76,7 +76,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       }
     });
     _completionSubscription = _player.stream.completed.listen((completed) {
-      if (!completed) return;
+      if (!completed || _completed) return;
       _completed = true;
       _position = _duration ?? _position;
       _resumePosition = Duration.zero;
@@ -208,7 +208,6 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         if (!mounted) await _releasePlayerResources();
       } else {
         final isFirstPlay = !_hasPlayed;
-        _hasPlayed = true;
         if (_completed) {
           await _player.seek(Duration.zero);
           _position = Duration.zero;
@@ -224,6 +223,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
           _resumeAppliedOnPlay = true;
         }
         await _player.play();
+        _hasPlayed = true;
         if (isFirstPlay) {
           await widget.activityProvider.recordAudioStarted(
             legacyContentId: widget.item.id,
