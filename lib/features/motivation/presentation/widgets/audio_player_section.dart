@@ -227,6 +227,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         if (isFirstPlay) {
           await widget.activityProvider.recordAudioStarted(
             legacyContentId: widget.item.id,
+            title: widget.item.title,
           );
         }
         await widget.notificationService.showNowPlaying(
