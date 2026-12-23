@@ -6,6 +6,7 @@ import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
+import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
 
 /// Plays private Supabase audio using the short-lived signed URL supplied by
 /// MusicDataSource. Progress is synced periodically for signed-in users.
