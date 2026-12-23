@@ -85,10 +85,12 @@ class NotificationsProvider extends ChangeNotifier {
     _scopeQueue = _scopeQueue.then((_) async {
       await _initFuture;
       await _local.setScope(userId);
+      await _loadScopedSchedules();
       if (userId != null) {
         await _syncNotificationsForUser(userId);
+        configs = _local.loadConfigs();
+        rules = _local.loadRules();
       }
-      await _loadScopedSchedules();
       // On cold start the catalog is loaded by SplashGate afterwards.
       if (_mp != null && !_mp!.isCacheEmpty()) {
         await _reschedule();
