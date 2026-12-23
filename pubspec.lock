@@ -222,14 +222,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
-  flutter_neumorphism_ui:
-    dependency: "direct main"
-    description:
-      name: flutter_neumorphism_ui
-      sha256: "075ae16c41eb032bfe32d24d5285a6b2e137c5533f9b5490bb3f19d594396556"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.2"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -448,6 +440,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
+  neumorphic_ui:
+    dependency: "direct main"
+    description:
+      name: neumorphic_ui
+      sha256: "5f1e0bf0e0a2a1f1deb374705d83c86443d4b00191049fdac6f0b9c756ce62a1"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
   passkeys_platform_interface:
     dependency: transitive
     description:
