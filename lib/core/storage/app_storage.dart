@@ -14,6 +14,7 @@ abstract class AppStorage {
   double? getDouble(String key);
 
   Future<void> remove(String key);
+  Future<void> reload();
 
   Future<void> setStringList(String key, List<String> values);
   List<String> getStringList(String key);
