@@ -77,10 +77,11 @@ class MyApp extends StatelessWidget {
           final textColor = settingsProvider.sectionColor("text");
           final isNeumorphic = settingsProvider.isNeumorphicTheme;
           final isNeumorphicDark = settingsProvider.isNeumorphicDark;
-          final neumorphicBg = isNeumorphicDark ? const Color(0xFF252A32) : const Color(0xFFE8EDF2);
-          final neumorphicDarkShadow = isNeumorphicDark ? const Color(0xFF171B22) : const Color(0xFFB8C0CC);
-          final keepOriginalTheme = settingsProvider.paletteId == "classic" && settingsProvider.sectionColors.isEmpty && !isNeumorphic;
           final neumorphicColors = isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light;
+          final neumorphicBg = neumorphicColors.background;
+          final neumorphicDarkShadow = neumorphicColors.darkShadow;
+          final neumorphicLightShadow = neumorphicColors.lightShadow;
+          final keepOriginalTheme = settingsProvider.paletteId == "classic" && settingsProvider.sectionColors.isEmpty && !isNeumorphic;
           final neumorphicShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(20));
           final neumorphicInputBorder = OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
@@ -122,7 +123,7 @@ class MyApp extends StatelessWidget {
             cardColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : cardColor),
             iconTheme: isNeumorphic ? IconThemeData(color: neumorphicColors.mutedText) : (keepOriginalTheme ? null : IconThemeData(color: iconColor)),
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: isNeumorphicDark ? NeumorphicThemeData.dark.text : NeumorphicThemeData.light.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
-            navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: (isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light).accent.withValues(alpha: 0.18)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
+            navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: neumorphicColors.accent.withValues(alpha: 0.18)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
             elevatedButtonTheme: isNeumorphic
                 ? ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
                     backgroundColor: neumorphicBg,
@@ -261,7 +262,7 @@ class MyApp extends StatelessWidget {
                 states.contains(WidgetState.selected) ? neumorphicColors.accent : neumorphicColors.mutedText),
             ) : null,
             dividerTheme: isNeumorphic ? DividerThemeData(
-              color: neumorphicDarkShadow.withValues(alpha: isNeumorphicDark ? 0.55 : 0.45),
+              color: Color.lerp(neumorphicLightShadow, neumorphicDarkShadow, 0.45)!,
               thickness: 1,
               space: 1,
             ) : null,
@@ -274,7 +275,7 @@ class MyApp extends StatelessWidget {
             ) : null,
             progressIndicatorTheme: isNeumorphic ? ProgressIndicatorThemeData(
               color: neumorphicColors.accent,
-              linearTrackColor: neumorphicDarkShadow.withValues(alpha: 0.5),
+              linearTrackColor: Color.lerp(neumorphicBg, neumorphicDarkShadow, 0.65),
             ) : null,
             floatingActionButtonTheme: isNeumorphic ? FloatingActionButtonThemeData(
               backgroundColor: neumorphicBg,
@@ -312,7 +313,7 @@ class MyApp extends StatelessWidget {
             cardColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : cardColor.withOpacity(0.16)),
             iconTheme: isNeumorphic ? IconThemeData(color: neumorphicColors.mutedText) : (keepOriginalTheme ? null : IconThemeData(color: iconColor)),
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: NeumorphicThemeData.dark.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
-            navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: NeumorphicThemeData.dark.accent.withValues(alpha: 0.22)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
+            navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: neumorphicColors.accent.withValues(alpha: 0.22)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
             elevatedButtonTheme: isNeumorphic
                 ? ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
                     backgroundColor: neumorphicBg,
