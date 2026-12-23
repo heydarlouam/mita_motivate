@@ -24,6 +24,10 @@ class StorageKeys {
   // Favorites
   static const favoritesItemIds = "favorites_item_ids_v1";
 
+  // Local-first engagement journal
+  static const engagementGuestId = "engagement_guest_id_v1";
+  static const engagementEvents = "engagement_events_v1";
+
   // Settings
   static const themeMode = "settings_theme_mode_v1"; // system/light/dark
   static const textScale = "settings_text_scale_v1"; // double
