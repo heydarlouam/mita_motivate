@@ -15,6 +15,7 @@ class PermissionStatusBanner extends StatefulWidget {
   static Future<void> showPermissionManager(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -215,11 +216,11 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     }
   }
 
-  Future<void> _enableBattery() async {
+  Future<void> _openBatterySettings() async {
     if (_workingBattery) return;
     setState(() => _workingBattery = true);
     try {
-      await context.read<NotificationService>().requestBatteryOptimizationExemption();
+      await context.read<NotificationService>().openAppBatterySettings();
     } finally {
       if (mounted) {
         setState(() => _workingBattery = false);
@@ -262,6 +263,7 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 showSettingsAction: _notificationNeedsSettings,
                 onSettingsPressed: () async {
                   await context.read<NotificationService>().openApplicationSettings();
+                  if (mounted) await _refresh();
                 },
               ),
               if (_showBattery) ...[
