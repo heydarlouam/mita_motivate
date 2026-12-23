@@ -61,7 +61,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
   }
 
   Future<void> _openManager() async {
-    await showPermissionManager(context);
+    await PermissionStatusBanner.showPermissionManager(context);
     if (mounted) await _refresh();
   }
 
