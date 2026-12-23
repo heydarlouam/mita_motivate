@@ -51,10 +51,12 @@ class AuthProvider extends ChangeNotifier {
     required String password,
   }) async {
     return _run(() async {
-      await _client.auth.signInWithPassword(
+      final response = await _client.auth.signInWithPassword(
         email: email.trim().toLowerCase(),
         password: password,
       );
+      _user = response.user;
+      await onUserChanged?.call(_user?.id);
       await _loadProfile();
     });
   }
@@ -80,6 +82,7 @@ class AuthProvider extends ChangeNotifier {
         );
       }
       _user = response.user;
+      await onUserChanged?.call(_user?.id);
       await _loadProfile();
     });
   }
@@ -127,6 +130,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       await _client.auth.signOut();
       _profile = null;
+      await onUserChanged?.call(null);
     } on AuthException catch (error) {
       errorMessage = _friendlyMessage(error.message);
     } catch (_) {
