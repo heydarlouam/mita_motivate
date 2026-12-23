@@ -99,7 +99,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
   }
 
   String _eventLabel(String type) => switch (type) {
-    'notification_dismissed' => 'اعلان بسته شد',
+    'notification_dismissed' => 'دکمه بستن اعلان',
     'notification_scheduled' => 'یادآوری فعال شد',
     'notification_marked_read' => 'خواندم',
     'notification_opened' => 'بازشدن از اعلان',
@@ -161,7 +161,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
                   _filterChip('همه', _MyItemsFilter.all),
                   _filterChip('بازشده', _MyItemsFilter.opened),
                   _filterChip('خواندم', _MyItemsFilter.read),
-                  _filterChip('اعلان بسته‌شده', _MyItemsFilter.dismissed),
+                  _filterChip('بستن با دکمه', _MyItemsFilter.dismissed),
                   _filterChip('صوتی', _MyItemsFilter.audio),
                 ],
               ),
@@ -206,7 +206,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
           _metric(theme, _events.map((e) => e.itemId).toSet().length.toString(), 'آیتم'),
           _metric(theme, opens.toString(), 'بازشدن'),
           _metric(theme, reads.toString(), 'خواندم'),
-          _metric(theme, dismissed.toString(), 'بستن اعلان'),
+          _metric(theme, dismissed.toString(), 'بستن با دکمه'),
         ]),
       ],
     );
@@ -232,7 +232,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final counts = <String, int>{
       'بازکردن': group.events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
       'خواندم': group.count('notification_marked_read'),
-      'بستن اعلان': group.count('notification_dismissed'),
+      'بستن با دکمه': group.count('notification_dismissed'),
       'یادآوری': group.count('notification_scheduled'),
       'صوت': group.events.where((e) => e.eventType == 'audio_started' || e.eventType == 'audio_completed').length,
     }..removeWhere((_, value) => value == 0);
