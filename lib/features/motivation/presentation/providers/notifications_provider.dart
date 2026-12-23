@@ -151,12 +151,17 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     final userId = _client.auth.currentUser?.id;
-    if (userId == null) return;
     unawaited(() async {
-      await _syncNotificationsForUser(userId);
-      if (_client.auth.currentUser?.id != userId) return;
-      configs = _local.loadConfigs();
-      rules = _local.loadRules();
+      // Account schedules may have changed while the app was in Settings.
+      if (userId != null) {
+        await _syncNotificationsForUser(userId);
+        if (_client.auth.currentUser?.id != userId) return;
+        configs = _local.loadConfigs();
+        rules = _local.loadRules();
+      }
+
+      // Also handle guest users: exact-alarm access may have just been granted
+      // in Android Settings, so rebuild the schedules on returning to Mita.
       await _reschedule();
       notifyListeners();
     }());
