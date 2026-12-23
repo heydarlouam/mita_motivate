@@ -14,13 +14,26 @@ create table if not exists public.user_app_preferences (
 
 alter table public.user_app_preferences enable row level security;
 revoke all on public.user_app_preferences from public, anon, authenticated;
-grant select on public.user_app_preferences to authenticated;
+grant select, insert, update on public.user_app_preferences to authenticated;
 
 drop policy if exists user_app_preferences_select_own on public.user_app_preferences;
 create policy user_app_preferences_select_own
   on public.user_app_preferences
   for select to authenticated
   using ((select auth.uid()) = user_id);
+
+drop policy if exists user_app_preferences_insert_own on public.user_app_preferences;
+create policy user_app_preferences_insert_own
+  on public.user_app_preferences
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists user_app_preferences_update_own on public.user_app_preferences;
+create policy user_app_preferences_update_own
+  on public.user_app_preferences
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 create or replace function public.merge_user_app_preferences(
   p_settings jsonb default null,
@@ -29,7 +42,7 @@ create or replace function public.merge_user_app_preferences(
 )
 returns public.user_app_preferences
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
