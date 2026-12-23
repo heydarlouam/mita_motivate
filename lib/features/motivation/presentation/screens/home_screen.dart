@@ -3,6 +3,7 @@ import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
+import "package:mita_motivate/features/auth/presentation/screens/auth_screen.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
@@ -29,43 +30,6 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  bool _askedPermission = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_askedPermission) return;
-    _askedPermission = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final notifications = context.read<NotificationService>();
-      if (await notifications.isPermissionGranted() || !mounted) return;
-      final enable = await showModalBottomSheet<bool>(
-        context: context,
-        useSafeArea: true,
-        showDragHandle: true,
-        builder: (ctx) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text("یادآوری‌های روزانه", style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              const Text("برای دریافت یادآوری‌های انگیزشی، اعلان‌ها را فعال کن."),
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(child: NeumorphicActionButton(outlined: true, onPressed: () => Navigator.pop(ctx, false), child: const Text("فعلاً نه"))),
-                const SizedBox(width: 10),
-                Expanded(child: NeumorphicActionButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("فعال کن"))),
-              ]),
-            ]),
-          ),
-        ),
-      );
-      if (enable == true) await notifications.requestPermission();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MotivationProvider>();
@@ -116,13 +80,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   )
                 else
-                  Text(
-                    "mita",
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
+                  const _GuestWelcomeCard(),
+                const SizedBox(height: 12),
+                const _NotificationPermissionBanner(),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -209,6 +169,201 @@ class _HomeScreenState extends State<HomeScreen> {
 
 }
 
+
+class _GuestWelcomeCard extends StatelessWidget {
+  const _GuestWelcomeCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.auto_awesome_rounded, color: colors.primary, size: 25),
+            const SizedBox(width: 9),
+            Text(
+              "به Mita خوش اومدی",
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        Text(
+          "فعلاً به‌عنوان مهمان از محتواها استفاده می‌کنی. با ورود یا ساخت حساب، تجربه و تنظیمات شخصی خودت را همراه داشته باش.",
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceVariant,
+            height: 1.7,
+          ),
+        ),
+        const SizedBox(height: 12),
+        NeumorphicActionButton(
+          expand: true,
+          onPressed: () => Navigator.push(
+            context,
+            SlowMaterialPageRoute(builder: (_) => const AuthScreen()),
+          ),
+          child: const Text("ورود یا ساخت حساب"),
+        ),
+      ],
+    );
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 22,
+        depth: 7,
+        padding: const EdgeInsets.all(17),
+        child: content,
+      );
+    }
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(padding: const EdgeInsets.all(17), child: content),
+    );
+  }
+}
+
+class _NotificationPermissionBanner extends StatefulWidget {
+  const _NotificationPermissionBanner();
+
+  @override
+  State<_NotificationPermissionBanner> createState() =>
+      _NotificationPermissionBannerState();
+}
+
+class _NotificationPermissionBannerState
+    extends State<_NotificationPermissionBanner> with WidgetsBindingObserver {
+  bool? _granted;
+  bool _working = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final granted = await context.read<NotificationService>().isPermissionGranted();
+    if (mounted) setState(() => _granted = granted);
+  }
+
+  Future<void> _enable() async {
+    if (_working) return;
+    setState(() => _working = true);
+    final service = context.read<NotificationService>();
+    var granted = false;
+    try {
+      granted = await service.requestPermission();
+    } catch (_) {}
+    if (!granted && mounted) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text("اعلان‌ها هنوز فعال نیستند"),
+          content: const Text(
+            "اگر قبلاً درخواست را رد کرده‌ای، از تنظیمات گوشی اجازه اعلان‌های Mita را فعال کن.",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text("بعداً"),
+            ),
+            FilledButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await service.openApplicationSettings();
+              },
+              child: const Text("تنظیمات برنامه"),
+            ),
+          ],
+        ),
+      );
+    }
+    if (mounted) {
+      setState(() {
+        _granted = granted;
+        _working = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_granted != false) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final content = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.notifications_off_outlined, color: colors.error, size: 25),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                "یادآوری‌های روزانه خاموش‌اند",
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                "تا وقتی اعلان‌ها فعال نباشند، Mita نمی‌تواند یادآوری‌های برنامه‌ریزی‌شده را به تو نشان بدهد.",
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  height: 1.6,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: NeumorphicActionButton(
+                  onPressed: _working ? null : _enable,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: _working
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text("فعال‌سازی اعلان‌ها"),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        radius: 18,
+        depth: 5,
+        padding: const EdgeInsets.all(14),
+        child: content,
+      );
+    }
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(padding: const EdgeInsets.all(14), child: content),
+    );
+  }
+}
 
 class _HomeQuickAction extends StatelessWidget {
   const _HomeQuickAction({
