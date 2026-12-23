@@ -16,9 +16,7 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   final GlobalKey<NavigatorState> navigatorKey;
 
-  NotificationService({required this.navigatorKey}) {
-    _init();
-  }
+  NotificationService({required this.navigatorKey});
 
   static const String channelId = "mita_reminders_v2";
   static const String channelName = "یادآوری‌ها";
@@ -28,6 +26,7 @@ class NotificationService {
   bool get _isIOS => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   bool _initialized = false;
+  Future<void>? _initialization;
   String? _pendingItemId;
   Future<void> Function()? _nowPlayingActionHandler;
   bool _pendingNowPlayingAction = false;
@@ -197,10 +196,10 @@ class NotificationService {
     }
   }
 
-  Future<void> ensureInitialized() async {
-    if (!_initialized) {
-      await _init();
-    }
+  Future<void> ensureInitialized() {
+    // Share one initialization future so concurrent permission/status calls
+    // cannot initialize the plugin and method channels more than once.
+    return _initialization ??= _init();
   }
 
   Future<bool> isPermissionGranted() async {
