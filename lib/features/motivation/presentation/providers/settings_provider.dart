@@ -33,7 +33,16 @@ class SettingsProvider extends ChangeNotifier {
     _init();
   }
 
+  Future<void> _scopeQueue = Future<void>.value();
+
   Future<void> _init() async {
+    _readCurrentScope();
+    isReady = true;
+    _syncSmartTimer();
+    notifyListeners();
+  }
+
+  void _readCurrentScope() {
     final modeStr = _local.loadThemeMode();
     appThemeMode = switch (modeStr) {
       "light" => AppThemeMode.light,
@@ -43,7 +52,6 @@ class SettingsProvider extends ChangeNotifier {
       "neumorphic_dark" => AppThemeMode.neumorphicDark,
       _ => AppThemeMode.system,
     };
-
     textScale = _local.loadTextScale().clamp(0.85, 1.30);
     fontFamily = _local.loadFontFamily();
     motionSlowdown = _local.loadMotionSlowdown();
@@ -52,11 +60,19 @@ class SettingsProvider extends ChangeNotifier {
     customPaletteColor = _local.loadCustomPaletteColor();
     customPaletteTarget = _local.loadCustomPaletteTarget();
     sectionColors = _local.loadSectionColors();
+  }
 
-    isReady = true;
-
-    _syncSmartTimer();
-    notifyListeners();
+  /// Called whenever authentication changes; each account has its own theme
+  /// and personalization profile, while signed-out visitors use guest defaults.
+  Future<void> setUserScope(String? userId) {
+    _scopeQueue = _scopeQueue.then((_) async {
+      await _local.setScope(userId);
+      _readCurrentScope();
+      isReady = true;
+      _syncSmartTimer();
+      notifyListeners();
+    });
+    return _scopeQueue;
   }
 
   Future<void> setAppThemeMode(AppThemeMode mode) async {
