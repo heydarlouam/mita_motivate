@@ -94,9 +94,10 @@ class MotivationProvider extends ChangeNotifier {
     _itemCache[it.id] = it;
   }
   Future<void> refreshHomeData() async {
-    // Pull-to-refresh must bypass every catalog/content cache so newly
-    // published categories and their content are fetched from the server.
+    // Pull-to-refresh clears every lazy catalog cache and reloads categories only.
     _itemCache.clear();
+    _subcategoryCache.clear();
+    _itemsBySubcategoryCache.clear();
     categories = [];
     subcategories = [];
     items = [];
