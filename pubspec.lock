@@ -137,22 +137,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.15"
-  dio:
-    dependency: transitive
-    description:
-      name: dio
-      sha256: "852ec3b48cc431ac04fff978413c541502b67ffc3e26921e74e3d994694192c1"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.11.1"
-  dio_web_adapter:
-    dependency: transitive
-    description:
-      name: dio_web_adapter
-      sha256: "3a1b2cd7be71086f38504956e3ebcd2837288d231ff454bafa78021244102bfc"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.2.2"
   equatable:
     dependency: transitive
     description:
@@ -456,14 +440,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  ntfluttery:
+  neumorphic_ui:
     dependency: "direct main"
     description:
-      name: ntfluttery
-      sha256: "3a870a56f3a06c9837ed697a8555e687efa2f13cd09a3cf1574bc863ef8b6158"
+      name: neumorphic_ui
+      sha256: "5f1e0bf0e0a2a1f1deb374705d83c86443d4b00191049fdac6f0b9c756ce62a1"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.1"
+    version: "1.0.1"
   passkeys_platform_interface:
     dependency: transitive
     description:
@@ -600,14 +584,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.9.2"
-  pretty_dio_logger:
-    dependency: transitive
-    description:
-      name: pretty_dio_logger
-      sha256: "36f2101299786d567869493e2f5731de61ce130faa14679473b26905a92b6407"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.4.0"
   provider:
     dependency: "direct main"
     description:
