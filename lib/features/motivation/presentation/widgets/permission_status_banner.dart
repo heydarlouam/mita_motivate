@@ -53,13 +53,11 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     final values = await Future.wait([
       service.isPermissionGranted(),
       if (_showBattery) service.isBatteryOptimizationExempt(),
-      service.shouldOpenNotificationSettings(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
       _batteryExempt = _showBattery ? values[1] : true;
-      _notificationNeedsSettings = values.last;
     });
   }
 
@@ -180,11 +178,13 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     final values = await Future.wait([
       service.isPermissionGranted(),
       if (_showBattery) service.isBatteryOptimizationExempt(),
+      service.shouldOpenNotificationSettings(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
       _batteryExempt = _showBattery ? values[1] : true;
+      _notificationNeedsSettings = values.last;
     });
   }
 
