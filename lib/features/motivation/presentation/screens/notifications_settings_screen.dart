@@ -521,21 +521,10 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
   );
 
   if (continueToExactAlarmSettings != true || !context.mounted) return false;
+  // This opens Android Settings and returns before the user makes a choice.
+  // The next tap re-checks the permission; no inexact fallback is scheduled.
   await notif.requestExactAlarmPermission();
-  if (!context.mounted) return false;
-
-  // Do not schedule with reduced accuracy as a fallback. The user can retry
-  // the action after granting access and returning from Android Settings.
-  final granted = await notif.isExactAlarmPermissionGranted();
-  if (!granted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("دسترسی زمان‌بندی دقیق هنوز فعال نشده است."),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-  return granted;
+  return false;
 }
 
 Future<NotificationConfig?> _showConfigEditor(
