@@ -281,11 +281,47 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     );
 
     return NeumorphicSurface(
-      onTap: item == null ? null : () => ItemDetailSheet.show(context, itemId: item.id),
       radius: 18,
       depth: 5,
-      padding: const EdgeInsets.all(13),
-      child: content,
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: item == null ? null : () => ItemDetailSheet.show(context, itemId: item.id),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: content,
+            ),
+          ),
+          ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 5),
+            childrenPadding: const EdgeInsets.only(bottom: 5),
+            title: Text(
+              'تاریخچه تعاملات (' + group.events.length.toString() + ')',
+              style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            children: group.events.map((event) => ListTile(
+              dense: true,
+              visualDensity: VisualDensity.compact,
+              leading: Icon(
+                switch (event.eventType) {
+                  'notification_dismissed' => Icons.notifications_off_outlined,
+                  'notification_marked_read' => Icons.mark_email_read_outlined,
+                  'notification_opened' => Icons.notifications_active_outlined,
+                  'audio_started' || 'audio_completed' => Icons.headphones_outlined,
+                  'item_favorited' || 'item_unfavorited' => Icons.favorite_border_rounded,
+                  _ => Icons.open_in_new_rounded,
+                },
+                size: 18,
+                color: colors.primary,
+              ),
+              title: Text(_eventLabel(event.eventType), style: theme.textTheme.bodySmall),
+              trailing: Text(_dateLabel(event.occurredAt), style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+            )).toList(),
+          ),
+        ],
+      ),
     );
   }
 
