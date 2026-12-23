@@ -156,7 +156,7 @@ class _ConfigTile extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: NeumorphicIconActionButton(outlined: true, 
                     icon: const Icon(Icons.edit),
                     label: const Text("ویرایش"),
                     onPressed: () async {
@@ -169,7 +169,7 @@ class _ConfigTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: NeumorphicIconActionButton(outlined: true, 
                     icon: Icon(Icons.delete_outline, color: cs.error),
                     label: Text("حذف", style: TextStyle(color: cs.error)),
                     onPressed: () async {
@@ -393,7 +393,7 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: NeumorphicActionButton(outlined: true, 
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text("فعلاً نه"),
                     ),
@@ -513,7 +513,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: NeumorphicIconActionButton(outlined: true, 
                     icon: const Icon(Icons.schedule),
                     label: Text("ساعت: ${_hour.toString().padLeft(2, "0")}:${_minute.toString().padLeft(2, "0")}"),
                     onPressed: () async {
@@ -589,7 +589,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: NeumorphicActionButton(outlined: true, 
                     onPressed: () => Navigator.pop(context),
                     child: const Text("انصراف"),
                   ),
