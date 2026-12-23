@@ -374,9 +374,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
           };
           viewKeys.add('${event.itemId}::${ActivityStats.dateKey(event.occurredAt.toLocal())}');
           break;
-        case 'audio_started':
-          activityType = 'audio_started';
-          break;
         case 'audio_completed':
           activityType = 'audio_completed';
           break;
