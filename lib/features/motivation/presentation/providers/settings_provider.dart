@@ -101,6 +101,7 @@ class SettingsProvider extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         await _local.importSnapshot(Map<String, dynamic>.from(remoteSettings));
       }
+      await _local.clearGuestScope();
     } catch (_) {
       // Keep local preferences and the pending marker; retry on next login
       // or preference change instead of blocking the app.
