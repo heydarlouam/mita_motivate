@@ -291,7 +291,7 @@ class NeumorphicIconActionButton extends StatelessWidget {
               children: [
                 icon,
                 const SizedBox(width: 8),
-                Flexible(child: label),
+                label,
               ],
             ),
           ),
