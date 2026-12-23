@@ -260,7 +260,9 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 busy: _workingNotifications || _notificationsGranted == null,
                 actionLabel: "فعال‌سازی اعلان‌ها",
                 onPressed: _enableNotifications,
-                showSettingsAction: _notificationNeedsSettings,
+                // Keep a direct Settings fallback visible whenever access is
+                // still denied; the activation button remains retryable too.
+                showSettingsAction: !notificationsOn,
                 onSettingsPressed: () async {
                   await context.read<NotificationService>().openApplicationSettings();
                 },
