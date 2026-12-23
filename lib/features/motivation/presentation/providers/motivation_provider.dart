@@ -38,6 +38,11 @@ class MotivationProvider extends ChangeNotifier {
   List<ItemEntity> items = [];
   ItemEntity? selectedItem;
 
+  // Independent, lightweight catalog used only by the home recommendation engine.
+  List<ItemEntity> recommendationItems = const [];
+  bool isLoadingRecommendations = false;
+  String? recommendationError;
+
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
   final Map<String, List<SubcategoryModel>> _subcategoryCache = {};
@@ -72,6 +77,7 @@ class MotivationProvider extends ChangeNotifier {
   Future<void> _refreshForAccountChange() async {
     // Drop every previously visible item before requesting the new RLS view.
     _itemCache.clear();
+    recommendationItems = const [];
     categories = [];
     subcategories = [];
     items = [];
@@ -96,6 +102,7 @@ class MotivationProvider extends ChangeNotifier {
   Future<void> refreshHomeData() async {
     // Pull-to-refresh clears every lazy catalog cache and reloads categories only.
     _itemCache.clear();
+    recommendationItems = const [];
     _subcategoryCache.clear();
     _itemsBySubcategoryCache.clear();
     categories = [];
@@ -115,10 +122,39 @@ class MotivationProvider extends ChangeNotifier {
     await loadAllData();
   }
 
-  /// Loads only the top-level catalog. Subcategories and content are
-  /// fetched on demand when the user opens each level.
+  /// Loads the visible top-level catalog and the independent lightweight
+  /// recommendation catalog. Subcategories and screen content remain lazy.
   Future<void> loadAllData() async {
-    await loadCategories();
+    await Future.wait<void>([
+      loadCategories(),
+      loadRecommendationItems(),
+    ]);
+  }
+
+  /// Loads metadata/content needed for recommendations without touching the
+  /// screen-level lazy caches or requesting signed audio URLs.
+  Future<void> loadRecommendationItems() async {
+    if (isLoadingRecommendations) return;
+    isLoadingRecommendations = true;
+    recommendationError = null;
+    notifyListeners();
+
+    try {
+      final results = await Future.wait<List<ItemEntity>>([
+        _quoteRepo.getAllQuotes(),
+        _mantraRepo.getAllMantras(),
+        _musicRepo.getMusicForRecommendations(),
+      ]);
+      recommendationItems = results
+          .expand((group) => group)
+          .toList(growable: false);
+    } catch (_) {
+      recommendationError =
+          'دریافت پیشنهاد روزانه انجام نشد. اتصال اینترنت را بررسی کنید.';
+    } finally {
+      isLoadingRecommendations = false;
+      notifyListeners();
+    }
   }
 
 
