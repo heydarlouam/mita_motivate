@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
+import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/settings/settings_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/shared_prefs_storage.dart';
@@ -48,9 +49,17 @@ Future<void> setupLocator() async {
         () => AppLaunchLocalDataSource(locator<AppStorage>()),
   );
 
+  // ============ Engagement Journal ============
+  locator.registerLazySingleton<EngagementRepository>(
+        () => EngagementRepository(storage: locator<AppStorage>()),
+  );
+
   // ============ Notification Service ============
   locator.registerLazySingleton<NotificationService>(
-        () => NotificationService(navigatorKey: locator<GlobalKey<NavigatorState>>()),
+        () => NotificationService(
+          navigatorKey: locator<GlobalKey<NavigatorState>>(),
+          engagementRepository: locator<EngagementRepository>(),
+        ),
   );
 
   // Initialize notification service after registration
