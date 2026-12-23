@@ -384,7 +384,7 @@ class _NotificationSection extends StatelessWidget {
                   );
                 }),
 
-                OutlinedButton.icon(
+                NeumorphicIconActionButton(outlined: true, 
                   icon: const Icon(Icons.add),
                   label: const Text("ساخت کانفیگ جدید"),
                   onPressed: () async {
@@ -463,7 +463,7 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: NeumorphicActionButton(outlined: true, 
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text("فعلاً نه"),
                     ),
@@ -584,7 +584,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: NeumorphicIconActionButton(outlined: true, 
                     icon: const Icon(Icons.schedule),
                     label: Text("ساعت: ${_hour.toString().padLeft(2, "0")}:${_minute.toString().padLeft(2, "0")}"),
                     onPressed: () async {
@@ -660,7 +660,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: NeumorphicActionButton(outlined: true, 
                     onPressed: () => Navigator.pop(context),
                     child: const Text("انصراف"),
                   ),
