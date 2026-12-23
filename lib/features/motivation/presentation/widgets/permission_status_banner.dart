@@ -16,6 +16,7 @@ class PermissionStatusBanner extends StatefulWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
       useSafeArea: true,
       showDragHandle: true,
       builder: (_) => const _PermissionManagerSheet(),
@@ -52,11 +53,13 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     final values = await Future.wait([
       service.isPermissionGranted(),
       if (_showBattery) service.isBatteryOptimizationExempt(),
+      service.shouldOpenNotificationSettings(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
       _batteryExempt = _showBattery ? values[1] : true;
+      _notificationNeedsSettings = values.last;
     });
   }
 
@@ -81,8 +84,10 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
         ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
         : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
 
-    return NeumorphicSurface(
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: _openManager,
+      child: NeumorphicSurface(
       radius: 14,
       depth: 3,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -113,6 +118,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
           const SizedBox(width: 6),
           Icon(Icons.chevron_left_rounded, color: theme.colorScheme.onSurfaceVariant),
         ],
+      ),
       ),
     );
   }
@@ -195,7 +201,7 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       if (mounted) {
         setState(() {
           _notificationsGranted = granted;
-          _notificationNeedsSettings = !granted;
+          _notificationNeedsSettings = await service.shouldOpenNotificationSettings();
         });
       }
       if (granted && mounted) {
@@ -268,8 +274,11 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                       : "این دسترسی اختیاری است و می‌تواند احتمال تأخیر یادآوری‌ها در پس‌زمینه را کمتر کند.",
                   enabled: batteryOn,
                   busy: _workingBattery || _batteryExempt == null,
-                  actionLabel: "بررسی دسترسی باتری",
-                  onPressed: _enableBattery,
+                  actionLabel: "باز کردن تنظیمات باتری برنامه",
+                  onPressed: () async {
+                    await context.read<NotificationService>().openAppBatterySettings();
+                    if (mounted) await _refresh();
+                  },
                 ),
               ],
               const SizedBox(height: 14),
