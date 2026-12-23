@@ -338,8 +338,12 @@ class _NotificationSectionState extends State<_NotificationSection> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
                         onTap: () async {
-                          final ok = await _ensureNotifPermission(context);
-                          if (!ok) return;
+                          // Turning a reminder off must never be blocked by a
+                          // permission that the user may have revoked later.
+                          if (!isOn) {
+                            final ok = await _ensureNotifPermission(context);
+                            if (!ok || !context.mounted) return;
+                          }
                           await context.read<NotificationsProvider>().toggleScheduleItem(
                             itemId: widget.itemId,
                             configId: c.id,
@@ -375,8 +379,10 @@ class _NotificationSectionState extends State<_NotificationSection> {
                               Switch(
                                 value: isOn,
                                 onChanged: (v) async {
-                                  final ok = await _ensureNotifPermission(context);
-                                  if (!ok) return;
+                                  if (v) {
+                                    final ok = await _ensureNotifPermission(context);
+                                    if (!ok || !context.mounted) return;
+                                  }
                                   await context.read<NotificationsProvider>().toggleScheduleItem(
                                     itemId: widget.itemId,
                                     configId: c.id,
