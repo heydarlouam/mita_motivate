@@ -88,14 +88,31 @@ class MyApp extends StatelessWidget {
           );
           final lightBase = ColorScheme.fromSeed(seedColor: settingsProvider.paletteSeedColor, brightness: Brightness.light);
           final darkBase = ColorScheme.fromSeed(seedColor: settingsProvider.paletteSeedColor, brightness: Brightness.dark);
-          ColorScheme buildScheme(ColorScheme base, {required bool dark}) => base.copyWith(
-            primary: buttonColor,
-            secondary: iconColor,
-            tertiary: iconColor,
-            surface: dark ? cardColor.withValues(alpha: 0.16) : cardColor,
-            onSurface: dark ? Colors.white : textColor,
-            onPrimary: Colors.white,
-          );
+          ColorScheme buildScheme(ColorScheme base, {required bool dark}) {
+            if (isNeumorphic) {
+              return base.copyWith(
+                primary: neumorphicColors.accent,
+                secondary: neumorphicColors.accent,
+                tertiary: neumorphicColors.accent,
+                surface: neumorphicBg,
+                onSurface: neumorphicColors.text,
+                onSurfaceVariant: neumorphicColors.mutedText,
+                onPrimary: neumorphicBg,
+                onSecondary: neumorphicBg,
+                onTertiary: neumorphicBg,
+                outline: neumorphicDarkShadow,
+                outlineVariant: neumorphicDarkShadow,
+              );
+            }
+            return base.copyWith(
+              primary: buttonColor,
+              secondary: iconColor,
+              tertiary: iconColor,
+              surface: dark ? cardColor.withValues(alpha: 0.16) : cardColor,
+              onSurface: dark ? Colors.white : textColor,
+              onPrimary: Colors.white,
+            );
+          }
 
           final lightTheme = ThemeData(
             extensions: isNeumorphic ? [(isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light)] : const <ThemeExtension<dynamic>>[],
@@ -103,7 +120,7 @@ class MyApp extends StatelessWidget {
             colorScheme: keepOriginalTheme ? lightBase : buildScheme(lightBase, dark: false),
             scaffoldBackgroundColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : bgColor),
             cardColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : cardColor),
-            iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
+            iconTheme: isNeumorphic ? IconThemeData(color: neumorphicColors.mutedText) : (keepOriginalTheme ? null : IconThemeData(color: iconColor)),
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: isNeumorphicDark ? NeumorphicThemeData.dark.text : NeumorphicThemeData.light.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
             navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: (isNeumorphicDark ? NeumorphicThemeData.dark : NeumorphicThemeData.light).accent.withValues(alpha: 0.18)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.18), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
             elevatedButtonTheme: isNeumorphic
@@ -285,7 +302,7 @@ class MyApp extends StatelessWidget {
             colorScheme: keepOriginalTheme ? darkBase : buildScheme(darkBase, dark: true),
             scaffoldBackgroundColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : bgColor.withOpacity(0.18)),
             cardColor: isNeumorphic ? neumorphicBg : (keepOriginalTheme ? null : cardColor.withOpacity(0.16)),
-            iconTheme: keepOriginalTheme ? null : IconThemeData(color: iconColor),
+            iconTheme: isNeumorphic ? IconThemeData(color: neumorphicColors.mutedText) : (keepOriginalTheme ? null : IconThemeData(color: iconColor)),
             appBarTheme: isNeumorphic ? AppBarTheme(backgroundColor: neumorphicBg, foregroundColor: NeumorphicThemeData.dark.text, elevation: 0, surfaceTintColor: Colors.transparent) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("appBar") ? const AppBarTheme() : AppBarTheme(backgroundColor: appBarColor, foregroundColor: Colors.white, iconTheme: const IconThemeData(color: Colors.white))),
             navigationBarTheme: isNeumorphic ? NavigationBarThemeData(backgroundColor: neumorphicBg, elevation: 0, indicatorColor: NeumorphicThemeData.dark.accent.withValues(alpha: 0.22)) : (settingsProvider.paletteId == "classic" && !settingsProvider.sectionColors.containsKey("navigation") ? const NavigationBarThemeData() : NavigationBarThemeData(backgroundColor: navColor, indicatorColor: buttonColor.withValues(alpha: 0.24), iconTheme: WidgetStatePropertyAll(IconThemeData(color: iconColor)))),
             elevatedButtonTheme: isNeumorphic
