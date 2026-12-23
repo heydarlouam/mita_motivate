@@ -209,6 +209,7 @@ class FavoritesProvider extends ChangeNotifier {
   Future<void> remove(String itemId) async {
     await _guard(() async {
       final wasFavorite = _ids.contains(itemId);
+      final itemTitle = _cache[itemId]?.title;
       final user = _client.auth.currentUser;
       if (user == null) {
         if (!_ids.contains(itemId)) return;
@@ -221,7 +222,7 @@ class FavoritesProvider extends ChangeNotifier {
             eventType: 'item_unfavorited',
             source: 'app',
             metadata: {
-              if (_cache[itemId]?.title != null) 'item_title': _cache[itemId]!.title,
+              if (itemTitle != null) 'item_title': itemTitle,
             },
           );
         }
@@ -244,7 +245,7 @@ class FavoritesProvider extends ChangeNotifier {
           eventType: 'item_unfavorited',
           source: 'app',
           metadata: {
-            if (_cache[itemId]?.title != null) 'item_title': _cache[itemId]!.title,
+            if (itemTitle != null) 'item_title': itemTitle,
           },
         );
       }
@@ -254,6 +255,10 @@ class FavoritesProvider extends ChangeNotifier {
   Future<void> clear() async {
     await _guard(() async {
       final removedIds = _ids.toList(growable: false);
+      final removedTitles = {
+        for (final id in removedIds)
+          if (_cache[id]?.title != null) id: _cache[id]!.title,
+      };
       final user = _client.auth.currentUser;
       if (user == null) {
         await _local.clear();
@@ -267,6 +272,9 @@ class FavoritesProvider extends ChangeNotifier {
           itemId: itemId,
           eventType: 'item_unfavorited',
           source: 'app',
+          metadata: {
+            if (removedTitles[itemId] != null) 'item_title': removedTitles[itemId],
+          },
         );
       }
     });
