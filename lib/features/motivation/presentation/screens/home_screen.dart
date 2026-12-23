@@ -17,6 +17,8 @@ import "package:mita_motivate/features/motivation/presentation/screens/item_deta
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/activity_week_chart.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/screen_skeletons.dart";
 import "package:provider/provider.dart";
 
@@ -221,6 +223,23 @@ class _HomeQuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Theme.of(context).extension<NeumorphicThemeData>() != null) {
+      final colors = Theme.of(context).extension<NeumorphicThemeData>()!;
+      return NeumorphicSurface(
+        onTap: onTap,
+        radius: 16,
+        depth: 6,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: colors.accent, size: 20),
+            const SizedBox(width: 8),
+            Flexible(child: Text(label, style: TextStyle(color: colors.text, fontWeight: FontWeight.w700))),
+          ],
+        ),
+      );
+    }
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon),
@@ -249,6 +268,40 @@ class _HomeProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      final neumorphic = theme.extension<NeumorphicThemeData>()!;
+      return NeumorphicSurface(
+        onTap: onTap,
+        radius: 20,
+        depth: 7,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 23,
+              backgroundColor: neumorphic.accent.withValues(alpha: 0.14),
+              child: Icon(Icons.person_rounded, color: neumorphic.accent, size: 27),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900, color: neumorphic.text)),
+                  const SizedBox(height: 3),
+                  Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr,
+                    style: theme.textTheme.bodySmall?.copyWith(color: neumorphic.mutedText)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_left_rounded, color: neumorphic.mutedText),
+          ],
+        ),
+      );
+    }
 
     return Card(
       margin: EdgeInsets.zero,
@@ -315,6 +368,45 @@ class _DailyQuoteCard extends StatelessWidget {
     final previewText = item.categoryType == CategoryType.music
         ? item.title
         : item.content;
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      final neumorphic = theme.extension<NeumorphicThemeData>()!;
+      return NeumorphicSurface(
+        onTap: () => ItemDetailSheet.show(context, itemId: item.id),
+        radius: 24,
+        depth: 8,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(
+                switch (item.categoryType) {
+                  CategoryType.quotes => Icons.format_quote_rounded,
+                  CategoryType.mantra => Icons.self_improvement_rounded,
+                  CategoryType.music => Icons.headphones_rounded,
+                },
+                color: neumorphic.accent,
+                size: 25,
+              ),
+              const SizedBox(width: 7),
+              Expanded(child: Text(sourceLabel, style: theme.textTheme.labelLarge?.copyWith(color: neumorphic.accent, fontWeight: FontWeight.w800))),
+              Icon(Icons.open_in_new_rounded, size: 17, color: neumorphic.mutedText),
+            ]),
+            const SizedBox(height: 14),
+            Text(previewText, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800, color: neumorphic.text)),
+            const SizedBox(height: 12),
+            Text(
+              switch (item.categoryType) {
+                CategoryType.quotes => "جمله انگیزشی • برای خواندن بیشتر لمس کن",
+                CategoryType.mantra => "مانترا • برای تجربه این لحظه لمس کن",
+                CategoryType.music => "صدای آرامش • برای شنیدن لمس کن",
+              },
+              style: theme.textTheme.labelSmall?.copyWith(color: neumorphic.mutedText),
+            ),
+          ],
+        ),
+      );
+    }
     return Material(
       color: cs.surfaceContainerHighest.withOpacity(0.72),
       borderRadius: BorderRadius.circular(24),
@@ -411,6 +503,35 @@ class _CategoryCard extends StatelessWidget {
       CategoryType.quotes => (Icons.format_quote_rounded, "کلماتی برای الهام گرفتن و ادامه دادن", "INSPIRATION"),
       CategoryType.music => (Icons.headphones_rounded, "لحظه‌ای فاصله از شلوغی روز", "MUSIC"),
     };
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      final neumorphic = theme.extension<NeumorphicThemeData>()!;
+      return NeumorphicSurface(
+        onTap: onTap,
+        radius: 22,
+        depth: 7,
+        padding: const EdgeInsets.all(16),
+        child: Row(children: [
+          Container(
+            width: 52, height: 52,
+            decoration: BoxDecoration(
+              color: neumorphic.accent.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(17),
+            ),
+            child: Icon(_catalogIconData(category.icon, data.$1), color: neumorphic.accent, size: 27),
+          ),
+          const SizedBox(width: 14),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(data.$3, style: theme.textTheme.labelSmall?.copyWith(color: neumorphic.accent, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(category.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: neumorphic.text)),
+            const SizedBox(height: 3),
+            Text(data.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: neumorphic.mutedText)),
+          ])),
+          const SizedBox(width: 8),
+          Icon(Icons.arrow_forward_ios_rounded, size: 16, color: neumorphic.mutedText),
+        ]),
+      );
+    }
     return Material(
       color: cs.surface,
       borderRadius: BorderRadius.circular(22),
