@@ -1,5 +1,5 @@
-import "dart:io";
 import "package:flutter/material.dart";
+import "package:flutter/foundation.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
 import "package:uuid/uuid.dart";
@@ -164,7 +164,7 @@ class _NotificationsSettingsCard extends StatelessWidget {
                 const SizedBox(height: 12),
               ],
 
-              if (Platform.isAndroid) ...[
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
                 const SizedBox(height: 12),
                 const _BatteryOptimizationStatusCard(),
               ],
