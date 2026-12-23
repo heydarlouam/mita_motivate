@@ -1,6 +1,8 @@
 
 
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
+import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
 
 import 'dart:ui';
 
@@ -72,6 +74,44 @@ class _CircleChipState extends State<CircleChip> {
         offset: const Offset(0, 3),
       ),
     ];
+
+    final neumorphic = theme.extension<NeumorphicThemeData>();
+    if (neumorphic != null) {
+      return Semantics(
+        button: true,
+        label: widget.title,
+        child: NeumorphicSurface(
+          width: s,
+          height: s,
+          shape: BoxShape.circle,
+          radius: s / 2,
+          depth: 8,
+          padding: EdgeInsets.all(s * 0.13),
+          onTap: widget.onTap,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.icon != null) ...[
+                Icon(widget.icon, size: s * 0.30, color: neumorphic.accent),
+                SizedBox(height: s * 0.05),
+              ],
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: neumorphic.text,
+                  height: 1.08,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Semantics(
       button: true,
