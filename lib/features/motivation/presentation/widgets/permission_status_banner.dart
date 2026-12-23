@@ -187,9 +187,20 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     setState(() => _workingNotifications = true);
     final service = context.read<NotificationService>();
     try {
-      final granted = await service.requestPermission();
-      if (mounted) setState(() => _notificationNeedsSettings = !granted);
-      if (granted && mounted) await context.read<NotificationsProvider>().reschedule();
+      await service.requestPermission();
+      // Trust the OS status after the request, not only the request method's
+      // return value (older Android versions have no runtime permission
+      // prompt and app-level notifications may still be disabled in Settings).
+      final granted = await service.isPermissionGranted();
+      if (mounted) {
+        setState(() {
+          _notificationsGranted = granted;
+          _notificationNeedsSettings = !granted;
+        });
+      }
+      if (granted && mounted) {
+        await context.read<NotificationsProvider>().reschedule();
+      }
     } finally {
       if (mounted) {
         setState(() => _workingNotifications = false);
