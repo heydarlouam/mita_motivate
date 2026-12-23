@@ -28,7 +28,8 @@ supabase/
     ├── 20261222181011_add_growth_xp_system.sql
     ├── 20261222183708_add_user_content_views.sql
     ├── 20261223103034_add_user_item_events.sql
-    └── 20261223104206_add_admin_engagement_rollups.sql
+    ├── 20261223104206_add_admin_engagement_rollups.sql
+    └── 20261223104917_fix_admin_engagement_rollup_upsert.sql
 ```
 
 ## آنچه اکنون روی پروژه اجرا شده است
@@ -52,7 +53,7 @@ supabase/
 - anon می‌تواند ۳ دسته، ۷ زیردسته و ۸ محتوای رایگان را بخواند؛ به جدول پروفایل دسترسی ندارد.
 - کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
 - بررسی زنده Supabase Issues: یک هشدار امنیتی برای خاموش بودن Leaked Password Protection، دو مورد info برای جدول‌های خصوصی بدون policy (با دسترسی مستقیم بسته)، و ۱۷ index استفاده‌نشده در دیتابیس کم‌ترافیک.
-- ۱۳ migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261223104206` است و فایل migration با همین version ثبت شده است.
+- ۱۴ migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261223104917` است و فایل migration با همین version ثبت شده است.
 - در حال حاضر هیچ Edge Function در پروژه deploy نشده است.
 - ممیزی مجوزها نشان داده جدول `public.user_content_views` به‌صورت پیش‌فرض امتیازهای اضافی `DELETE`، `TRUNCATE`، `REFERENCES` و `TRIGGER` را برای `authenticated` دارد؛ این مورد باید در migration بعدی با `REVOKE ALL` و اعطای مجدد فقط `SELECT, INSERT, UPDATE` اصلاح شود. هنوز روی دیتابیس تغییری اعمال نشده است.
 - هیچ محصول Myket، خرید یا اشتراکی seed نشده؛ SKUها باید از پنل واقعی فروشگاه تأیید شوند.
