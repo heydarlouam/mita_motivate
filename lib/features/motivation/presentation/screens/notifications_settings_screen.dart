@@ -401,67 +401,141 @@ String _weekdayFaShort(int wd1to7) {
 
 Future<bool> _ensureNotifPermission(BuildContext context) async {
   final notif = context.read<NotificationService>();
-  if (await notif.isPermissionGranted()) return true;
 
-  final continueToPermissions = await showModalBottomSheet<bool>(
+  // First ensure ordinary notification delivery is allowed.
+  if (!await notif.isPermissionGranted()) {
+    final continueToPermissions = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.notifications_active_outlined),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        "نیاز به مجوز اعلان",
+                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text("برای فعال‌کردن زمان‌بندی‌ها، دسترسی اعلان را فعال کن. در مرحله بعد وضعیت دسترسی‌ها را می‌بینی."),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: NeumorphicActionButton(
+                        outlined: true,
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text("فعلاً نه"),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: NeumorphicActionButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text("ادامه"),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (continueToPermissions != true || !context.mounted) return false;
+    await PermissionStatusBanner.showPermissionManager(context);
+    if (!context.mounted || !await notif.isPermissionGranted()) return false;
+  }
+
+  // Exact alarms are a separate special app access on Android 12+.
+  if (await notif.isExactAlarmPermissionGranted()) return true;
+  if (!context.mounted) return false;
+
+  final continueToExactAlarmSettings = await showModalBottomSheet<bool>(
     context: context,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (ctx) {
-      return Directionality(
-        textDirection: TextDirection.rtl,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.notifications_active_outlined),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      "نیاز به مجوز اعلان",
-                      style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                    ),
+    builder: (ctx) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.alarm_on_outlined),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    "نیاز به دسترسی زمان‌بندی دقیق",
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text("برای فعال‌کردن زمان‌بندی‌ها، دسترسی اعلان را فعال کن. در مرحله بعد وضعیت همه دسترسی‌ها را می‌بینی."),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: NeumorphicActionButton(
-                      outlined: true,
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text("فعلاً نه"),
-                    ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              "برای اینکه یادآوری‌ها تا حد امکان دقیقاً در ساعت انتخاب‌شده اجرا شوند، دسترسی «زمان‌بندی آلارم و یادآوری» را برای Mita فعال کن. در صفحه تنظیمات بازشده، اجازه زمان‌بندی آلارم دقیق را روشن کن و سپس به برنامه برگرد.",
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: NeumorphicActionButton(
+                    outlined: true,
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text("فعلاً نه"),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: NeumorphicActionButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text("ادامه"),
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: NeumorphicActionButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text("بازکردن تنظیمات"),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
-      );
-    },
+      ),
+    ),
   );
 
-  if (continueToPermissions != true || !context.mounted) return false;
-
-  await PermissionStatusBanner.showPermissionManager(context);
+  if (continueToExactAlarmSettings != true || !context.mounted) return false;
+  await notif.requestExactAlarmPermission();
   if (!context.mounted) return false;
-  return notif.isPermissionGranted();
+
+  // Do not schedule with reduced accuracy as a fallback. The user can retry
+  // the action after granting access and returning from Android Settings.
+  final granted = await notif.isExactAlarmPermissionGranted();
+  if (!granted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("دسترسی زمان‌بندی دقیق هنوز فعال نشده است."),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+  return granted;
 }
 
 Future<NotificationConfig?> _showConfigEditor(
