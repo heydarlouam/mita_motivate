@@ -199,10 +199,15 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       // return value (older Android versions have no runtime permission
       // prompt and app-level notifications may still be disabled in Settings).
       final granted = await service.isPermissionGranted();
+      final needsSettings = !granted
+          ? await service.shouldOpenNotificationSettings()
+          : false;
       if (mounted) {
         setState(() {
           _notificationsGranted = granted;
-          _notificationNeedsSettings = !granted;
+          // A first denial remains retryable. Show Settings only when the OS
+          // has permanently blocked the prompt or the reminder channel.
+          _notificationNeedsSettings = needsSettings;
         });
       }
       if (granted && mounted) {
