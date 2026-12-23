@@ -1,5 +1,6 @@
 import "dart:ui";
 import "package:flutter/material.dart";
+import "neumorphic_surface.dart";
 
 class ItemCard extends StatefulWidget {
   final String title;
@@ -33,6 +34,44 @@ class _ItemCardState extends State<ItemCard> {
         ? Color.alphaBlend(cs.primary.withOpacity(0.055), cs.surface)
         : cs.surface;
     final hasSubtitle = widget.subtitle?.trim().isNotEmpty == true;
+
+    if (theme.extension<NeumorphicThemeData>() != null) {
+      return AnimatedScale(
+        scale: _pressed ? 0.985 : 1,
+        duration: const Duration(milliseconds: 130),
+        child: NeumorphicSurface(
+          onTap: widget.onTap,
+          radius: 21,
+          depth: _pressed ? 3 : 8,
+          pressed: _pressed,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+          child: Row(
+            children: [
+              if (widget.indexLabel != null) ...[
+                Icon(Icons.format_quote_rounded, color: cs.primary, size: 24),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(widget.title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                    if (hasSubtitle) ...[
+                      const SizedBox(height: 6),
+                      Text(widget.subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              widget.trailing ?? Icon(Icons.arrow_forward_ios_rounded, size: 16, color: cs.onSurfaceVariant),
+            ],
+          ),
+        ),
+      );
+    }
 
     return AnimatedScale(
       scale: _pressed ? 0.985 : 1,
