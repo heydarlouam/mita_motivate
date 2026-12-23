@@ -29,10 +29,35 @@ class SettingsLocalDataSource {
     for (final key in legacyKeys) {
       final scopedKey = _key(key);
       if (storage.getString(scopedKey) != null) continue;
+
+      // Preserve the active guest's personalization when they create their
+      // first account on this device. A pre-existing cloud profile still wins.
+      final guestValue = storage.getString('guest::$key');
+      if (guestValue != null) {
+        await storage.setString(scopedKey, guestValue);
+        continue;
+      }
+
       final legacyValue = storage.getString(key);
       if (legacyValue == null) continue;
       await storage.setString(scopedKey, legacyValue);
       await storage.remove(key);
+    }
+  }
+
+  Future<void> clearGuestScope() async {
+    const keys = [
+      StorageKeys.themeMode,
+      StorageKeys.textScale,
+      StorageKeys.fontFamily,
+      StorageKeys.motionSlowdown,
+      StorageKeys.colorPalette,
+      StorageKeys.customPaletteColor,
+      StorageKeys.customPaletteTarget,
+      StorageKeys.sectionColors,
+    ];
+    for (final key in keys) {
+      await storage.remove('guest::$key');
     }
   }
 
