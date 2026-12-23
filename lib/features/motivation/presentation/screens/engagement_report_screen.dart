@@ -10,7 +10,9 @@ import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 class EngagementReportScreen extends StatefulWidget {
-  const EngagementReportScreen({super.key});
+  const EngagementReportScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<EngagementReportScreen> createState() => _EngagementReportScreenState();
@@ -88,7 +90,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('گزارش تعامل من')),
+        appBar: widget.embedded ? null : AppBar(title: const Text('گزارش ردپا')),
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
