@@ -64,7 +64,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 24),
-                    TextFormField(
+                    NeumorphicInputSurface(child: TextFormField(
                       controller: _password,
                       obscureText: _obscure,
                       decoration: InputDecoration(
@@ -77,9 +77,9 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                       ),
                       validator: (value) =>
                           value == null || value.length < 8 ? 'حداقل ۸ کاراکتر وارد کنید.' : null,
-                    ),
+                    )),
                     const SizedBox(height: 14),
-                    TextFormField(
+                    NeumorphicInputSurface(child: TextFormField(
                       controller: _confirm,
                       obscureText: true,
                       decoration: const InputDecoration(
@@ -88,7 +88,7 @@ class _PasswordRecoveryScreenState extends State<PasswordRecoveryScreen> {
                       ),
                       validator: (value) =>
                           value != _password.text ? 'رمزهای عبور یکسان نیستند.' : null,
-                    ),
+                    )),
                     if (auth.errorMessage != null) ...[
                       const SizedBox(height: 12),
                       Text(
