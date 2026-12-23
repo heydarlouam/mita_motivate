@@ -28,11 +28,15 @@ class EngagementRepository {
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
   Future<void> _writeQueue = Future<void>.value();
+  Future<String>? _guestScopeFuture;
 
   Future<String> currentOwnerScope() async {
     final userId = _client.auth.currentUser?.id;
     if (userId != null) return 'user:$userId';
+    return _guestScopeFuture ??= _loadOrCreateGuestScope();
+  }
 
+  Future<String> _loadOrCreateGuestScope() async {
     var guestId = _storage.getString(StorageKeys.engagementGuestId);
     if (guestId == null || guestId.isEmpty) {
       guestId = _uuid.v4();
@@ -148,12 +152,13 @@ class EngagementRepository {
         }
       }
 
-      final rows = <Map<String, dynamic>>[];
       final syncedEventIds = <String>[];
       for (final event in pending) {
         final contentId = contentIds[event.itemId];
         if (contentId == null) continue;
-        rows.add({
+        if (_client.auth.currentUser?.id != userId) return;
+
+        final row = {
           'client_event_id': event.id,
           'user_id': userId,
           'content_item_id': contentId,
@@ -162,15 +167,23 @@ class EngagementRepository {
           'notification_id': event.notificationId,
           'occurred_at': event.occurredAt.toIso8601String(),
           'metadata': event.metadata,
-        });
-        syncedEventIds.add(event.id);
+        };
+
+        try {
+          // INSERT-only keeps the event journal immutable. A duplicate UUID
+          // means a previous retry already committed this exact event.
+          await _client.from('user_item_events').insert(row);
+          syncedEventIds.add(event.id);
+        } on PostgrestException catch (error) {
+          if (error.code == '23505') {
+            syncedEventIds.add(event.id);
+            continue;
+          }
+          rethrow;
+        }
       }
 
-      if (rows.isEmpty || _client.auth.currentUser?.id != userId) return;
-      await _client
-          .from('user_item_events')
-          .upsert(rows, onConflict: 'client_event_id');
-
+      if (syncedEventIds.isEmpty) return;
       await _mutate((events) {
         for (var i = 0; i < events.length; i++) {
           if (syncedEventIds.contains(events[i].id)) {
