@@ -232,8 +232,6 @@ class _NotificationItemsSheet extends StatefulWidget {
 
 class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
   late Future<List<ItemEntity>> _itemsFuture;
-  String _filter = "all";
-  String _query = "";
 
   @override
   void initState() {
@@ -262,25 +260,6 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
               Text("از اینجا مشخص کن این زمان‌بندی برای کدام آیتم‌ها فعال باشد.",
                 style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72))),
               const SizedBox(height: 12),
-              TextField(
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: "جست‌وجوی آیتم",
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-                onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-              ),
-              const SizedBox(height: 10),
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: "all", label: Text("همه")),
-                  ButtonSegment(value: "enabled", label: Text("فعال")),
-                  ButtonSegment(value: "disabled", label: Text("غیرفعال")),
-                ],
-                selected: {_filter},
-                onSelectionChanged: (values) => setState(() => _filter = values.first),
-              ),
               const SizedBox(height: 8),
               Expanded(
                 child: FutureBuilder<List<ItemEntity>>(
@@ -293,27 +272,20 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
                       return Center(child: Text("دریافت آیتم‌ها انجام نشد: ${snapshot.error}"));
                     }
                     final all = snapshot.data ?? const <ItemEntity>[];
-                    final filtered = all.where((item) {
-                      final enabled = np.isItemScheduledWith(item.id, widget.config.id);
-                      if (_filter == "enabled" && !enabled) return false;
-                      if (_filter == "disabled" && enabled) return false;
-                      if (_query.isNotEmpty &&
-                          !item.title.toLowerCase().contains(_query) &&
-                          !item.content.toLowerCase().contains(_query)) return false;
-                      return true;
-                    }).toList(growable: false);
+                    final filtered = all.where((item) =>
+                      np.isItemScheduledWith(item.id, widget.config.id)
+                    ).toList(growable: false);
 
-                    final enabledCount = all.where((item) =>
-                      np.isItemScheduledWith(item.id, widget.config.id)).length;
+                    final enabledCount = filtered.length;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text("$enabledCount از ${all.length} آیتم فعال هستند",
+                        Text("$enabledCount آیتم برای این اعلان فعال هستند",
                           style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 8),
                         Expanded(
                           child: filtered.isEmpty
-                            ? const Center(child: Text("آیتمی با این فیلتر پیدا نشد."))
+                            ? const Center(child: Text("هیچ آیتم فعالی برای این اعلان وجود ندارد."))
                             : ListView.separated(
                                 itemCount: filtered.length,
                                 separatorBuilder: (_, __) => const Divider(height: 1),
