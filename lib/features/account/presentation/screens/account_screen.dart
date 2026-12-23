@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
@@ -76,7 +77,7 @@ class AccountScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(auth.email, textAlign: TextAlign.center),
                     const SizedBox(height: 24),
-                    Card(
+                    NeumorphicCard(
                       child: ListTile(
                         leading: const Icon(Icons.person_outline),
                         title: const Text('نام نمایشی'),
@@ -86,7 +87,7 @@ class AccountScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    Card(
+                    NeumorphicCard(
                       child: ListTile(
                         leading: const Icon(Icons.tune_rounded),
                         title: const Text('تنظیمات و شخصی‌سازی'),
@@ -145,7 +146,7 @@ class AccountScreen extends StatelessWidget {
                           'برای همگام‌سازی علاقه‌مندی‌ها و اطلاعاتت بین دستگاه‌ها وارد شو یا حساب بساز.',
                           textAlign: TextAlign.center,
                         ),
-                        Card(
+                        NeumorphicCard(
                           child: ListTile(
                             leading: const Icon(Icons.tune_rounded),
                             title: const Text('تنظیمات و شخصی‌سازی'),
