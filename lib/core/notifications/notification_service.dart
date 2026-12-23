@@ -406,11 +406,10 @@ class NotificationService {
         required String title,
         required String body,
       }) async {
-    final safeTitle = title.trim().isEmpty ? "یادآوری" : title.trim();
-    final t = safeTitle.length > 48 ? "${safeTitle.substring(0, 48)}…" : safeTitle;
-
-    final safeBody0 = body.trim().isEmpty ? "برای دیدن آیتم، باز کن 👀" : body.trim();
-    final b = safeBody0.length > 140 ? "${safeBody0.substring(0, 140)}…" : safeBody0;
+    // Keep the complete reminder text. Android's BigTextStyle below
+    // allows the user to read longer bodies after expanding the notification.
+    final t = title.trim().isEmpty ? "یادآوری" : title.trim();
+    final b = body.trim().isEmpty ? "برای دیدن آیتم، باز کن 👀" : body.trim();
 
     // Force RTL paragraph direction even when a title/body starts with a
     // number, emoji, or Latin character.
@@ -426,7 +425,9 @@ class NotificationService {
         NotificationService.channelName,
         channelDescription: NotificationService.channelDesc,
         importance: Importance.high,
-        priority: Priority.high,
+        priority: Priority.max,
+        // BigTextStyle displays the full reminder body in Android's expanded view.
+        styleInformation: BigTextStyleInformation(rtlBody),
         // Keep reminders visible until the user explicitly presses "بستن".
         autoCancel: false,
         ongoing: true,
