@@ -31,7 +31,7 @@ class UserActivityProvider extends ChangeNotifier {
       notifyListeners();
       unawaited(load());
     });
-    if (_userId != null) unawaited(load());
+    unawaited(load());
   }
 
   final SupabaseClient _client = Supabase.instance.client;
@@ -59,7 +59,7 @@ class UserActivityProvider extends ChangeNotifier {
     notifyListeners();
     if (userId == null) {
       try {
-        await _loadGuestActivity();
+        await _loadLocalActivity();
       } catch (_) {
         errorMessage = 'دریافت سابقه فعالیت محلی انجام نشد.';
       } finally {
@@ -140,7 +140,8 @@ class UserActivityProvider extends ChangeNotifier {
       }
       xpTotal = (profile?['xp_total'] as num?)?.toInt() ?? 0;
     } catch (_) {
-      errorMessage = 'دریافت سابقه فعالیت انجام نشد. اتصال اینترنت را بررسی کنید.';
+      await _loadLocalActivity();
+      errorMessage = 'سابقه فعالیت محلی نمایش داده می‌شود و با اتصال دوباره همگام خواهد شد.';
     } finally {
       if (_userId == userId) {
         isLoading = false;
@@ -351,7 +352,7 @@ class UserActivityProvider extends ChangeNotifier {
   }
 
 
-  Future<void> _loadGuestActivity() async {
+  Future<void> _loadLocalActivity() async {
     final repository = locator<EngagementRepository>();
     final scope = await repository.currentOwnerScope();
     final events = await repository.loadLocalEvents(ownerScope: scope);
@@ -403,7 +404,7 @@ class UserActivityProvider extends ChangeNotifier {
       };
     }).toList(growable: false);
 
-    final playback = _readLocalPlayback(null);
+    final playback = _readLocalPlayback(_userId);
     playbackHistory = playback.entries.map((entry) => <String, dynamic>{
       'legacy_item_id': entry.key,
       'position_seconds': entry.value['position_seconds'],
@@ -412,7 +413,7 @@ class UserActivityProvider extends ChangeNotifier {
     }).toList(growable: false);
 
     xpTotal = counts.length * 10;
-    dailyGoal = _readLocalDailyGoal(null);
+    dailyGoal = _readLocalDailyGoal(_userId);
   }
 
   String _dailyGoalLocalKey(String? userId) =>
