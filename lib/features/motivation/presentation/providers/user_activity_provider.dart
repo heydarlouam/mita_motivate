@@ -522,7 +522,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     final guestValues = _readLocalPlayback(null);
     if (guestValues.isEmpty) return;
     final accountValues = _readLocalPlayback(userId);
-    var hasNewValues = false;
+    final migratedIds = <String>[];
 
     try {
       for (final entry in guestValues.entries) {
@@ -538,18 +538,16 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
             .maybeSingle();
         if (remote != null) continue;
         accountValues[entry.key] = entry.value;
-        hasNewValues = true;
+        migratedIds.add(entry.key);
       }
       if (_userId != userId) return;
-      if (hasNewValues) {
+      if (migratedIds.isNotEmpty) {
         await _storage.setString(
           _playbackLocalKey(userId),
           jsonEncode(accountValues),
         );
-        for (final legacyId in guestValues.keys) {
-          if (accountValues.containsKey(legacyId)) {
-            await _queuePlaybackItem(userId, legacyId);
-          }
+        for (final legacyId in migratedIds) {
+          await _queuePlaybackItem(userId, legacyId);
         }
       }
       await _storage.remove(_playbackLocalKey(null));
