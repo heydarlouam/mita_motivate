@@ -112,7 +112,18 @@ class MainActivity : FlutterActivity() {
                     } else {
                         val denials = getSharedPreferences("mita_permissions", MODE_PRIVATE)
                             .getInt(NOTIFICATION_PERMISSION_DENIALS_KEY, 0)
-                        if (denials >= 2) {
+                        val permissionFlags = if (Build.VERSION.SDK_INT >= 30) {
+                            packageManager.getPermissionFlags(
+                                Manifest.permission.POST_NOTIFICATIONS,
+                                packageName,
+                                android.os.Process.myUserHandle()
+                            )
+                        } else {
+                            0
+                        }
+                        val isPermanentlyDenied = denials >= 2 ||
+                            (permissionFlags and PackageManager.FLAG_PERMISSION_USER_FIXED) != 0
+                        if (isPermanentlyDenied) {
                             // Android no longer displays the runtime dialog after
                             // repeated denials. Send the user to this app's notification settings.
                             try {
