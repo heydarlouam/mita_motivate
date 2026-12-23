@@ -19,11 +19,24 @@ class NotificationsLocalDataSource {
     for (final key in [_kConfigs, _kRules]) {
       final scopedKey = _key(key);
       if (storage.getString(scopedKey) != null) continue;
+
+      // Carry guest reminder preferences into a first account on this device.
+      final guestValue = storage.getString('guest::$key');
+      if (guestValue != null) {
+        await storage.setString(scopedKey, guestValue);
+        continue;
+      }
+
       final legacyValue = storage.getString(key);
       if (legacyValue == null) continue;
       await storage.setString(scopedKey, legacyValue);
       await storage.remove(key);
     }
+  }
+
+  Future<void> clearGuestScope() async {
+    await storage.remove('guest::$_kConfigs');
+    await storage.remove('guest::$_kRules');
   }
 
   static const _kConfigs = "notif_configs_v1";
