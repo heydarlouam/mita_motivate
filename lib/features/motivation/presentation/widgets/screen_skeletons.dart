@@ -1,4 +1,6 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 
 class ShimmerBlock extends StatelessWidget {
   const ShimmerBlock({super.key, required this.width, required this.height, this.radius = 14});
@@ -7,13 +9,32 @@ class ShimmerBlock extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => _ShimmerSurface(
-    child: Container(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final neumorphic = theme.extension<NeumorphicThemeData>();
+    final placeholder = Container(
       width: width,
       height: height,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(radius)),
-    ),
-  );
+      decoration: BoxDecoration(
+        color: neumorphic == null
+            ? Colors.white
+            : Color.lerp(neumorphic.background, neumorphic.lightShadow, 0.35),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    );
+    if (neumorphic != null) {
+      return NeumorphicSurface(
+        width: width,
+        height: height,
+        radius: radius,
+        depth: 3,
+        pressed: true,
+        padding: EdgeInsets.zero,
+        child: _ShimmerSurface(child: placeholder),
+      );
+    }
+    return _ShimmerSurface(child: placeholder);
+  }
 }
 
 class _ShimmerSurface extends StatefulWidget {
@@ -174,23 +195,38 @@ class _SkeletonCard extends StatelessWidget {
   final double height;
   final Widget? child;
   @override
-  Widget build(BuildContext context) => Container(
-    height: height,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(22),
-    ),
-    child: child ?? const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ShimmerBlock(width: 155, height: 15, radius: 5),
-        SizedBox(height: 12),
-        ShimmerBlock(width: 230, height: 11, radius: 5),
-        SizedBox(height: 9),
-        ShimmerBlock(width: 180, height: 11, radius: 5),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.all(16),
+      child: child ?? const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ShimmerBlock(width: 155, height: 15, radius: 5),
+          SizedBox(height: 12),
+          ShimmerBlock(width: 230, height: 11, radius: 5),
+          SizedBox(height: 9),
+          ShimmerBlock(width: 180, height: 11, radius: 5),
+        ],
+      ),
+    );
+    if (Theme.of(context).extension<NeumorphicThemeData>() != null) {
+      return NeumorphicSurface(
+        height: height,
+        radius: 22,
+        depth: 6,
+        padding: EdgeInsets.zero,
+        child: content,
+      );
+    }
+    return Container(
+      height: height,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: content.child,
+    );
+  }
 }
