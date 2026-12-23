@@ -28,7 +28,7 @@ class AccountScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('انصراف'),
           ),
-          FilledButton(
+          NeumorphicActionButton(
             onPressed: () => Navigator.pop(dialogContext, controller.text),
             child: const Text('ذخیره'),
           ),
@@ -188,7 +188,7 @@ class AccountScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 12),
                         const SizedBox(height: 20),
-                        FilledButton(
+                        NeumorphicActionButton(
                           onPressed: () => Navigator.of(context).push(
                             SlowMaterialPageRoute(builder: (_) => const AuthScreen()),
                           ),
