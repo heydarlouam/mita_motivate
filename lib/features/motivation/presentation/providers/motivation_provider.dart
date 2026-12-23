@@ -86,6 +86,27 @@ class MotivationProvider extends ChangeNotifier {
   void _cacheItem(ItemEntity it) {
     _itemCache[it.id] = it;
   }
+  Future<void> refreshHomeData() async {
+    // Pull-to-refresh must bypass every catalog/content cache so newly
+    // published categories and their content are fetched from the server.
+    _itemCache.clear();
+    categories = [];
+    subcategories = [];
+    items = [];
+    selectedItem = null;
+    notifyListeners();
+
+    await Future.wait<void>([
+      locator<CategoryDataSource>().clearCache(),
+      locator<SubcategoryDataSource>().clearCache(),
+      locator<QuoteDataSource>().clearCache(),
+      locator<MusicDataSource>().clearCache(),
+      locator<MantraDataSource>().clearCache(),
+    ]);
+
+    await loadAllData();
+  }
+
   Future<void> loadAllData() async {
     print('📦 loadAllData: STARTED');
 
