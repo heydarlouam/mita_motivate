@@ -123,12 +123,17 @@ class EngagementRepository {
   /// signed-in users, merges events synced from every device.
   Future<List<EngagementEvent>> loadEventsForCurrentUser() async {
     final scope = await currentOwnerScope();
-    final local = await loadLocalEvents(ownerScope: scope);
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
+      final local = await loadLocalEvents(ownerScope: scope);
       local.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
       return local;
     }
+
+    // Background notification actions are first persisted locally. Flush
+    // those pending events when the user opens either engagement screen.
+    await _syncScope(userId);
+    final local = await loadLocalEvents(ownerScope: scope);
 
     try {
       final rows = await _client
