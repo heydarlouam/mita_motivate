@@ -19,6 +19,7 @@
 | 20261223103034 | `20261223103034_add_user_item_events.sql` | ژورنال append-only تعاملات اعلان، محتوا، صوت و علاقه‌مندی با RLS مالکیت کاربر | Applied |
 | 20261223104206 | `20261223104206_add_admin_engagement_rollups.sql` | تجمیع روزانه خصوصی و RPC گزارش مدیریتی با RLS بدون نمایش تاریخچه فردی | Applied |
 | 20261223104917 | `20261223104917_fix_admin_engagement_rollup_upsert.sql` | اصلاح upsert تریگر تجمیع و backfill رویدادهای قبلی | Applied |
+| 20261223105133 | `20261223105133_exclude_dismissals_from_top_engagement_items.sql` | جداکردن بستن اعلان از رتبه‌بندی محتوای پرتفاعل | Applied |
 
 ## Rules
 - فایل‌های اعمال‌شده immutable هستند؛ تغییر بعدی با migration جدید.
