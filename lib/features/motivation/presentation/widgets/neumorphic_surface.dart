@@ -20,7 +20,7 @@ class NeumorphicSurface extends StatelessWidget {
 
   final Widget child;
   final VoidCallback? onTap;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsets padding;
   final EdgeInsetsGeometry? margin;
   final double radius;
   final double depth;
