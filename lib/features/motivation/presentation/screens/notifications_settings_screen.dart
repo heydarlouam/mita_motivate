@@ -1,5 +1,4 @@
 import "package:flutter/material.dart";
-import "package:flutter/foundation.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:provider/provider.dart";
 import "package:uuid/uuid.dart";
@@ -8,6 +7,7 @@ import "../../data/models/item_entity.dart";
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
 import "../providers/notifications_provider.dart";
+import "../widgets/permission_status_banner.dart";
 
 class NotificationsSettingsScreen extends StatelessWidget {
   const NotificationsSettingsScreen({super.key});
@@ -20,95 +20,11 @@ class NotificationsSettingsScreen extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
-          children: const [_NotificationsSettingsCard()],
+          children: const [PermissionStatusBanner(), _NotificationsSettingsCard()],
         ),
       ),
     ),
   );
-}
-
-class _BatteryOptimizationStatusCard extends StatefulWidget {
-  const _BatteryOptimizationStatusCard();
-
-  @override
-  State<_BatteryOptimizationStatusCard> createState() =>
-      _BatteryOptimizationStatusCardState();
-}
-
-class _BatteryOptimizationStatusCardState
-    extends State<_BatteryOptimizationStatusCard> {
-  late Future<bool> _status;
-
-  @override
-  void initState() {
-    super.initState();
-    _status = context.read<NotificationService>().isBatteryOptimizationExempt();
-  }
-
-  Future<void> _request() async {
-    final service = context.read<NotificationService>();
-    await service.requestBatteryOptimizationExemption();
-    if (!mounted) return;
-    setState(() => _status = service.isBatteryOptimizationExempt());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return NeumorphicSurface(
-      radius: 16,
-      depth: 4,
-      padding: const EdgeInsets.all(13),
-      child: FutureBuilder<bool>(
-        future: _status,
-        builder: (context, snapshot) {
-          final exempt = snapshot.data ?? false;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                exempt ? Icons.battery_charging_full : Icons.battery_saver_outlined,
-                color: exempt ? theme.colorScheme.primary : theme.colorScheme.error,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "محدودیت بهینه‌سازی باتری",
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      exempt
-                          ? "Mita از محدودیت بهینه‌سازی باتری مستثنا شده است."
-                          : "برای کاهش احتمال تأخیر در یادآوری‌های پس‌زمینه، می‌توانی این محدودیت را برداری.",
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.6,
-                      ),
-                    ),
-                    if (!exempt) ...[
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: snapshot.connectionState == ConnectionState.waiting
-                            ? null
-                            : _request,
-                        child: const Text("درخواست دسترسی باتری"),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
 }
 
 class _NotificationsSettingsCard extends StatefulWidget {
@@ -186,10 +102,6 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard> 
                 ),
                 const SizedBox(height: 12),
               ],
-              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
-                const SizedBox(height: 12),
-                const _BatteryOptimizationStatusCard(),
-              ],
               Row(
                 children: [
                   Expanded(
@@ -251,8 +163,10 @@ class _ConfigTile extends StatelessWidget {
                 Switch(
                   value: config.enabled,
                   onChanged: (v) async {
-                    final ok = await _ensureNotifPermission(context);
-                    if (!ok) return;
+                    if (v) {
+                      final ok = await _ensureNotifPermission(context);
+                      if (!ok || !context.mounted) return;
+                    }
                     await np.updateConfig(config.copyWith(enabled: v));
                   },
                 ),
@@ -426,6 +340,10 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
                             trailing: Switch(
                               value: enabled,
                               onChanged: (value) async {
+                                if (value) {
+                                  final ok = await _ensureNotifPermission(context);
+                                  if (!ok || !context.mounted) return;
+                                }
                                 await np.setItemSchedule(
                                   itemId: item.id,
                                   configId: widget.config.id,
@@ -470,10 +388,9 @@ String _weekdayFaShort(int wd1to7) {
 
 Future<bool> _ensureNotifPermission(BuildContext context) async {
   final notif = context.read<NotificationService>();
-  final granted = await notif.isPermissionGranted();
-  if (granted) return true;
+  if (await notif.isPermissionGranted()) return true;
 
-  final ok = await showModalBottomSheet<bool>(
+  final continueToPermissions = await showModalBottomSheet<bool>(
     context: context,
     useSafeArea: true,
     showDragHandle: true,
@@ -499,12 +416,13 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
                 ],
               ),
               const SizedBox(height: 10),
-              const Text("برای ساخت/ویرایش/فعال‌سازی زمان‌بندی‌ها، باید اعلان‌ها فعال باشن."),
+              const Text("برای فعال‌کردن زمان‌بندی‌ها، دسترسی اعلان را فعال کن. در مرحله بعد وضعیت همه دسترسی‌ها را می‌بینی."),
               const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
-                    child: NeumorphicActionButton(outlined: true, 
+                    child: NeumorphicActionButton(
+                      outlined: true,
                       onPressed: () => Navigator.pop(ctx, false),
                       child: const Text("فعلاً نه"),
                     ),
@@ -526,9 +444,11 @@ Future<bool> _ensureNotifPermission(BuildContext context) async {
     },
   );
 
-  if (ok != true) return false;
-  final res = await notif.requestPermission();
-  return res;
+  if (continueToPermissions != true || !context.mounted) return false;
+
+  await PermissionStatusBanner.showPermissionManager(context);
+  if (!context.mounted) return false;
+  return notif.isPermissionGranted();
 }
 
 Future<NotificationConfig?> _showConfigEditor(
