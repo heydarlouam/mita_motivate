@@ -300,3 +300,32 @@ class NeumorphicIconActionButton extends StatelessWidget {
     );
   }
 }
+
+
+/// Inset Neumorphic field shell. The input itself stays a normal Flutter
+/// TextField/TextFormField, so validation, focus, selection and controllers
+/// continue to work without a custom text-editing implementation.
+class NeumorphicInputSurface extends StatelessWidget {
+  const NeumorphicInputSurface({
+    super.key,
+    required this.child,
+    this.radius = 16,
+  });
+
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    if (Theme.of(context).extension<NeumorphicThemeData>() == null) {
+      return child;
+    }
+    return NeumorphicSurface(
+      radius: radius,
+      depth: 4,
+      pressed: true,
+      padding: EdgeInsets.zero,
+      child: child,
+    );
+  }
+}
