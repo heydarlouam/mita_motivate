@@ -188,6 +188,7 @@ class NotificationsProvider extends ChangeNotifier {
   Future<void> updateConfig(NotificationConfig c) async {
     configs = configs.map((x) => x.id == c.id ? c : x).toList(growable: false);
     await _local.saveConfigs(configs);
+    await _saveAndSyncNotifications();
     await _reschedule();
     notifyListeners();
   }
