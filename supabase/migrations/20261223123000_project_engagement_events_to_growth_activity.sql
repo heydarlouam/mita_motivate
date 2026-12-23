@@ -4,7 +4,7 @@
 create or replace function public.apply_user_item_event_to_activity()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
