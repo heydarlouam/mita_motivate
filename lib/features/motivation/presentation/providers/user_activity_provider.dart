@@ -141,12 +141,14 @@ class UserActivityProvider extends ChangeNotifier {
   /// Saves the signed-in user's daily activity target to their own profile.
   Future<bool> updateDailyGoal(int value) async {
     final userId = _userId;
-    if (userId == null || value < 1 || value > 20) return false;
+    if (value < 1 || value > 20) return false;
 
     dailyGoal = value;
     await _storage.setInt(_dailyGoalLocalKey(userId), value);
-    await _storage.setBool(_dailyGoalPendingKey(userId), true);
     notifyListeners();
+    if (userId == null) return true;
+
+    await _storage.setBool(_dailyGoalPendingKey(userId), true);
     try {
       await _client
           .from('profiles')
@@ -345,15 +347,7 @@ class UserActivityProvider extends ChangeNotifier {
       final contentId = await _resolveAudioContentId(legacyContentId);
       if (contentId == null || _userId != userId) return;
 
-      await _client.from('playback_history').upsert({
-        'user_id': userId,
-        'content_item_id': contentId,
-        'position_seconds': safePosition,
-        'completed': completed,
-        'last_played_at': playedAt,
-      }, onConflict: 'user_id,content_item_id');
-      await _storage.remove(_playbackPendingKey(userId));
-
+      await _syncPendingPlayback(userId);
       if (_userId != userId) return;
       final updated = <String, dynamic>{
         'content_item_id': contentId,
@@ -448,7 +442,7 @@ class UserActivityProvider extends ChangeNotifier {
     for (final entry in values.entries) {
       if (_userId != userId) return;
       final contentId = await _resolveAudioContentId(entry.key);
-      if (contentId == null) continue;
+      if (contentId == null) return;
       final value = entry.value;
       await _client.from('playback_history').upsert({
         'user_id': userId,
