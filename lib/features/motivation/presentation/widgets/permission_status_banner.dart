@@ -62,7 +62,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
 
   Future<void> _openManager() async {
     await showPermissionManager(context);
-    await _refresh();
+    if (mounted) await _refresh();
   }
 
   @override
@@ -191,8 +191,10 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       if (mounted) setState(() => _notificationNeedsSettings = !granted);
       if (granted && mounted) await context.read<NotificationsProvider>().reschedule();
     } finally {
-      if (mounted) setState(() => _workingNotifications = false);
-      await _refresh();
+      if (mounted) {
+        setState(() => _workingNotifications = false);
+        await _refresh();
+      }
     }
   }
 
@@ -202,8 +204,10 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     try {
       await context.read<NotificationService>().requestBatteryOptimizationExemption();
     } finally {
-      if (mounted) setState(() => _workingBattery = false);
-      await _refresh();
+      if (mounted) {
+        setState(() => _workingBattery = false);
+        await _refresh();
+      }
     }
   }
 
