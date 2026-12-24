@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 typedef SyncTask = Future<void> Function();
 typedef GrowthSyncTask = Future<void> Function({required bool force});
@@ -19,6 +21,7 @@ class CentralSyncService extends ChangeNotifier {
         _engagementRepository = engagementRepository {
     final raw = _storage.getString(_lastSuccessKey);
     lastSuccessfulSync = DateTime.tryParse(raw ?? '')?.toLocal();
+    unawaited(_refreshPendingCount());
   }
 
   static const String _lastSuccessKey = 'central_sync_last_success_v1';
@@ -34,6 +37,7 @@ class CentralSyncService extends ChangeNotifier {
   bool isSyncing = false;
   DateTime? lastSuccessfulSync;
   String? lastError;
+  int pendingChangesCount = 0;
 
   void registerNotificationsSync(SyncTask task) {
     _notificationsSync = task;
@@ -61,11 +65,14 @@ class CentralSyncService extends ChangeNotifier {
     if (task == null) return;
     try {
       await task();
+      lastError = null;
     } catch (error) {
       lastError = 'همگام‌سازی اعلان‌ها انجام نشد.';
+      await _refreshPendingCount();
       notifyListeners();
       rethrow;
     }
+    await _refreshPendingCount();
   }
 
   Future<void> syncFavoritesOnly() async {
@@ -73,10 +80,12 @@ class CentralSyncService extends ChangeNotifier {
     if (task == null) return;
     try {
       await task();
+      lastError = null;
     } catch (error) {
       lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد.';
-      notifyListeners();
     }
+    await _refreshPendingCount();
+    notifyListeners();
   }
 
   Future<void> _run({required bool force}) async {
@@ -115,8 +124,34 @@ class CentralSyncService extends ChangeNotifier {
     } catch (error) {
       lastError = 'همگام‌سازی کامل نشد؛ اطلاعات محلی حفظ شده‌اند و می‌توان دوباره تلاش کرد.';
     } finally {
+      await _refreshPendingCount();
       isSyncing = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _refreshPendingCount() async {
+    var count = 0;
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    final ownerScope = await _engagementRepository.currentOwnerScope();
+    final events = await _engagementRepository.loadLocalEvents(ownerScope: ownerScope);
+    count += events.where((event) => !event.synced).length;
+
+    if (userId != null) {
+      if (_storage.getBool('${StorageKeys.notificationsSyncPending}::user_$userId') ?? false) {
+        count++;
+      }
+      if (_storage.getBool('${StorageKeys.dailyGoalSyncPending}::user_$userId') ?? false) {
+        count++;
+      }
+      final favoriteRaw = _storage.getString('favorites_pending_ops_v1::user_$userId');
+      if (favoriteRaw != null && favoriteRaw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(favoriteRaw);
+          if (decoded is List) count += decoded.length;
+        } catch (_) {}
+      }
+    }
+    pendingChangesCount = count;
   }
 }
