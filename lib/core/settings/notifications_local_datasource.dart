@@ -34,6 +34,14 @@ class NotificationsLocalDataSource {
     }
   }
 
+  bool hasStoredDataForUser(String userId) =>
+      storage.getString('user_$userId::$_kConfigs') != null ||
+      storage.getString('user_$userId::$_kRules') != null;
+
+  bool hasGuestData() =>
+      storage.getString('guest::$_kConfigs') != null ||
+      storage.getString('guest::$_kRules') != null;
+
   Future<void> clearGuestScope() async {
     await storage.remove('guest::$_kConfigs');
     await storage.remove('guest::$_kRules');
