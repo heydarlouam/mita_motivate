@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
@@ -13,7 +14,7 @@ import 'package:mita_motivate/features/motivation/data/repositories/music/music_
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
+class FavoritesProvider extends ChangeNotifier {
   late final FavoritesLocalDataSource _local;
   late final QuoteRepository _quoteRepo;
   late final MusicRepository _musicRepo;
@@ -21,7 +22,6 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   final SupabaseClient _client = Supabase.instance.client;
   final AppStorage _storage = locator<AppStorage>();
-  late final StreamSubscription<AuthState> _authSubscription;
 
   bool isLoading = false;
   String? error;
@@ -35,10 +35,11 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
     _quoteRepo = locator<QuoteRepository>();
     _musicRepo = locator<MusicRepository>();
     _mantraRepo = locator<MantraRepository>();
-    WidgetsBinding.instance.addObserver(this);
-
-    _authSubscription = _client.auth.onAuthStateChange.listen((_) {
-      unawaited(_syncForCurrentAccount());
+    locator<CentralSyncService>().registerFavoritesSync(
+      () => _syncForCurrentAccount(notifyState: false),
+    );
+    _client.auth.onAuthStateChange.listen((_) {
+      unawaited(_loadLocalFavoritesForCurrentAccount());
     });
     unawaited(_init());
   }
@@ -51,20 +52,23 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
       .toList(growable: false);
 
   Future<void> _init() async {
-    await _guard(() async {
-      await _loadGuestFavorites();
-      if (_client.auth.currentUser != null) {
-        await _syncForCurrentAccount(notifyState: false);
-      }
-    });
+    await _loadLocalFavoritesForCurrentAccount();
   }
 
-  Future<void> _loadGuestFavorites() async {
-    final ids = await _local.loadIds();
+  Future<void> _loadLocalFavoritesForCurrentAccount() async {
+    final user = _client.auth.currentUser;
+    final accountCacheKey = user == null ? null : _favoritesCacheKey(user.id);
+    final cachedAccountIds = accountCacheKey == null
+        ? null
+        : _storage.getString(accountCacheKey);
+    final ids = cachedAccountIds != null
+        ? _storage.getStringList(accountCacheKey)
+        : await _local.loadIds();
     _ids
       ..clear()
       ..addAll(ids);
     await _hydrateMissing();
+    notifyListeners();
   }
 
   Future<void> _syncForCurrentAccount({bool notifyState = true}) async {
@@ -150,6 +154,7 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
     } catch (e) {
       error = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد. بعداً دوباره تلاش کنید.';
+      rethrow;
     } finally {
       _syncingAccount = false;
       if (notifyState) {
@@ -201,7 +206,7 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _queueFavoriteOperation(user.id, item.id, nextFavorite);
-      unawaited(_syncPendingFavoriteOps(user.id));
+      unawaited(locator<CentralSyncService>().syncFavoritesOnly());
       await locator<EngagementRepository>().record(
         itemId: item.id,
         eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
@@ -239,7 +244,7 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       if (wasFavorite) {
         await _queueFavoriteOperation(user.id, itemId, false);
-        unawaited(_syncPendingFavoriteOps(user.id));
+        unawaited(locator<CentralSyncService>().syncFavoritesOnly());
       }
       if (wasFavorite) {
         await locator<EngagementRepository>().record(
@@ -271,7 +276,7 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
         _ids.clear();
         _cache.clear();
         await _storage.setStringList(_favoritesCacheKey(user.id), const []);
-        unawaited(_syncPendingFavoriteOps(user.id));
+        unawaited(locator<CentralSyncService>().syncFavoritesOnly());
       }
       if (user == null) {
         _ids.clear();
@@ -400,17 +405,7 @@ class FavoritesProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        _client.auth.currentUser != null) {
-      unawaited(_syncForCurrentAccount(notifyState: false));
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _authSubscription.cancel();
     super.dispose();
   }
 }
