@@ -304,6 +304,7 @@ class EngagementRepository with WidgetsBindingObserver {
     final changedItemDays = <String>{};
     final changedDays = <String>{};
     final changedTopics = <String>{};
+    final processedEventIds = <String>[];
 
     final events = await loadLocalEvents(ownerScope: scope);
     final pending = events.where((event) =>
@@ -411,6 +412,7 @@ class EngagementRepository with WidgetsBindingObserver {
           topics[topicKey] = topic;
           changedTopics.add(topicKey);
         }
+        processedEventIds.add(event.id);
       }
     }
 
@@ -459,7 +461,7 @@ class EngagementRepository with WidgetsBindingObserver {
       snapshotJson: jsonEncode({
         'items': items, 'item_daily': itemDaily, 'daily': daily, 'topics': topics,
       }),
-      eventIds: pending.map((event) => event.id),
+      eventIds: processedEventIds,
     );
   }
 
