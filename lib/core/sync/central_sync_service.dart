@@ -77,7 +77,7 @@ class CentralSyncService extends ChangeNotifier {
       return _syncNotificationsOnly();
     }
     final task = _notificationsSync;
-    if (task == null) return;
+    if (task == null) throw StateError('Notification sync handler is not registered');
     final future = _performNotificationsSync(task);
     _notificationsInFlight = future;
     try {
@@ -112,7 +112,7 @@ class CentralSyncService extends ChangeNotifier {
       return _syncFavoritesOnly(rethrowOnFailure: rethrowOnFailure);
     }
     final task = _favoritesSync;
-    if (task == null) return;
+    if (task == null) throw StateError('Favorites sync handler is not registered');
     final future = _performFavoritesSync(task, rethrowOnFailure: rethrowOnFailure);
     _favoritesInFlight = future;
     try {
