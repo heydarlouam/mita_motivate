@@ -148,18 +148,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         'activity_date': activityDate,
       },
     );
-    await locator<EngagementRepository>().record(
-      itemId: item.id,
-      eventType: 'item_viewed',
-      source: 'app',
-      metadata: {
-        'item_title': item.title,
-        'category_id': item.categoryId,
-        'subcategory_id': item.subcategoryId,
-        'content_type': contentType,
-        'activity_date': activityDate,
-      },
-    );
 
     await _loadLocalActivity();
     notifyListeners();
