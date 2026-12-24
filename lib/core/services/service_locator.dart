@@ -5,6 +5,7 @@ import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/settings/settings_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/shared_prefs_storage.dart';
+import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/core/settings/app_launch_local_datasource.dart';
 import 'package:mita_motivate/features/motivation/data/datasources/category/category_datasource.dart';
 import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
@@ -23,72 +24,62 @@ import 'package:mita_motivate/features/motivation/presentation/providers/motivat
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-
 final locator = GetIt.instance;
 
 Future<void> setupLocator() async {
-  // ============ Core ============
-  // Navigator Key for Notification Service
   final navKey = GlobalKey<NavigatorState>();
   locator.registerLazySingleton<GlobalKey<NavigatorState>>(() => navKey);
 
-  // Storage
   final prefs = await SharedPreferences.getInstance();
   locator.registerLazySingleton<AppStorage>(() => SharedPrefsStorage(prefs));
 
-  // ============ Local Data Sources (نیاز به storage دارند) ============
+  // Drift/SQLite is the source of truth for activity and engagement history.
+  locator.registerLazySingleton<MitaDatabase>(() => MitaDatabase());
+  await locator<MitaDatabase>().customSelect('SELECT 1').get();
+
   locator.registerLazySingleton<NotificationsLocalDataSource>(
-        () => NotificationsLocalDataSource(locator<AppStorage>()),
+    () => NotificationsLocalDataSource(locator<AppStorage>()),
   );
-
   locator.registerLazySingleton<SettingsLocalDataSource>(
-        () => SettingsLocalDataSource(locator<AppStorage>()),
+    () => SettingsLocalDataSource(locator<AppStorage>()),
   );
-
   locator.registerLazySingleton<AppLaunchLocalDataSource>(
-        () => AppLaunchLocalDataSource(locator<AppStorage>()),
+    () => AppLaunchLocalDataSource(locator<AppStorage>()),
   );
 
-  // ============ Engagement Journal ============
   locator.registerLazySingleton<EngagementRepository>(
-        () => EngagementRepository(storage: locator<AppStorage>()),
+    () => EngagementRepository(
+      storage: locator<AppStorage>(),
+      database: locator<MitaDatabase>(),
+    ),
   );
 
-  // ============ Notification Service ============
   locator.registerLazySingleton<NotificationService>(
-        () => NotificationService(
-          navigatorKey: locator<GlobalKey<NavigatorState>>(),
-          engagementRepository: locator<EngagementRepository>(),
-        ),
+    () => NotificationService(
+      navigatorKey: locator<GlobalKey<NavigatorState>>(),
+      engagementRepository: locator<EngagementRepository>(),
+    ),
   );
-
-  // Initialize notification service after registration
   await locator<NotificationService>().ensureInitialized();
 
-  // ============ Data Sources (JSON files) ============
   locator.registerLazySingleton<CategoryDataSource>(() => CategoryDataSourceImpl());
   locator.registerLazySingleton<SubcategoryDataSource>(() => SubcategoryDataSourceImpl());
   locator.registerLazySingleton<QuoteDataSource>(() => QuoteDataSourceImpl());
   locator.registerLazySingleton<MusicDataSource>(() => MusicDataSourceImpl());
   locator.registerLazySingleton<MantraDataSource>(() => MantraDataSourceImpl());
 
-  // ============ Repositories ============
   locator.registerLazySingleton<CategoryRepository>(() => CategoryRepositoryImpl());
   locator.registerLazySingleton<SubcategoryRepository>(() => SubcategoryRepositoryImpl());
   locator.registerLazySingleton<QuoteRepository>(() => QuoteRepositoryImpl());
   locator.registerLazySingleton<MusicRepository>(() => MusicRepositoryImpl());
   locator.registerLazySingleton<MantraRepository>(() => MantraRepositoryImpl());
 
-  // ============ Providers ============
-
   locator.registerLazySingleton<SettingsProvider>(() => SettingsProvider());
   locator.registerLazySingleton<MotivationProvider>(() => MotivationProvider());
   locator.registerLazySingleton<FavoritesProvider>(() => FavoritesProvider());
   locator.registerLazySingleton<NotificationsProvider>(() {
     final provider = NotificationsProvider();
-    final motivationProvider = locator<MotivationProvider>();
-    provider.attachMotivation(motivationProvider);
+    provider.attachMotivation(locator<MotivationProvider>());
     return provider;
   });
 }
-
