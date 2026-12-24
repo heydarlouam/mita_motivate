@@ -200,7 +200,7 @@ class _AccountScreenState extends State<AccountScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'اعلان‌ها و علاقه‌مندی‌ها همگام می‌شوند؛ ردپا و مسیر رشد طبق برنامه هفت‌روزه پشتیبان‌گیری می‌شوند.',
+                              'اعلان‌ها، علاقه‌مندی‌ها، ردپا و اطلاعات مسیر رشد فقط با اجرای همین دکمه همگام می‌شوند.',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
