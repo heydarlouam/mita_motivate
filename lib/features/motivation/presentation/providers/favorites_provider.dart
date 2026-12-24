@@ -216,8 +216,10 @@ class FavoritesProvider extends ChangeNotifier {
         _ids.remove(item.id);
         _cache.remove(item.id);
       }
-      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      // Queue the cloud operation before writing the visible snapshot. If the
+      // process is killed between writes, Central Sync can still replay it.
       await _queueFavoriteOperation(user.id, item.id, nextFavorite);
+      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await locator<EngagementRepository>().record(
         itemId: item.id,
         eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
@@ -252,10 +254,10 @@ class FavoritesProvider extends ChangeNotifier {
 
       _ids.remove(itemId);
       _cache.remove(itemId);
-      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       if (wasFavorite) {
         await _queueFavoriteOperation(user.id, itemId, false);
       }
+      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       if (wasFavorite) {
         await locator<EngagementRepository>().record(
           itemId: itemId,
