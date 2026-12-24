@@ -127,6 +127,7 @@ class FavoritesProvider extends ChangeNotifier {
       }
 
       debugPrint('[MITA_SYNC][FAVORITES] fetching cloud favorites');
+      debugPrint('[MITA_SYNC][FAVORITES] reading cloud favorites...');
       final favoriteRows = await _client
           .from('favorites')
           .select('content_item_id')
@@ -134,6 +135,7 @@ class FavoritesProvider extends ChangeNotifier {
       final contentIds = (favoriteRows as List)
           .map((row) => row['content_item_id'].toString())
           .toList();
+      debugPrint('[MITA_SYNC][FAVORITES] cloud favorite rows=${contentIds.length}');
 
       final nextIds = <String>{};
       if (contentIds.isNotEmpty) {
@@ -343,14 +345,19 @@ class FavoritesProvider extends ChangeNotifier {
     List<Map<String, dynamic>> operations;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return;
+      if (decoded is! List) {
+        throw const FormatException('Pending favorites queue is not a JSON list');
+      }
       operations = decoded.whereType<Map>()
           .map((row) => Map<String, dynamic>.from(row))
           .toList();
-    } catch (_) {
-      return;
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SYNC][FAVORITES] invalid pending queue: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
 
+    debugPrint('[MITA_SYNC][FAVORITES] pending operations=${operations.length}');
     while (operations.isNotEmpty) {
       if (_client.auth.currentUser?.id != userId) return;
       final operation = operations.first;
@@ -363,7 +370,9 @@ class FavoritesProvider extends ChangeNotifier {
       }
       try {
         final contentUuid = await _contentUuidFor(itemId);
-        if (contentUuid == null) return;
+        if (contentUuid == null) {
+          throw StateError('No content_items row found for legacy_key=$itemId');
+        }
         if (favorite) {
           await _client.from('favorites').upsert({
             'user_id': userId,
@@ -377,11 +386,14 @@ class FavoritesProvider extends ChangeNotifier {
         }
         operations.removeAt(0);
         await _storage.setString(key, jsonEncode(operations));
-      } catch (_) {
-        return;
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_SYNC][FAVORITES] operation failed; itemId=$itemId, favorite=$favorite, error=$error');
+        debugPrintStack(stackTrace: stackTrace);
+        rethrow;
       }
     }
     await _storage.remove(key);
+    debugPrint('[MITA_SYNC][FAVORITES] pending queue cleared');
   }
 
   Future<void> _hydrateMissing() async {
