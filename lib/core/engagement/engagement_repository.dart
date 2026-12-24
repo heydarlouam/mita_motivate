@@ -174,6 +174,7 @@ class EngagementRepository with WidgetsBindingObserver {
     final scope = 'user:$userId';
     try {
       await _importLegacyPreferencesEvents();
+      if (_client.auth.currentUser?.id != userId) return;
       await _migrateGuestEvents(userId);
       if (_client.auth.currentUser?.id != userId) return;
 
