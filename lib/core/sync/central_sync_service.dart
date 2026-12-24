@@ -34,6 +34,7 @@ class CentralSyncService extends ChangeNotifier {
   GrowthSyncTask? _growthSync;
 
   Future<void>? _inFlight;
+  bool _inFlightForce = false;
   Future<void>? _restoreInFlight;
   Future<void>? _notificationsInFlight;
   Future<void>? _favoritesInFlight;
@@ -159,16 +160,22 @@ class CentralSyncService extends ChangeNotifier {
   Future<void> _run({required bool force}) async {
     final running = _inFlight;
     if (running != null) {
+      final shouldUpgradeToForcedSync = force && !_inFlightForce;
       await running;
+      if (shouldUpgradeToForcedSync) await _run(force: true);
       return;
     }
 
     final future = _execute(force: force);
     _inFlight = future;
+    _inFlightForce = force;
     try {
       await future;
     } finally {
-      if (identical(_inFlight, future)) _inFlight = null;
+      if (identical(_inFlight, future)) {
+        _inFlight = null;
+        _inFlightForce = false;
+      }
     }
   }
 
