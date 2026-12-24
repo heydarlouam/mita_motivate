@@ -676,7 +676,22 @@ class NotificationService {
       removedStale++;
     }
 
-    debugPrint('[MITA_REMINDER][SCHEDULER] stale Mita alarms removed=$removedStale');
+    // Also remove stale reminders that are currently visible. Pending
+    // requests alone do not include notifications already posted to the tray.
+    if (_isAndroid) {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final active = await android?.getActiveNotifications();
+      for (final notification in active ?? const <ActiveNotification>[]) {
+        final id = notification.id;
+        if (id == null || desiredIds.contains(id)) continue;
+        if (!_isMitaReminderPayload(notification.payload)) continue;
+        await _plugin.cancel(id: id);
+        removedStale++;
+      }
+    }
+
+    debugPrint('[MITA_REMINDER][SCHEDULER] stale Mita notifications removed=$removedStale');
     final pending = await _plugin.pendingNotificationRequests();
     debugPrint(
       '[MITA_REMINDER][SCHEDULER] finished; '
