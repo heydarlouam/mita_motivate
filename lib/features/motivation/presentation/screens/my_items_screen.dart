@@ -160,8 +160,8 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
     'notification_dismissed' => 'دکمه بستن اعلان',
     'notification_scheduled' => 'یادآوری فعال شد',
     'notification_marked_read' => 'خواندم',
-    'notification_opened' => 'بازشدن از اعلان',
-    'item_opened' => 'محتوا باز شد',
+    'notification_opened' => 'از اعلان باز شد',
+    'item_opened' => 'داخل برنامه باز شد',
     'item_completed' => 'محتوا تکمیل شد',
     'item_favorited' => 'به علاقه‌مندی اضافه شد',
     'item_unfavorited' => 'از علاقه‌مندی حذف شد',
@@ -186,17 +186,20 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
       0, (sum, row) => sum + ((row[key] as num?)?.toInt() ?? 0),
     );
     final hasCloudSummary = _cloudItemSummaries.isNotEmpty;
-    final opens = hasCloudSummary
+    final openedInApp = hasCloudSummary
         ? FootprintCountCalculator.total(
             cloudCount: cloudTotal('item_opened_count'),
             localEvents: _events,
             eventType: 'item_opened',
-          ) + FootprintCountCalculator.total(
+          )
+        : _events.where((e) => e.eventType == 'item_opened').length;
+    final openedFromNotification = hasCloudSummary
+        ? FootprintCountCalculator.total(
             cloudCount: cloudTotal('notification_opened_count'),
             localEvents: _events,
             eventType: 'notification_opened',
           )
-        : _events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
+        : _events.where((e) => e.eventType == 'notification_opened').length;
     final reads = hasCloudSummary
         ? FootprintCountCalculator.total(
             cloudCount: cloudTotal('notification_marked_read_count'),
@@ -234,7 +237,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
-              _summaryCard(theme, itemCount, opens, reads, dismissed),
+              _summaryCard(theme, itemCount, openedInApp, openedFromNotification, reads, dismissed),
               const SizedBox(height: 16),
               Text('تاریخچه محتوا', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
@@ -277,7 +280,14 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
     onSelected: (_) => setState(() => _filter = value),
   );
 
-  Widget _summaryCard(ThemeData theme, int itemCount, int opens, int reads, int dismissed) {
+  Widget _summaryCard(
+    ThemeData theme,
+    int itemCount,
+    int openedInApp,
+    int openedFromNotification,
+    int reads,
+    int dismissed,
+  ) {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -288,7 +298,8 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
         const SizedBox(height: 16),
         Row(children: [
           _metric(theme, itemCount.toString(), 'آیتم'),
-          _metric(theme, opens.toString(), 'بازشدن'),
+          _metric(theme, openedInApp.toString(), 'داخل برنامه'),
+          _metric(theme, openedFromNotification.toString(), 'از اعلان'),
           _metric(theme, reads.toString(), 'خواندم'),
           _metric(theme, dismissed.toString(), 'بستن با دکمه'),
         ]),
@@ -317,12 +328,12 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
     late final Map<String, int> counts;
     if (cloud == null) {
       counts = {
-        'بازکردن محتوا': group.count('item_opened'),
+        'بازشدن داخل برنامه': group.count('item_opened'),
         'تکمیل': group.count('item_completed'),
         'علاقه‌مندی': group.count('item_favorited'),
         'حذف علاقه‌مندی': group.count('item_unfavorited'),
         'یادآوری': group.count('notification_scheduled'),
-        'بازکردن اعلان': group.count('notification_opened'),
+        'بازشدن از اعلان': group.count('notification_opened'),
         'بستن با دکمه': group.count('notification_dismissed'),
         'خواندم': group.count('notification_marked_read'),
       };
@@ -334,12 +345,12 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
             eventType: eventType,
           );
       counts = {
-        'بازکردن محتوا': total('item_opened_count', 'item_opened'),
+        'بازشدن داخل برنامه': total('item_opened_count', 'item_opened'),
         'تکمیل': total('item_completed_count', 'item_completed'),
         'علاقه‌مندی': total('item_favorited_count', 'item_favorited'),
         'حذف علاقه‌مندی': total('item_unfavorited_count', 'item_unfavorited'),
         'یادآوری': total('notification_scheduled_count', 'notification_scheduled'),
-        'بازکردن اعلان': total('notification_opened_count', 'notification_opened'),
+        'بازشدن از اعلان': total('notification_opened_count', 'notification_opened'),
         'بستن با دکمه': total('notification_dismissed_count', 'notification_dismissed'),
         'خواندم': total('notification_marked_read_count', 'notification_marked_read'),
       };
@@ -468,8 +479,8 @@ class _ItemInteractionSheet extends StatelessWidget {
 
   Map<String, int> get _counts {
     final counts = <String, int>{
-      'بازکردن محتوا': events.where((e) =>
-          e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
+      'بازشدن داخل برنامه': events.where((e) => e.eventType == 'item_opened').length,
+      'بازشدن از اعلان': events.where((e) => e.eventType == 'notification_opened').length,
       'خواندم': events.where((e) => e.eventType == 'notification_marked_read').length,
       'بستن اعلان': events.where((e) => e.eventType == 'notification_dismissed').length,
       'یادآوری': events.where((e) => e.eventType == 'notification_scheduled').length,
@@ -547,7 +558,7 @@ class _ItemInteractionSheet extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(child: _sheetMetric(theme, events.length.toString(), 'کل تعاملات')),
-                      Expanded(child: _sheetMetric(theme, counts['بازکردن محتوا']?.toString() ?? '0', 'بازکردن')),
+                      Expanded(child: _sheetMetric(theme, counts['بازشدن داخل برنامه']?.toString() ?? '0', 'داخل برنامه')),
                       Expanded(child: _sheetMetric(theme, counts['خواندم']?.toString() ?? '0', 'خواندم')),
                     ],
                   ),
@@ -606,6 +617,7 @@ class _ItemInteractionSheet extends StatelessWidget {
                               'notification_dismissed' => Icons.notifications_off_outlined,
                               'notification_marked_read' => Icons.mark_email_read_outlined,
                               'notification_opened' => Icons.notifications_active_outlined,
+                              'item_opened' => Icons.open_in_new_rounded,
                               'item_favorited' || 'item_unfavorited' => Icons.favorite_border_rounded,
                               _ => Icons.open_in_new_rounded,
                             },
