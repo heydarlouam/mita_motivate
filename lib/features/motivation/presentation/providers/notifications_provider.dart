@@ -12,7 +12,7 @@ import "package:uuid/uuid.dart";
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
 import "../../../../core/settings/notifications_local_datasource.dart";
-import "../../../../core/sync/user_preferences_sync_service.dart";
+import "../../../../core/sync/notification_preferences_sync_service.dart";
 import "../../../../core/storage/app_storage.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
 
@@ -23,7 +23,7 @@ import "package:supabase_flutter/supabase_flutter.dart";
 class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   late final NotificationsLocalDataSource _local;
   late final AppStorage _storage;
-  final UserPreferencesSyncService _sync = UserPreferencesSyncService();
+  final NotificationPreferencesSyncService _sync = NotificationPreferencesSyncService();
   final SupabaseClient _client = Supabase.instance.client;
   late final NotificationService _notif;
   late final QuoteRepository _quoteRepo;
