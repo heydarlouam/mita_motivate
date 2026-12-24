@@ -29,9 +29,14 @@ class _ActivityWeekChartState extends State<ActivityWeekChart> {
       counts.update(date, (value) => value + count, ifAbsent: () => count);
     }
 
+    final todayDate = DateTime(today.year, today.month, today.day);
     final points = List.generate(_rangeDays, (index) {
-      final date = DateTime(today.year, today.month, today.day)
-          .subtract(Duration(days: _rangeDays - 1 - index));
+      // For the weekly view, always show the current Persian week:
+      // Saturday on the right through Friday on the left.
+      final date = _rangeDays == 7
+          ? todayDate.subtract(Duration(days: (todayDate.weekday + 1) % 7))
+              .add(Duration(days: index))
+          : todayDate.subtract(Duration(days: _rangeDays - 1 - index));
       return _DayPoint(date: date, count: counts[date] ?? 0);
     });
     final maxCount = points.fold<int>(
