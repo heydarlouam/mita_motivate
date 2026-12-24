@@ -39,7 +39,6 @@ class StorageKeys {
   static const customPaletteColor = "settings_custom_palette_color_v1";
   static const customPaletteTarget = "settings_custom_palette_target_v1";
   static const sectionColors = "settings_section_colors_v1";
-  static const settingsSyncPending = "settings_sync_pending_v1";
   static const notificationsSyncPending = "notifications_sync_pending_v1";
   static const dailyGoal = "activity_daily_goal_v1";
   static const dailyGoalSyncPending = "activity_daily_goal_sync_pending_v1";
