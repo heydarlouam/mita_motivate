@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mita_motivate/core/engagement/engagement_event.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
-import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
@@ -55,10 +54,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     }
   }
 
-  Future<void> _refresh() async {
-    await locator<CentralSyncService>().syncForRefresh();
-    await _load();
-  }
+  Future<void> _refresh() => _load();
 
   @override
   Widget build(BuildContext context) {
