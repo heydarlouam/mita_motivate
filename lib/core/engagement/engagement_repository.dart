@@ -127,8 +127,8 @@ class EngagementRepository with WidgetsBindingObserver {
     return filtered;
   }
 
-  /// Returns the local journal. A due sync first backs it up and restores
-  /// remote events from other devices into this device's SQLite database.
+  /// Returns this device's detailed local journal. Cloud reports are loaded
+  /// separately from aggregate-only tables; raw events are never downloaded.
   Future<List<EngagementEvent>> loadEventsForCurrentUser() async {
     await syncPendingForCurrentUser();
     final scope = await currentOwnerScope();
@@ -157,8 +157,12 @@ class EngagementRepository with WidgetsBindingObserver {
   Future<void> _syncIfDue(String userId) async {
     final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
     final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
+    final deviceId = await _deviceId();
+    final snapshotKey = 'engagement_aggregate_snapshot_v1::$userId::$deviceId';
+    final hasAggregateSnapshot = await _database.readSyncValue(snapshotKey) != null;
     final now = DateTime.now().toUtc();
-    if (lastSync != null && now.difference(lastSync) < _syncInterval) return;
+    if (hasAggregateSnapshot && lastSync != null &&
+        now.difference(lastSync) < _syncInterval) return;
     await _syncScope(userId, lastSync: lastSync);
   }
 
@@ -178,7 +182,7 @@ class EngagementRepository with WidgetsBindingObserver {
       await _syncAggregateShards(userId, scope);
       if (_client.auth.currentUser?.id != userId) return;
 
-      // Growth/XP snapshots remain separate and are not modified by footprint sync.
+      // Refresh the existing Growth/XP caches after the aggregate projection.
       dynamic progressQuery = _client
           .from('daily_progress')
           .select('progress_date, activity_type, count, metadata, updated_at')
