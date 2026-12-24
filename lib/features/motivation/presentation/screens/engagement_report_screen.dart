@@ -5,9 +5,7 @@ import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
+import 'package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 class EngagementReportScreen extends StatefulWidget {
@@ -36,19 +34,11 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final events = await locator<EngagementRepository>().loadEventsForCurrentUser();
-      final items = <ItemEntity>[];
-      // Catalog hydration is best-effort; report metrics come from SQLite.
-      try {
-        final catalog = await Future.wait<dynamic>([
-          locator<QuoteRepository>().getAllQuotes(),
-          locator<MusicRepository>().getAllMusic(),
-          locator<MantraRepository>().getAllMantras(),
-        ]);
-        items
-          ..addAll((catalog[0] as List).cast<ItemEntity>())
-          ..addAll((catalog[1] as List).cast<ItemEntity>())
-          ..addAll((catalog[2] as List).cast<ItemEntity>());
-      } catch (_) {}
+      final motivation = locator<MotivationProvider>();
+      final items = <ItemEntity>[
+        ...motivation.cachedItems,
+        ...motivation.recommendationItems,
+      ];
       if (!mounted) return;
       setState(() {
         _events = events;
