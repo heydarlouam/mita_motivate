@@ -200,33 +200,37 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "openAppBatterySettings" -> {
-                    try {
-                        val batteryDetails = Intent(
+                    // Prefer the OEM-specific per-app battery page (Samsung and
+                    // some Android builds), then the standard Mita App Info page.
+                    val candidates = listOf(
+                        Intent(
                             "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL",
                             Uri.parse("package:$packageName")
-                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        startActivity(batteryDetails)
-                        result.success(null)
-                    } catch (batterySettingsError: Exception) {
+                        ),
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:$packageName")
+                        ),
+                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                    )
+                    var opened = false
+                    var lastError: Exception? = null
+                    for (candidate in candidates) {
                         try {
-                            val batteryOptimizationSettings = Intent(
-                                Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(batteryOptimizationSettings)
-                            result.success(null)
-                        } catch (optimizationSettingsError: Exception) {
-                            try {
-                                val appDetails = Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:$packageName")
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                startActivity(appDetails)
-                                result.success(null)
-                            } catch (appSettingsError: Exception) {
-                                result.error("battery_settings_unavailable", appSettingsError.message, null)
-                            }
+                            candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(candidate)
+                            opened = true
+                            break
+                        } catch (error: Exception) {
+                            lastError = error
                         }
                     }
+                    if (opened) result.success(null)
+                    else result.error(
+                        "battery_settings_unavailable",
+                        lastError?.message ?: "Unable to open battery settings.",
+                        null
+                    )
                 }
                 else -> result.notImplemented()
             }
