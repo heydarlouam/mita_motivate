@@ -142,6 +142,7 @@ class EngagementRepository {
 
     final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
     final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
+    debugPrint('[MITA_SYNC][GROWTH] previous successful sync=${lastSync?.toIso8601String() ?? 'never'}');
     final future = _syncScope(userId, lastSync: lastSync);
     _syncInFlight = future;
     try {
@@ -185,9 +186,11 @@ class EngagementRepository {
           overlapStart.toIso8601String(),
         );
       }
+      debugPrint('[MITA_SYNC][GROWTH] downloading daily_progress cache...');
       final progressRows = await progressQuery
           .order('progress_date', ascending: false)
           .limit(1200);
+      debugPrint('[MITA_SYNC][GROWTH] daily_progress rows=${(progressRows as List).length}');
       final progressCacheRows = <Map<String, dynamic>>[];
       for (final row in progressRows as List) {
         if (row is! Map<String, dynamic>) continue;
@@ -218,9 +221,11 @@ class EngagementRepository {
           overlapStart.toIso8601String(),
         );
       }
+      debugPrint('[MITA_SYNC][GROWTH] downloading user_content_views cache...');
       final viewRows = await viewsQuery
           .order('last_viewed_at', ascending: false)
           .limit(600);
+      debugPrint('[MITA_SYNC][GROWTH] user_content_views rows=${(viewRows as List).length}');
       final viewCacheRows = <Map<String, dynamic>>[];
       for (final row in viewRows as List) {
         if (row is! Map<String, dynamic>) continue;
@@ -242,6 +247,7 @@ class EngagementRepository {
       syncStage = 'download engagement reports';
       debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading aggregate reports (7/30/90 days)');
       for (final days in const [7, 30, 90]) {
+        debugPrint('[MITA_SYNC][GROWTH] requesting engagement report; days=$days');
         final report = await _client.rpc(
           'get_user_engagement_report',
           params: {'p_days': days},
@@ -256,6 +262,7 @@ class EngagementRepository {
 
       syncStage = 'download item engagement summaries';
       debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading item summaries');
+      debugPrint('[MITA_SYNC][GROWTH] downloading item engagement summaries...');
       final summaryRows = await _client
           .from('user_item_engagement_summary')
           .select(
