@@ -36,6 +36,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
   String? _error;
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _itemsById = const {};
+  Map<String, Map<String, dynamic>> _cloudItemSummaries = const {};
 
   @override
   void initState() {
@@ -46,7 +47,36 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
   Future<void> _load() async {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
-      final events = await locator<EngagementRepository>().loadEventsForCurrentUser();
+      final engagement = locator<EngagementRepository>();
+      final events = await engagement.loadEventsForCurrentUser();
+      final cloudSummaries = await engagement.loadCachedCloudItemSummaries();
+      const counterByEvent = <String, String>{
+        'item_opened': 'item_opened_count',
+        'item_viewed': 'item_viewed_count',
+        'item_completed': 'item_completed_count',
+        'item_favorited': 'item_favorited_count',
+        'item_unfavorited': 'item_unfavorited_count',
+        'notification_scheduled': 'notification_scheduled_count',
+        'notification_opened': 'notification_opened_count',
+        'notification_dismissed': 'notification_dismissed_count',
+        'notification_marked_read': 'notification_marked_read_count',
+      };
+      for (final event in events.where((event) => !event.synced)) {
+        final column = counterByEvent[event.eventType];
+        if (column == null) continue;
+        final summary = cloudSummaries.putIfAbsent(event.itemId, () => {
+          for (final field in counterByEvent.values) field: 0,
+          'item_title': event.metadata['item_title'],
+          'category_id': event.metadata['category_id'],
+          'subcategory_id': event.metadata['subcategory_id'],
+          'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
+        });
+        summary[column] = ((summary[column] as num?)?.toInt() ?? 0) + 1;
+        final eventAt = event.occurredAt.toUtc().toIso8601String();
+        if (eventAt.compareTo(summary['last_activity_at']?.toString() ?? '') > 0) {
+          summary['last_activity_at'] = eventAt;
+        }
+      }
       final motivation = locator<MotivationProvider>();
       final items = <ItemEntity>[
         ...motivation.cachedItems,
@@ -56,6 +86,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       setState(() {
         _events = events..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         _itemsById = {for (final item in items) item.id: item};
+        _cloudItemSummaries = cloudSummaries;
         _loading = false;
       });
     } catch (_) {
@@ -84,6 +115,42 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final grouped = <String, List<EngagementEvent>>{};
     for (final event in _events.where(_matches)) {
       grouped.putIfAbsent(event.itemId, () => <EngagementEvent>[]).add(event);
+    }
+    for (final entry in _cloudItemSummaries.entries) {
+      final summary = entry.value;
+      final hasLocalEvents = grouped.containsKey(entry.key);
+      if (hasLocalEvents) continue;
+      final visibleForFilter = switch (_filter) {
+        _MyItemsFilter.all => true,
+        _MyItemsFilter.opened =>
+          ((summary['item_opened_count'] as num?)?.toInt() ?? 0) +
+              ((summary['notification_opened_count'] as num?)?.toInt() ?? 0) > 0,
+        _MyItemsFilter.read =>
+          (summary['notification_marked_read_count'] as num?)?.toInt() != 0,
+        _MyItemsFilter.dismissed =>
+          (summary['notification_dismissed_count'] as num?)?.toInt() != 0,
+        _MyItemsFilter.reminders =>
+          (summary['notification_scheduled_count'] as num?)?.toInt() != 0,
+      };
+      if (!visibleForFilter) continue;
+      final occurredAt = DateTime.tryParse(
+        summary['last_activity_at']?.toString() ?? '',
+      ) ?? DateTime.now();
+      grouped[entry.key] = <EngagementEvent>[
+        EngagementEvent(
+          id: 'cloud-summary-${entry.key}',
+          itemId: entry.key,
+          eventType: 'item_opened',
+          source: 'cloud_summary',
+          ownerScope: 'cloud',
+          occurredAt: occurredAt,
+          metadata: {
+            'cloud_summary_only': true,
+            'item_title': summary['item_title']?.toString() ?? '',
+          },
+          synced: true,
+        ),
+      ];
     }
     final result = grouped.entries.map((entry) {
       entry.value.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
@@ -120,11 +187,23 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final groups = _groups;
-    final opens = _events.where((e) =>
-        e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
-    final reads = _events.where((e) => e.eventType == 'notification_marked_read').length;
-    final dismissed = _events.where((e) => e.eventType == 'notification_dismissed').length;
-    final itemCount = _events.map((e) => e.itemId).toSet().length;
+    int cloudTotal(String key) => _cloudItemSummaries.values.fold<int>(
+      0, (sum, row) => sum + ((row[key] as num?)?.toInt() ?? 0),
+    );
+    final hasCloudSummary = _cloudItemSummaries.isNotEmpty;
+    final opens = hasCloudSummary
+        ? cloudTotal('item_opened_count') + cloudTotal('notification_opened_count') +
+            _events.where((e) => !e.synced && (e.eventType == 'item_opened' || e.eventType == 'notification_opened')).length
+        : _events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
+    final reads = hasCloudSummary
+        ? cloudTotal('notification_marked_read_count') + _events.where((e) => !e.synced && e.eventType == 'notification_marked_read').length
+        : _events.where((e) => e.eventType == 'notification_marked_read').length;
+    final dismissed = hasCloudSummary
+        ? cloudTotal('notification_dismissed_count') + _events.where((e) => !e.synced && e.eventType == 'notification_dismissed').length
+        : _events.where((e) => e.eventType == 'notification_dismissed').length;
+    final itemCount = hasCloudSummary
+        ? _cloudItemSummaries.length
+        : _events.map((e) => e.itemId).toSet().length;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -224,7 +303,8 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final storedTitle = group.events
         .map((event) => event.metadata['item_title']?.toString())
         .firstWhere((value) => value != null && value.isNotEmpty, orElse: () => null);
-    final counts = <String, int>{
+    final cloud = _cloudItemSummaries[group.itemId];
+    final counts = cloud == null ? <String, int>{
       'بازکردن محتوا': group.count('item_opened'),
       'مشاهده': group.count('item_viewed'),
       'تکمیل': group.count('item_completed'),
@@ -234,6 +314,16 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       'بازکردن اعلان': group.count('notification_opened'),
       'بستن با دکمه': group.count('notification_dismissed'),
       'خواندم': group.count('notification_marked_read'),
+    }..removeWhere((_, value) => value == 0) : <String, int>{
+      'بازکردن محتوا': (cloud['item_opened_count'] as num?)?.toInt() ?? 0,
+      'مشاهده': (cloud['item_viewed_count'] as num?)?.toInt() ?? 0,
+      'تکمیل': (cloud['item_completed_count'] as num?)?.toInt() ?? 0,
+      'علاقه‌مندی': (cloud['item_favorited_count'] as num?)?.toInt() ?? 0,
+      'حذف علاقه‌مندی': (cloud['item_unfavorited_count'] as num?)?.toInt() ?? 0,
+      'یادآوری': (cloud['notification_scheduled_count'] as num?)?.toInt() ?? 0,
+      'بازکردن اعلان': (cloud['notification_opened_count'] as num?)?.toInt() ?? 0,
+      'بستن با دکمه': (cloud['notification_dismissed_count'] as num?)?.toInt() ?? 0,
+      'خواندم': (cloud['notification_marked_read_count'] as num?)?.toInt() ?? 0,
     }..removeWhere((_, value) => value == 0);
 
     final content = Row(
@@ -294,12 +384,13 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          Align(
+          if (group.events.any((event) => event.metadata['cloud_summary_only'] != true))
+            Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               onPressed: () => _showInteractionHistory(group),
               icon: const Icon(Icons.bar_chart_rounded, size: 19),
-              label: Text('جزئیات رویدادها (' + group.events.length.toString() + ')'),
+              label: Text('جزئیات رویدادهای این دستگاه (' + group.events.where((event) => event.metadata['cloud_summary_only'] != true).length.toString() + ')'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -324,7 +415,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => _ItemInteractionSheet(
         title: item?.title ?? storedTitle ?? 'تاریخچه تعاملات',
-        events: group.events,
+        events: group.events.where((event) => event.metadata['cloud_summary_only'] != true).toList(),
         eventLabel: _eventLabel,
         dateLabel: _dateLabel,
       ),
