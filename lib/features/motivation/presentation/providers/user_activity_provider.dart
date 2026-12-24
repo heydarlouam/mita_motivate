@@ -272,7 +272,9 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     for (final row in progressCache) {
       final date = row['progress_date']?.toString();
       final activityType = row['activity_type']?.toString();
-      if (date == null || activityType == null) continue;
+      // Legacy audio playback completions must not count toward Growth/XP.
+      if (date == null || activityType == null ||
+          activityType == 'audio_completed') continue;
       counts['$date::$activityType'] = (row['count'] as num?)?.toInt() ?? 0;
     }
 
