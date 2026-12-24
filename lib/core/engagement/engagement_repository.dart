@@ -192,7 +192,7 @@ class EngagementRepository {
           .limit(1200);
       debugPrint('[MITA_SYNC][GROWTH] daily_progress rows=${progressRows.length}');
       final progressCacheRows = <Map<String, dynamic>>[];
-      for (final row in progressRows as List) {
+      for (final row in progressRows) {
         if (row is! Map<String, dynamic>) continue;
         progressCacheRows.add({
           'progress_date': row['progress_date']?.toString(),
@@ -227,7 +227,7 @@ class EngagementRepository {
           .limit(600);
       debugPrint('[MITA_SYNC][GROWTH] user_content_views rows=${viewRows.length}');
       final viewCacheRows = <Map<String, dynamic>>[];
-      for (final row in viewRows as List) {
+      for (final row in viewRows) {
         if (row is! Map<String, dynamic>) continue;
         final relation = row['content_items'];
         final legacyKey = relation is Map
