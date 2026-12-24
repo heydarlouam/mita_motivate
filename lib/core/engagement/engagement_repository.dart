@@ -366,7 +366,10 @@ class EngagementRepository with WidgetsBindingObserver {
           'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
         });
         _incrementCounter(item, column);
-        item['last_activity_at'] = event.occurredAt.toUtc().toIso8601String();
+        final itemAt = event.occurredAt.toUtc().toIso8601String();
+        if (itemAt.compareTo(item['last_activity_at']?.toString() ?? '') > 0) {
+          item['last_activity_at'] = itemAt;
+        }
         items[event.itemId] = item;
         changedItems.add(event.itemId);
 
