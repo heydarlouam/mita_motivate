@@ -18,7 +18,7 @@ class EngagementReportScreen extends StatefulWidget {
   State<EngagementReportScreen> createState() => _EngagementReportScreenState();
 }
 
-class _EngagementReportScreenState extends State<EngagementReportScreen> {
+class _EngagementReportScreenState extends State<EngagementReportScreen> with WidgetsBindingObserver {
   bool _loading = true;
   String? _error;
   List<EngagementEvent> _events = const [];
@@ -31,6 +31,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final engagement = locator<EngagementRepository>();
     _engagementSubscription = engagement.changes.listen((_) {
       if (mounted) _load(showLoading: false);
@@ -40,8 +41,16 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _engagementSubscription?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _load(showLoading: false);
+    }
   }
 
   Future<void> _load({bool showLoading = true}) async {
