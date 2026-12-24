@@ -46,6 +46,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   bool _resumeAppliedOnPlay = false;
   DateTime _lastNotificationUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   bool _resourcesReleased = false;
+  Future<void> _progressSaveQueue = Future<void>.value();
 
   @override
   void initState() {
@@ -182,18 +183,25 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   Future<void> _saveProgress({
     required bool completed,
     bool force = false,
-  }) async {
+  }) {
+    final now = DateTime.now();
     if (!force &&
-        DateTime.now().difference(_lastProgressSave) <
-            const Duration(seconds: 15)) {
-      return;
+        now.difference(_lastProgressSave) < const Duration(seconds: 15)) {
+      return _progressSaveQueue;
     }
-    _lastProgressSave = DateTime.now();
-    await widget.activityProvider.savePlaybackProgress(
-      legacyContentId: widget.item.id,
-      positionSeconds: _position.inSeconds,
-      completed: completed,
-    );
+
+    _lastProgressSave = now;
+    final positionSeconds = _position.inSeconds;
+    // Serialize writes to the local store. Position ticks, seeks, completion,
+    // pause and dispose can otherwise race and let an older write win.
+    _progressSaveQueue = _progressSaveQueue
+        .catchError((_) {})
+        .then((_) => widget.activityProvider.savePlaybackProgress(
+              legacyContentId: widget.item.id,
+              positionSeconds: positionSeconds,
+              completed: completed,
+            ));
+    return _progressSaveQueue;
   }
 
   Future<void> _togglePlayback() async {
