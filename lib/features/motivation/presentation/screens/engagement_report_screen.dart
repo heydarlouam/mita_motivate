@@ -193,7 +193,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     int notificationDismissed, int notificationRead,
   ) {
     final values = <(String, int)>[
-      ('بازکردن محتوا', itemOpened),
+      ('بازکردن داخل برنامه', itemOpened),
       ('تکمیل محتوا', itemCompleted),
       ('افزودن به علاقه‌مندی', itemFavorited),
       ('حذف از علاقه‌مندی', itemUnfavorited),
