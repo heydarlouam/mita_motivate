@@ -12,7 +12,7 @@ class MitaDatabase extends GeneratedDatabase {
   MitaDatabase() : super(driftDatabase(name: 'mita_local'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
@@ -26,7 +26,8 @@ class MitaDatabase extends GeneratedDatabase {
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (_) async => _createSchema(),
         onUpgrade: (_, from, to) async {
-          if (from < 1) await _createSchema();
+          if (from < 1) await _createBaseSchema();
+          if (from < 2) await _createSummaryTables();
         },
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -35,8 +36,13 @@ class MitaDatabase extends GeneratedDatabase {
       );
 
   Future<void> _createSchema() async {
+    await _createBaseSchema();
+    await _createSummaryTables();
+  }
+
+  Future<void> _createBaseSchema() async {
     await customStatement('''
-      CREATE TABLE activity_events (
+      CREATE TABLE IF NOT EXISTS activity_events (
         id TEXT PRIMARY KEY NOT NULL,
         item_id TEXT NOT NULL,
         event_type TEXT NOT NULL,
@@ -50,22 +56,22 @@ class MitaDatabase extends GeneratedDatabase {
       )
     ''');
     await customStatement(
-      'CREATE INDEX idx_activity_events_owner_date '
+      'CREATE INDEX IF NOT EXISTS idx_activity_events_owner_date '
       'ON activity_events(owner_scope, occurred_at DESC)',
     );
     await customStatement(
-      'CREATE INDEX idx_activity_events_sync '
+      'CREATE INDEX IF NOT EXISTS idx_activity_events_sync '
       'ON activity_events(owner_scope, synced, occurred_at)',
     );
     await customStatement('''
-      CREATE TABLE sync_metadata (
+      CREATE TABLE IF NOT EXISTS sync_metadata (
         key TEXT PRIMARY KEY NOT NULL,
         value TEXT NOT NULL,
         updated_at TEXT NOT NULL
       )
     ''');
     await customStatement('''
-      CREATE TABLE sync_tombstones (
+      CREATE TABLE IF NOT EXISTS sync_tombstones (
         id TEXT PRIMARY KEY NOT NULL,
         owner_scope TEXT NOT NULL,
         entity_type TEXT NOT NULL,
@@ -75,8 +81,39 @@ class MitaDatabase extends GeneratedDatabase {
       )
     ''');
     await customStatement(
-      'CREATE INDEX idx_sync_tombstones_owner_sync '
+      'CREATE INDEX IF NOT EXISTS idx_sync_tombstones_owner_sync '
       'ON sync_tombstones(owner_scope, synced, deleted_at)',
+    );
+  }
+
+  Future<void> _createSummaryTables() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS daily_progress_cache (
+        owner_scope TEXT NOT NULL,
+        progress_date TEXT NOT NULL,
+        activity_type TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        metadata TEXT NOT NULL DEFAULT '{}',
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(owner_scope, progress_date, activity_type)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_daily_progress_cache_owner_date '
+      'ON daily_progress_cache(owner_scope, progress_date DESC)',
+    );
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS content_views_cache (
+        owner_scope TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        viewed_on TEXT NOT NULL,
+        last_viewed_at TEXT NOT NULL,
+        PRIMARY KEY(owner_scope, item_id, viewed_on)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_content_views_cache_owner_date '
+      'ON content_views_cache(owner_scope, viewed_on DESC)',
     );
   }
 
@@ -184,6 +221,97 @@ class MitaDatabase extends GeneratedDatabase {
       'WHERE id IN ($placeholders)',
       values,
     );
+  }
+
+  Future<void> upsertDailyProgressCache(
+    String ownerScope,
+    Iterable<Map<String, dynamic>> rows,
+  ) async {
+    await transaction(() async {
+      for (final row in rows) {
+        await customStatement(
+          '''
+          INSERT INTO daily_progress_cache (
+            owner_scope, progress_date, activity_type, count, metadata, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(owner_scope, progress_date, activity_type) DO UPDATE SET
+            count = excluded.count,
+            metadata = excluded.metadata,
+            updated_at = excluded.updated_at
+          ''',
+          [
+            ownerScope,
+            row['progress_date'],
+            row['activity_type'],
+            row['count'] ?? 0,
+            jsonEncode(row['metadata'] ?? const <String, dynamic>{}),
+            row['updated_at'] ??
+                DateTime.now().toUtc().toIso8601String(),
+          ],
+        );
+      }
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> readDailyProgressCache(
+    String ownerScope,
+  ) async {
+    final rows = await customSelect(
+      'SELECT * FROM daily_progress_cache WHERE owner_scope = ? '
+      'ORDER BY progress_date DESC',
+      variables: [Variable.withString(ownerScope)],
+    ).get();
+    return rows.map((row) {
+      final data = Map<String, dynamic>.from(row.data);
+      final rawMetadata = data['metadata'];
+      try {
+        data['metadata'] = rawMetadata is String
+            ? Map<String, dynamic>.from(jsonDecode(rawMetadata) as Map)
+            : <String, dynamic>{};
+      } catch (_) {
+        data['metadata'] = <String, dynamic>{};
+      }
+      return data;
+    }).toList(growable: false);
+  }
+
+  Future<void> upsertContentViewsCache(
+    String ownerScope,
+    Iterable<Map<String, dynamic>> rows,
+  ) async {
+    await transaction(() async {
+      for (final row in rows) {
+        await customStatement(
+          '''
+          INSERT INTO content_views_cache (
+            owner_scope, item_id, viewed_on, last_viewed_at
+          ) VALUES (?, ?, ?, ?)
+          ON CONFLICT(owner_scope, item_id, viewed_on) DO UPDATE SET
+            last_viewed_at = excluded.last_viewed_at
+          ''',
+          [
+            ownerScope,
+            row['item_id'],
+            row['viewed_on'],
+            row['last_viewed_at'] ??
+                DateTime.now().toUtc().toIso8601String(),
+          ],
+        );
+      }
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> readContentViewsCache(
+    String ownerScope,
+  ) async {
+    final rows = await customSelect(
+      'SELECT * FROM content_views_cache WHERE owner_scope = ? '
+      'ORDER BY last_viewed_at DESC',
+      variables: [Variable.withString(ownerScope)],
+    ).get();
+    return rows.map((row) => Map<String, dynamic>.from(row.data)).toList(
+          growable: false,
+        );
   }
 
   Future<String?> readSyncValue(String key) async {
