@@ -353,6 +353,30 @@ class EngagementRepository {
     target[column] = ((target[column] as num?)?.toInt() ?? 0) + 1;
   }
 
+  void _validateUuidPayloadRows(
+    String table,
+    List<Map<String, dynamic>> rows,
+    List<String> columns,
+  ) {
+    for (final row in rows) {
+      for (final column in columns) {
+        final value = row[column];
+        if (value == null || _uuidOrNull(value) != null) continue;
+        final rowKey = row['item_key']?.toString() ??
+            row['content_item_id']?.toString() ??
+            row['topic_id']?.toString() ??
+            'unknown';
+        debugPrint(
+          '[MITA_SYNC][GROWTH_FOOTPRINT] invalid UUID payload; '
+          'table=$table column=$column value=$value row=$rowKey',
+        );
+        throw FormatException(
+          'Invalid UUID in $table.$column for row $rowKey',
+        );
+      }
+    }
+  }
+
   Future<void> _syncAggregateShards(String userId, String scope) async {
     final deviceId = await _deviceId();
     final snapshotKey = 'engagement_aggregate_snapshot_v1::$userId::$deviceId';
@@ -544,6 +568,27 @@ class EngagementRepository {
       'user_id': userId, 'device_id': deviceId,
       ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
     }).toList();
+
+    _validateUuidPayloadRows(
+      'user_item_engagement_summary',
+      itemRows,
+      const ['content_item_id', 'category_id', 'subcategory_id'],
+    );
+    _validateUuidPayloadRows(
+      'user_item_engagement_daily',
+      itemDailyRows,
+      const ['content_item_id'],
+    );
+    _validateUuidPayloadRows(
+      'user_topic_engagement_daily',
+      topicRows,
+      const ['topic_id'],
+    );
+    debugPrint(
+      '[MITA_SYNC][GROWTH_FOOTPRINT] UUID preflight passed; '
+      'items=${itemRows.length}, itemDays=${itemDailyRows.length}, '
+      'days=${dailyRows.length}, topics=${topicRows.length}',
+    );
 
     Future<void> upsertChunks(
       String table, List<Map<String, dynamic>> rows, String conflict,
