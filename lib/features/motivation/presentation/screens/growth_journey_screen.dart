@@ -2,7 +2,6 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/data/models/activity_stats.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/footprint_screen.dart";
-import "package:mita_motivate/core/services/service_locator.dart";
 
 import "package:provider/provider.dart";
 import "package:shamsi_date/shamsi_date.dart";
