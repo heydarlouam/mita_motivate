@@ -190,7 +190,7 @@ class EngagementRepository {
       final progressRows = await progressQuery
           .order('progress_date', ascending: false)
           .limit(1200);
-      debugPrint('[MITA_SYNC][GROWTH] daily_progress rows=${(progressRows as List).length}');
+      debugPrint('[MITA_SYNC][GROWTH] daily_progress rows=${progressRows.length}');
       final progressCacheRows = <Map<String, dynamic>>[];
       for (final row in progressRows as List) {
         if (row is! Map<String, dynamic>) continue;
@@ -225,7 +225,7 @@ class EngagementRepository {
       final viewRows = await viewsQuery
           .order('last_viewed_at', ascending: false)
           .limit(600);
-      debugPrint('[MITA_SYNC][GROWTH] user_content_views rows=${(viewRows as List).length}');
+      debugPrint('[MITA_SYNC][GROWTH] user_content_views rows=${viewRows.length}');
       final viewCacheRows = <Map<String, dynamic>>[];
       for (final row in viewRows as List) {
         if (row is! Map<String, dynamic>) continue;
