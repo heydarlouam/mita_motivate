@@ -285,7 +285,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
   // ---------- Config CRUD ----------
   Future<void> addConfig(NotificationConfig c) async {
-    await _saveAndSyncNotifications();
+    await _markNotificationsPending();
     configs = [...configs, c];
     await _local.saveConfigs(configs);
     await _reschedule();
@@ -293,7 +293,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> updateConfig(NotificationConfig c) async {
-    await _saveAndSyncNotifications();
+    await _markNotificationsPending();
     configs = configs.map((x) => x.id == c.id ? c : x).toList(growable: false);
     await _local.saveConfigs(configs);
     await _reschedule();
@@ -301,7 +301,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> deleteConfig(String configId) async {
-    await _saveAndSyncNotifications();
+    await _markNotificationsPending();
     configs = configs.where((c) => c.id != configId).toList(growable: false);
     rules = rules.where((r) => r.configId != configId).toList(growable: false);
 
@@ -345,7 +345,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     // notification permission has since been removed.
     if (enabled && !await _notif.isPermissionGranted()) return;
 
-    await _saveAndSyncNotifications();
+    await _markNotificationsPending();
     final cachedItem = _mp?.getItemById(itemId);
     if (cachedItem != null) {
       await _local.saveItemText(
@@ -390,7 +390,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     required String itemId,
     required String configId,
   }) async {
-    await _saveAndSyncNotifications();
+    await _markNotificationsPending();
     final cachedItem = _mp?.getItemById(itemId);
     if (cachedItem != null) {
       await _local.saveItemText(
