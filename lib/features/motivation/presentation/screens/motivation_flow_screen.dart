@@ -357,13 +357,15 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
       children: [
-        // A distinct collection header and an obvious route back to topics.
+        // Return one level up: items -> selected subcategory list.
         Material(
           color: cs.surfaceContainerHighest.withOpacity(0.62),
           borderRadius: BorderRadius.circular(26),
           child: InkWell(
             borderRadius: BorderRadius.circular(26),
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => setState(() {
+              _step = _Step.subcategories;
+            }),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(
@@ -371,11 +373,11 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.home_rounded,
+                      Icon(Icons.arrow_forward_rounded,
                           size: 18, color: cs.primary),
                       const SizedBox(width: 7),
                       Text(
-                        "بازگشت به صفحه اصلی",
+                        "بازگشت به موضوع‌ها",
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: cs.primary,
                           fontWeight: FontWeight.w800,
