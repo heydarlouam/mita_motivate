@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/settings/settings_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/shared_prefs_storage.dart';
@@ -22,6 +23,7 @@ import 'package:mita_motivate/features/motivation/presentation/providers/notific
 import 'package:mita_motivate/features/motivation/presentation/providers/settings_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
+import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final locator = GetIt.instance;
@@ -54,6 +56,13 @@ Future<void> setupLocator() async {
     ),
   );
 
+  locator.registerLazySingleton<CentralSyncService>(
+    () => CentralSyncService(
+      storage: locator<AppStorage>(),
+      engagementRepository: locator<EngagementRepository>(),
+    ),
+  );
+
   locator.registerLazySingleton<NotificationService>(
     () => NotificationService(
       navigatorKey: locator<GlobalKey<NavigatorState>>(),
@@ -77,6 +86,7 @@ Future<void> setupLocator() async {
   locator.registerLazySingleton<SettingsProvider>(() => SettingsProvider());
   locator.registerLazySingleton<MotivationProvider>(() => MotivationProvider());
   locator.registerLazySingleton<FavoritesProvider>(() => FavoritesProvider());
+  locator.registerLazySingleton<UserActivityProvider>(() => UserActivityProvider());
   locator.registerLazySingleton<NotificationsProvider>(() {
     final provider = NotificationsProvider();
     provider.attachMotivation(locator<MotivationProvider>());
