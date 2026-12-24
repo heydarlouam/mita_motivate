@@ -374,14 +374,18 @@ class FavoritesProvider extends ChangeNotifier {
   }
 
   Future<void> _hydrateMissing() async {
-    for (final id in _ids) {
-      if (_cache.containsKey(id)) continue;
+    // Repository lookups below await. Meanwhile favorites can be added or
+    // removed and mutate _ids, so iterate over a stable snapshot.
+    final idsToHydrate = _ids.toList(growable: false);
+    for (final id in idsToHydrate) {
+      if (!_ids.contains(id) || _cache.containsKey(id)) continue;
 
       ItemEntity? item = await _quoteRepo.getQuoteById(id);
       item ??= await _musicRepo.getMusicById(id);
       item ??= await _mantraRepo.getMantraById(id);
 
-      if (item != null) {
+      // Do not reinsert an item that was unfavorited while loading it.
+      if (item != null && _ids.contains(id)) {
         _cache[id] = item;
       }
     }
