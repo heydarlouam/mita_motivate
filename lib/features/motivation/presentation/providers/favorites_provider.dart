@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
@@ -63,7 +62,7 @@ class FavoritesProvider extends ChangeNotifier {
         ? null
         : _storage.getString(accountCacheKey);
     final ids = cachedAccountIds != null
-        ? _storage.getStringList(accountCacheKey)
+        ? _storage.getStringList(accountCacheKey!)
         : await _local.loadIds();
     _ids
       ..clear()
