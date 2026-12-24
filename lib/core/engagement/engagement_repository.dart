@@ -128,7 +128,11 @@ class EngagementRepository {
 
   Future<void> syncPendingForCurrentUser() async {
     final userId = _client.auth.currentUser?.id;
-    if (userId == null) return;
+    if (userId == null) {
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] skipped: no authenticated user');
+      return;
+    }
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] begin');
 
     final running = _syncInFlight;
     if (running != null) {
@@ -152,7 +156,9 @@ class EngagementRepository {
     required DateTime? lastSync,
   }) async {
     final scope = 'user:$userId';
+    var syncStage = 'prepare local events';
     try {
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] importing legacy local events');
       await _importLegacyPreferencesEvents();
       if (_client.auth.currentUser?.id != userId) return;
       await _migrateGuestEvents(userId);
@@ -160,10 +166,15 @@ class EngagementRepository {
 
       // Only aggregate shards are uploaded. Raw interaction events remain local.
       final overlapStart = lastSync?.subtract(const Duration(minutes: 5));
+      syncStage = 'upload aggregate shards';
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] uploading aggregate shards');
       await _syncAggregateShards(userId, scope);
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] aggregate shards uploaded');
       if (_client.auth.currentUser?.id != userId) return;
 
       // Refresh the existing Growth/XP caches after the aggregate projection.
+      syncStage = 'download daily_progress';
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading daily_progress');
       dynamic progressQuery = _client
           .from('daily_progress')
           .select('progress_date, activity_type, count, metadata, updated_at')
@@ -192,6 +203,8 @@ class EngagementRepository {
       }
       await _database.upsertDailyProgressCache(scope, progressCacheRows);
 
+      syncStage = 'download user_content_views';
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading user_content_views');
       dynamic viewsQuery = _client
           .from('user_content_views')
           .select(
@@ -226,6 +239,8 @@ class EngagementRepository {
 
       // Materialize cross-device aggregate reports into SQLite. UI screens
       // consume these snapshots locally and never call report RPCs themselves.
+      syncStage = 'download engagement reports';
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading aggregate reports (7/30/90 days)');
       for (final days in const [7, 30, 90]) {
         final report = await _client.rpc(
           'get_user_engagement_report',
@@ -239,6 +254,8 @@ class EngagementRepository {
         }
       }
 
+      syncStage = 'download item engagement summaries';
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading item summaries');
       final summaryRows = await _client
           .from('user_item_engagement_summary')
           .select(
@@ -276,11 +293,15 @@ class EngagementRepository {
         jsonEncode(cachedSummaries),
       );
 
+      syncStage = 'save sync checkpoint';
       await _database.writeSyncValue(
         _lastSyncKey(userId),
         DateTime.now().toUtc().toIso8601String(),
       );
-    } catch (_) {
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] completed');
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] FAILED at "$syncStage": $error');
+      debugPrintStack(stackTrace: stackTrace);
       // Keep all unconfirmed rows pending. The next profile sync retries them.
       rethrow;
     }
