@@ -559,6 +559,7 @@ class _ItemInteractionSheet extends StatelessWidget {
                     children: [
                       Expanded(child: _sheetMetric(theme, events.length.toString(), 'کل تعاملات')),
                       Expanded(child: _sheetMetric(theme, counts['بازشدن داخل برنامه']?.toString() ?? '0', 'داخل برنامه')),
+                      Expanded(child: _sheetMetric(theme, counts['بازشدن از اعلان']?.toString() ?? '0', 'از اعلان')),
                       Expanded(child: _sheetMetric(theme, counts['خواندم']?.toString() ?? '0', 'خواندم')),
                     ],
                   ),
