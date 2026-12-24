@@ -1,0 +1,179 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+/// Cross-platform local database for Mita activity and sync state.
+///
+/// Drift uses its native SQLite backend on Android, iOS, Windows and macOS.
+/// SQL is explicit here so initial adoption does not depend on generated code;
+/// schema changes remain versioned through Drift's migration strategy.
+class MitaDatabase extends GeneratedDatabase {
+  MitaDatabase() : super(driftDatabase(name: 'mita_local'));
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
+      const <DatabaseSchemaEntity>[];
+
+  @override
+  Iterable<TableInfo<Table, dynamic>> get allTables =>
+      const <TableInfo<Table, dynamic>>[];
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (_) async => _createSchema(),
+        onUpgrade: (_, from, to) async {
+          if (from < 1) await _createSchema();
+        },
+        beforeOpen: (_) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+          await customStatement('PRAGMA journal_mode = WAL');
+        },
+      );
+
+  Future<void> _createSchema() async {
+    await customStatement('''
+      CREATE TABLE activity_events (
+        id TEXT PRIMARY KEY NOT NULL,
+        item_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        source TEXT NOT NULL,
+        owner_scope TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        notification_id TEXT,
+        metadata TEXT NOT NULL DEFAULT '{}',
+        synced INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX idx_activity_events_owner_date '
+      'ON activity_events(owner_scope, occurred_at DESC)',
+    );
+    await customStatement(
+      'CREATE INDEX idx_activity_events_sync '
+      'ON activity_events(owner_scope, synced, occurred_at)',
+    );
+    await customStatement('''
+      CREATE TABLE sync_metadata (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE sync_tombstones (
+        id TEXT PRIMARY KEY NOT NULL,
+        owner_scope TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        deleted_at TEXT NOT NULL,
+        synced INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX idx_sync_tombstones_owner_sync '
+      'ON sync_tombstones(owner_scope, synced, deleted_at)',
+    );
+  }
+
+  Future<void> upsertActivityEvent(Map<String, dynamic> event) async {
+    await customStatement(
+      '''
+      INSERT INTO activity_events (
+        id, item_id, event_type, source, owner_scope, occurred_at,
+        notification_id, metadata, synced, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        item_id = excluded.item_id,
+        event_type = excluded.event_type,
+        source = excluded.source,
+        owner_scope = excluded.owner_scope,
+        occurred_at = excluded.occurred_at,
+        notification_id = excluded.notification_id,
+        metadata = excluded.metadata,
+        synced = MAX(activity_events.synced, excluded.synced)
+      ''',
+      [
+        event['id'],
+        event['item_id'],
+        event['event_type'],
+        event['source'],
+        event['owner_scope'],
+        event['occurred_at'],
+        event['notification_id'],
+        jsonEncode(event['metadata'] ?? const <String, dynamic>{}),
+        event['synced'] == true ? 1 : 0,
+        DateTime.now().toUtc().toIso8601String(),
+      ],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> readActivityEvents() async {
+    final rows = await customSelect(
+      'SELECT * FROM activity_events ORDER BY occurred_at DESC',
+    ).get();
+
+    return rows.map((row) {
+      final data = Map<String, dynamic>.from(row.data);
+      final rawMetadata = data['metadata'];
+      try {
+        data['metadata'] = rawMetadata is String
+            ? Map<String, dynamic>.from(jsonDecode(rawMetadata) as Map)
+            : <String, dynamic>{};
+      } catch (_) {
+        data['metadata'] = <String, dynamic>{};
+      }
+      data['synced'] = data['synced'] == 1;
+      return data;
+    }).toList(growable: true);
+  }
+
+  Future<void> replaceActivityEvents(
+    List<Map<String, dynamic>> events,
+  ) async {
+    await transaction(() async {
+      await customStatement('DELETE FROM activity_events');
+      for (final event in events) {
+        await upsertActivityEvent(event);
+      }
+    });
+  }
+
+  Future<void> markActivityEventsSynced(Iterable<String> ids) async {
+    final values = ids.toList(growable: false);
+    if (values.isEmpty) return;
+    final placeholders = List.filled(values.length, '?').join(', ');
+    await customStatement(
+      'UPDATE activity_events SET synced = 1 '
+      'WHERE id IN ($placeholders)',
+      values,
+    );
+  }
+
+  Future<String?> readSyncValue(String key) async {
+    final rows = await customSelect(
+      'SELECT key, value FROM sync_metadata',
+    ).get();
+    for (final row in rows) {
+      if (row.data['key'] == key) return row.data['value']?.toString();
+    }
+    return null;
+  }
+
+  Future<void> writeSyncValue(String key, String value) async {
+    await customStatement(
+      '''
+      INSERT INTO sync_metadata(key, value, updated_at)
+      VALUES (?, ?, ?)
+      ON CONFLICT(key) DO UPDATE SET
+        value = excluded.value,
+        updated_at = excluded.updated_at
+      ''',
+      [key, value, DateTime.now().toUtc().toIso8601String()],
+    );
+  }
+}
