@@ -416,6 +416,36 @@ class NotificationService {
     return true;
   }
 
+  /// Exact alarms are supported from Android 12 (API 31).
+  /// On older Android versions exact scheduling does not require special access.
+  Future<bool> canScheduleExactAlarms() async {
+    if (!_isAndroid) return true;
+    try {
+      return await _batteryChannel.invokeMethod<bool>('canScheduleExactAlarms') ?? false;
+    } on PlatformException catch (error) {
+      debugPrint('[MITA_REMINDER][EXACT_PERMISSION] status check failed: ${error.code}');
+      return false;
+    } on MissingPluginException {
+      debugPrint('[MITA_REMINDER][EXACT_PERMISSION] native status channel unavailable');
+      return false;
+    }
+  }
+
+  /// Opens Android's special-access screen. Re-check the permission on resume.
+  Future<bool> requestExactAlarmPermission() async {
+    if (!_isAndroid) return true;
+    if (await canScheduleExactAlarms()) return true;
+    try {
+      return await _batteryChannel.invokeMethod<bool>('requestExactAlarmPermission') ?? false;
+    } on PlatformException catch (error) {
+      debugPrint('[MITA_REMINDER][EXACT_PERMISSION] request failed: ${error.code}');
+      return false;
+    } on MissingPluginException {
+      debugPrint('[MITA_REMINDER][EXACT_PERMISSION] native request channel unavailable');
+      return false;
+    }
+  }
+
   Future<bool> requestPermission() async {
     await ensureInitialized();
     if (_isAndroid) {
@@ -602,18 +632,51 @@ class NotificationService {
       }
     }
 
-    // Inexact alarms are used so special exact-alarm access is not required.
-    await _plugin.cancelAll();
+    // Prefer exact alarms when Android special access is granted. Otherwise
+    // retain functional reminders with the best available inexact mode.
+    final exactAllowed = !_isAndroid || await canScheduleExactAlarms();
+    final scheduleMode = exactAllowed
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+    debugPrint(
+      '[MITA_REMINDER][SCHEDULER] alarm mode selected; '
+      'platform=${defaultTargetPlatform.name}, exactAllowed=$exactAllowed, '
+      'mode=$scheduleMode',
+    );
 
+    final desiredIds = <int>{};
+    for (final schedule in resolvedSchedules) {
+      if (schedule.config.repeat == NotifyRepeat.daily) {
+        desiredIds.add(_notifId(schedule.itemId, schedule.config.id));
+      } else {
+        for (final weekday in schedule.config.weekdays) {
+          desiredIds.add(_notifId('${schedule.itemId}@$weekday', schedule.config.id));
+        }
+      }
+    }
+
+    // Register the new set first. Keep existing alarms if any registration
+    // fails; remove only stale Mita reminders after all registrations succeed.
     for (final schedule in resolvedSchedules) {
       await _scheduleItem(
         schedule.itemId,
         schedule.config,
         title: schedule.title,
         body: schedule.body,
+        androidScheduleMode: scheduleMode,
       );
     }
 
+    final pendingBeforeCleanup = await _plugin.pendingNotificationRequests();
+    var removedStale = 0;
+    for (final request in pendingBeforeCleanup) {
+      if (!_isMitaReminderPayload(request.payload)) continue;
+      if (desiredIds.contains(request.id)) continue;
+      await _plugin.cancel(id: request.id);
+      removedStale++;
+    }
+
+    debugPrint('[MITA_REMINDER][SCHEDULER] stale Mita alarms removed=$removedStale');
     final pending = await _plugin.pendingNotificationRequests();
     debugPrint(
       '[MITA_REMINDER][SCHEDULER] finished; '
@@ -628,6 +691,7 @@ class NotificationService {
       NotificationConfig c, {
         required String title,
         required String body,
+        required AndroidScheduleMode androidScheduleMode,
       }) async {
     // Keep the complete reminder text. Android's BigTextStyle below
     // allows the user to read longer bodies after expanding the notification.
@@ -707,15 +771,17 @@ class NotificationService {
           body: rtlBody,
           scheduledDate: next,
           notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: androidScheduleMode,
           matchDateTimeComponents: DateTimeComponents.time,
           payload: payload,
         );
       } on PlatformException catch (e) {
         debugPrint("[MITA_REMINDER][SCHEDULE] daily PlatformException: ${e.code} ${e.message}");
+        rethrow;
       } catch (error, stackTrace) {
         debugPrint('[MITA_REMINDER][SCHEDULE] daily FAILED: $error');
         debugPrintStack(stackTrace: stackTrace);
+        rethrow;
       }
       return;
     }
@@ -741,9 +807,11 @@ class NotificationService {
         );
       } on PlatformException catch (e) {
         debugPrint("[MITA_REMINDER][SCHEDULE] weekly PlatformException: ${e.code} ${e.message}");
+        rethrow;
       } catch (error, stackTrace) {
         debugPrint('[MITA_REMINDER][SCHEDULE] weekly FAILED: $error');
         debugPrintStack(stackTrace: stackTrace);
+        rethrow;
       }
     }
   }
@@ -800,6 +868,18 @@ class NotificationService {
         _pendingItemId = itemId;
       }
     });
+  }
+
+  bool _isMitaReminderPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return false;
+    try {
+      final decoded = jsonDecode(payload);
+      return decoded is Map &&
+          decoded['itemId'] is String &&
+          decoded['configId'] is String;
+    } catch (_) {
+      return false;
+    }
   }
 
   int _notifId(String a, String b) => _fnv1a32("$a|$b") & 0x7fffffff;
