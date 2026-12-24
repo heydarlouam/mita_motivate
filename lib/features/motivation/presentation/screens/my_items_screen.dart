@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mita_motivate/core/engagement/engagement_event.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
@@ -36,53 +38,40 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _itemsById = const {};
   Map<String, Map<String, dynamic>> _cloudItemSummaries = const {};
+  StreamSubscription<void>? _engagementSubscription;
+  int _loadRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    final engagement = locator<EngagementRepository>();
+    _engagementSubscription = engagement.changes.listen((_) {
+      if (mounted) _load(showLoading: false);
+    });
     _load();
   }
 
-  Future<void> _load() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  @override
+  void dispose() {
+    _engagementSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool showLoading = true}) async {
+    final revision = ++_loadRevision;
+    if (mounted && showLoading) setState(() { _loading = true; _error = null; });
     try {
       final engagement = locator<EngagementRepository>();
       final events = (await engagement.loadEventsForCurrentUser())
           .where((event) => event.eventType != 'item_viewed')
           .toList(growable: true);
       final cloudSummaries = await engagement.loadCachedCloudItemSummaries();
-      const counterByEvent = <String, String>{
-        'item_opened': 'item_opened_count',
-        'item_completed': 'item_completed_count',
-        'item_favorited': 'item_favorited_count',
-        'item_unfavorited': 'item_unfavorited_count',
-        'notification_scheduled': 'notification_scheduled_count',
-        'notification_opened': 'notification_opened_count',
-        'notification_dismissed': 'notification_dismissed_count',
-        'notification_marked_read': 'notification_marked_read_count',
-      };
-      for (final event in events.where((event) => !event.synced)) {
-        final column = counterByEvent[event.eventType];
-        if (column == null) continue;
-        final summary = cloudSummaries.putIfAbsent(event.itemId, () => {
-          for (final field in counterByEvent.values) field: 0,
-          'item_title': event.metadata['item_title'],
-          'category_id': event.metadata['category_id'],
-          'subcategory_id': event.metadata['subcategory_id'],
-          'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
-        });
-        summary[column] = ((summary[column] as num?)?.toInt() ?? 0) + 1;
-        final eventAt = event.occurredAt.toUtc().toIso8601String();
-        if (eventAt.compareTo(summary['last_activity_at']?.toString() ?? '') > 0) {
-          summary['last_activity_at'] = eventAt;
-        }
-      }
       final motivation = locator<MotivationProvider>();
       final items = <ItemEntity>[
         ...motivation.cachedItems,
         ...motivation.recommendationItems,
       ];
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision) return;
       setState(() {
         _events = events..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         _itemsById = {for (final item in items) item.id: item};
@@ -90,7 +79,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision) return;
       setState(() {
         _error = 'خواندن تاریخچه محلی انجام نشد.';
         _loading = false;
@@ -313,15 +302,18 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
         'خواندم': group.count('notification_marked_read'),
       };
     } else {
+      int cloudCount(String key) => (cloud[key] as num?)?.toInt() ?? 0;
+      int pendingCount(String eventType) =>
+          group.events.where((event) => !event.synced && event.eventType == eventType).length;
       counts = {
-        'بازکردن محتوا': (cloud['item_opened_count'] as num?)?.toInt() ?? 0,
-        'تکمیل': (cloud['item_completed_count'] as num?)?.toInt() ?? 0,
-        'علاقه‌مندی': (cloud['item_favorited_count'] as num?)?.toInt() ?? 0,
-        'حذف علاقه‌مندی': (cloud['item_unfavorited_count'] as num?)?.toInt() ?? 0,
-        'یادآوری': (cloud['notification_scheduled_count'] as num?)?.toInt() ?? 0,
-        'بازکردن اعلان': (cloud['notification_opened_count'] as num?)?.toInt() ?? 0,
-        'بستن با دکمه': (cloud['notification_dismissed_count'] as num?)?.toInt() ?? 0,
-        'خواندم': (cloud['notification_marked_read_count'] as num?)?.toInt() ?? 0,
+        'بازکردن محتوا': cloudCount('item_opened_count') + pendingCount('item_opened'),
+        'تکمیل': cloudCount('item_completed_count') + pendingCount('item_completed'),
+        'علاقه‌مندی': cloudCount('item_favorited_count') + pendingCount('item_favorited'),
+        'حذف علاقه‌مندی': cloudCount('item_unfavorited_count') + pendingCount('item_unfavorited'),
+        'یادآوری': cloudCount('notification_scheduled_count') + pendingCount('notification_scheduled'),
+        'بازکردن اعلان': cloudCount('notification_opened_count') + pendingCount('notification_opened'),
+        'بستن با دکمه': cloudCount('notification_dismissed_count') + pendingCount('notification_dismissed'),
+        'خواندم': cloudCount('notification_marked_read_count') + pendingCount('notification_marked_read'),
       };
     }
     counts.removeWhere((_, value) => value == 0);
