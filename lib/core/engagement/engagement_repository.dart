@@ -20,7 +20,6 @@ class EngagementRepository {
         _database = database;
 
   static const _uuid = Uuid();
-  static const _syncInterval = Duration(days: 7);
 
   final AppStorage _storage;
   final MitaDatabase _database;
@@ -118,8 +117,7 @@ class EngagementRepository {
     return loadLocalEvents(ownerScope: scope);
   }
 
-  /// Invoked only by CentralSyncService. Backups are seven-day gated unless
-  /// the user explicitly requests a full sync.
+  /// Invoked only by CentralSyncService from the Account screen.
   Future<int> pendingSyncableEventCount() async {
     final scope = await currentOwnerScope();
     final events = await loadLocalEvents(ownerScope: scope);
@@ -138,25 +136,15 @@ class EngagementRepository {
       return;
     }
 
-    final future = _syncIfDue(userId, force: force);
+    final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
+    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
+    final future = _syncScope(userId, lastSync: lastSync);
     _syncInFlight = future;
     try {
       await future;
     } finally {
       if (identical(_syncInFlight, future)) _syncInFlight = null;
     }
-  }
-
-  Future<void> _syncIfDue(String userId, {required bool force}) async {
-    final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
-    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
-    final deviceId = await _deviceId();
-    final snapshotKey = 'engagement_aggregate_snapshot_v1::$userId::$deviceId';
-    final hasAggregateSnapshot = await _database.readSyncValue(snapshotKey) != null;
-    final now = DateTime.now().toUtc();
-    if (!force && hasAggregateSnapshot && lastSync != null &&
-        now.difference(lastSync) < _syncInterval) return;
-    await _syncScope(userId, lastSync: lastSync);
   }
 
   Future<void> _syncScope(
@@ -171,7 +159,7 @@ class EngagementRepository {
       if (_client.auth.currentUser?.id != userId) return;
 
       // Only aggregate shards are uploaded. Raw interaction events remain local.
-      final overlapStart = lastSync?.subtract(_syncInterval);
+      final overlapStart = lastSync?.subtract(const Duration(minutes: 5));
       await _syncAggregateShards(userId, scope);
       if (_client.auth.currentUser?.id != userId) return;
 
@@ -293,7 +281,7 @@ class EngagementRepository {
         DateTime.now().toUtc().toIso8601String(),
       );
     } catch (_) {
-      // Keep all unconfirmed rows pending. The next eligible sync retries them.
+      // Keep all unconfirmed rows pending. The next profile sync retries them.
       rethrow;
     }
   }
