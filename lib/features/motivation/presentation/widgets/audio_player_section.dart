@@ -8,8 +8,7 @@ import 'package:mita_motivate/features/motivation/presentation/providers/user_ac
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
 
-/// Plays private Supabase audio using the short-lived signed URL supplied by
-/// MusicDataSource. Progress is synced periodically for signed-in users.
+/// Plays private audio. Playback progress is stored only on this device.
 class AudioPlayerSection extends StatefulWidget {
   const AudioPlayerSection({
     super.key,
@@ -207,7 +206,6 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         // background session after persisting the exact playback position.
         if (!mounted) await _releasePlayerResources();
       } else {
-        final isFirstPlay = !_hasPlayed;
         if (_completed) {
           await _player.seek(Duration.zero);
           _position = Duration.zero;
@@ -224,12 +222,6 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         }
         await _player.play();
         _hasPlayed = true;
-        if (isFirstPlay) {
-          await widget.activityProvider.recordAudioStarted(
-            legacyContentId: widget.item.id,
-            title: widget.item.title,
-          );
-        }
         await widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
           title: widget.item.title,
