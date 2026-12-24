@@ -24,6 +24,19 @@ class ActivityStats {
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
 
+  /// Mirrors the cloud award rule: one award per date/activity pair,
+  /// regardless of how many times the activity was repeated that day.
+  static int xpFromRows(
+    List<Map<String, dynamic>> rows, {
+    int xpPerAward = 10,
+  }) {
+    final awardedActivities = rows
+        .where((row) => ((row['count'] as num?)?.toInt() ?? 0) > 0)
+        .map((row) => '${row['progress_date']}::${row['activity_type']}')
+        .toSet();
+    return awardedActivities.length * xpPerAward;
+  }
+
   factory ActivityStats.fromRows(
     List<Map<String, dynamic>> rows, {
     DateTime? now,
