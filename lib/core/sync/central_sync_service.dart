@@ -35,6 +35,8 @@ class CentralSyncService extends ChangeNotifier {
 
   Future<void>? _inFlight;
   Future<void>? _restoreInFlight;
+  Future<void>? _notificationsInFlight;
+  Future<void>? _favoritesInFlight;
   bool isSyncing = false;
   DateTime? lastSuccessfulSync;
   String? lastError;
@@ -88,12 +90,27 @@ class CentralSyncService extends ChangeNotifier {
   /// Notification changes are synchronized immediately without forcing the
   /// unrelated Growth/footprint backup ahead of its seven-day window.
   Future<void> syncNotificationsOnly() async {
+    final running = _notificationsInFlight;
+    if (running != null) {
+      await running;
+      return syncNotificationsOnly();
+    }
     final task = _notificationsSync;
     if (task == null) return;
+    final future = _performNotificationsSync(task);
+    _notificationsInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_notificationsInFlight, future)) _notificationsInFlight = null;
+    }
+  }
+
+  Future<void> _performNotificationsSync(SyncTask task) async {
     try {
       await task();
       lastError = null;
-    } catch (error) {
+    } catch (_) {
       lastError = 'همگام‌سازی اعلان‌ها انجام نشد.';
       await _refreshPendingCount();
       notifyListeners();
@@ -103,14 +120,37 @@ class CentralSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> syncFavoritesOnly() async {
+  Future<void> syncFavoritesOnly({bool rethrowOnFailure = false}) async {
+    final running = _favoritesInFlight;
+    if (running != null) {
+      await running;
+      return syncFavoritesOnly(rethrowOnFailure: rethrowOnFailure);
+    }
     final task = _favoritesSync;
     if (task == null) return;
+    final future = _performFavoritesSync(task, rethrowOnFailure: rethrowOnFailure);
+    _favoritesInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_favoritesInFlight, future)) _favoritesInFlight = null;
+    }
+  }
+
+  Future<void> _performFavoritesSync(
+    SyncTask task, {
+    required bool rethrowOnFailure,
+  }) async {
     try {
       await task();
       lastError = null;
-    } catch (error) {
+    } catch (_) {
       lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد.';
+      if (rethrowOnFailure) {
+        await _refreshPendingCount();
+        notifyListeners();
+        rethrow;
+      }
     }
     await _refreshPendingCount();
     notifyListeners();
@@ -148,8 +188,8 @@ class CentralSyncService extends ChangeNotifier {
     }
 
     try {
-      await runTask(_notificationsSync?.call);
-      await runTask(_favoritesSync?.call);
+      await runTask(syncNotificationsOnly);
+      await runTask(() => syncFavoritesOnly(rethrowOnFailure: true));
       if (_growthSync != null) {
         await runTask(() => _growthSync!(force: force));
       } else {
