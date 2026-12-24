@@ -14,6 +14,7 @@ import "../../../../core/notifications/notification_service.dart";
 import "../../../../core/notifications/notification_item_resolver.dart";
 import "../../../../core/settings/notifications_local_datasource.dart";
 import "../../../../core/sync/notification_preferences_sync_service.dart";
+import "../../../../core/sync/central_sync_service.dart";
 import "../../../../core/storage/app_storage.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
 
@@ -49,6 +50,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     _musicRepo = locator.get<MusicRepository>();
     _mantraRepo = locator.get<MantraRepository>();
     _initFuture = _init();
+    locator<CentralSyncService>().registerNotificationsSync(syncWithCloud);
   }
 
   void attachMotivation(MotivationProvider mp) {
@@ -90,11 +92,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _initFuture;
       await _local.setScope(userId);
       await _loadScopedSchedules();
-      if (userId != null) {
-        await _syncNotificationsForUser(userId);
-        configs = _local.loadConfigs();
-        rules = _local.loadRules();
-      }
       // On cold start the catalog is loaded by SplashGate afterwards.
       if (_mp != null && !_mp!.isCacheEmpty()) {
         await _reschedule();
@@ -105,29 +102,36 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     return _scopeQueue;
   }
 
-  Future<void> _syncNotificationsForUser(String userId) async {
-    try {
-      final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
-      final pending = _storage.getBool(pendingKey) ?? false;
-      final remote = await _sync.load(userId);
-      final remoteConfigs = remote?['notification_configs'];
-      final remoteRules = remote?['notification_rules'];
-      if (pending || remoteConfigs is! List || remoteConfigs.isEmpty) {
-        await _sync.saveNotifications(
-          userId,
-          configs: _local.exportConfigs(),
-          rules: _local.exportRules(),
-        );
-        await _storage.remove(pendingKey);
-      } else {
-        await _local.importSnapshot(
-          configs: remoteConfigs,
-          rules: remoteRules is List ? remoteRules : const [],
-        );
-      }
+  /// Cloud sync is called only by CentralSyncService or after a local edit.
+  Future<void> syncWithCloud() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return;
+    final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
+    final pending = _storage.getBool(pendingKey) ?? false;
+    final remote = await _sync.load(userId);
+    if (_client.auth.currentUser?.id != userId) return;
+
+    final remoteConfigs = remote?['notification_configs'];
+    final remoteRules = remote?['notification_rules'];
+    if (pending || remoteConfigs is! List || remoteConfigs.isEmpty) {
+      await _sync.saveNotifications(
+        userId,
+        configs: _local.exportConfigs(),
+        rules: _local.exportRules(),
+      );
+    } else {
+      await _local.importSnapshot(
+        configs: remoteConfigs,
+        rules: remoteRules is List ? remoteRules : const [],
+      );
+      configs = _local.loadConfigs();
+      rules = _local.loadRules();
+      await _reschedule();
+      notifyListeners();
+    }
+    if (_client.auth.currentUser?.id == userId) {
+      await _storage.remove(pendingKey);
       await _local.clearGuestScope();
-    } catch (_) {
-      // Local schedules remain usable and the pending marker is retained.
     }
   }
 
@@ -137,30 +141,18 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
     await _storage.setBool(pendingKey, true);
     try {
-      await _sync.saveNotifications(
-        userId,
-        configs: _local.exportConfigs(),
-        rules: _local.exportRules(),
-      );
-      await _storage.remove(pendingKey);
+      await locator<CentralSyncService>().syncNotificationsOnly();
     } catch (_) {
-      // Retry the latest local snapshot at next account sync.
+      // Keep the pending marker; CentralSyncService retries on refresh.
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    final userId = _client.auth.currentUser?.id;
     unawaited(() async {
-      // Account schedules may have changed while the app was in Settings.
-      if (userId != null) {
-        await _syncNotificationsForUser(userId);
-        if (_client.auth.currentUser?.id != userId) return;
-        configs = _local.loadConfigs();
-        rules = _local.loadRules();
-      }
-
+      // Returning from Android Settings only rebuilds local OS schedules.
+      // Cloud synchronization is reserved for explicit refresh/edit actions.
       // Also handle guest users: exact-alarm access may have just been granted
       // in Android Settings, so rebuild the schedules on returning to Mita.
       await _reschedule();
