@@ -17,7 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Builds Growth and footprint projections from the local event journal.
 /// XP and the daily goal are calculated/owned locally; Supabase stores
-/// aggregate backups and the goal value for periodic cross-device restore.
+/// aggregate backups and the goal value only when the user syncs from Account.
 class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   UserActivityProvider() {
     _userId = _client.auth.currentUser?.id;
