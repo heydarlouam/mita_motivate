@@ -29,7 +29,6 @@ class EngagementRepository with WidgetsBindingObserver {
   }
 
   static const _uuid = Uuid();
-  static const _maxLocalEvents = 2000;
   static const _syncInterval = Duration(days: 7);
 
   final AppStorage _storage;
@@ -100,10 +99,6 @@ class EngagementRepository with WidgetsBindingObserver {
       final write = _writeQueue.then((_) async {
         await _importLegacyPreferencesEvents();
         await _database.upsertActivityEvent(event.toMap());
-        await _database.pruneSyncedActivityEvents(
-          ownerScope: ownerScope,
-          keepAtMost: _maxLocalEvents,
-        );
       });
       _writeQueue = write.catchError((_) {});
       await write;
@@ -178,132 +173,12 @@ class EngagementRepository with WidgetsBindingObserver {
       await _migrateGuestEvents(userId);
       if (_client.auth.currentUser?.id != userId) return;
 
-      // Re-read a seven-day overlap so events committed by another device
-      // during the previous sync window cannot fall between checkpoints.
+      // Only aggregate shards are uploaded. Raw interaction events remain local.
       final overlapStart = lastSync?.subtract(_syncInterval);
-
-      // Restore remote events from other devices. A new device has no
-      // checkpoint and receives the latest retained history.
-      dynamic remoteQuery = _client
-          .from('user_item_events')
-          .select(
-            'client_event_id, event_type, source, notification_id, '
-            'occurred_at, created_at, metadata, content_items(legacy_key)',
-          )
-          .eq('user_id', userId);
-      if (overlapStart != null) {
-        remoteQuery = remoteQuery.gte(
-          'created_at',
-          overlapStart.toIso8601String(),
-        );
-      }
-      final remoteRows = await remoteQuery
-          .order('created_at', ascending: false)
-          .limit(_maxLocalEvents);
-
-      final restored = <Map<String, dynamic>>[];
-      for (final value in remoteRows as List) {
-        if (value is! Map<String, dynamic>) continue;
-        final relation = value['content_items'];
-        final rawMetadata = value['metadata'];
-        final metadata = rawMetadata is Map
-            ? Map<String, dynamic>.from(rawMetadata)
-            : <String, dynamic>{};
-        final itemId = (relation is Map
-                ? relation['legacy_key']?.toString()
-                : null) ??
-            metadata['legacy_item_id']?.toString();
-        final eventId = value['client_event_id']?.toString();
-        if (itemId == null || itemId.isEmpty || eventId == null) continue;
-        restored.add({
-          'id': eventId,
-          'item_id': itemId,
-          'event_type': value['event_type']?.toString() ?? '',
-          'source': value['source']?.toString() ?? 'app',
-          'owner_scope': scope,
-          'occurred_at': DateTime.tryParse(
-                value['occurred_at']?.toString() ?? '',
-              )?.toUtc().toIso8601String() ??
-              DateTime.now().toUtc().toIso8601String(),
-          'notification_id': value['notification_id']?.toString(),
-          'metadata': metadata,
-          'synced': true,
-        });
-      }
-      await _database.upsertActivityEvents(restored);
+      await _syncAggregateShards(userId, scope);
       if (_client.auth.currentUser?.id != userId) return;
 
-      final pending = (await loadLocalEvents(ownerScope: scope))
-          .where((event) =>
-              !event.synced &&
-              event.eventType != 'audio_started' &&
-              event.eventType != 'audio_completed')
-          .toList(growable: false);
-
-      if (pending.isNotEmpty) {
-        final legacyKeys = pending.map((event) => event.itemId).toSet().toList();
-        final contentRows = await _client
-            .from('content_items')
-            .select('id, legacy_key')
-            .inFilter('legacy_key', legacyKeys);
-        if (_client.auth.currentUser?.id != userId) return;
-
-        final contentIds = <String, String>{};
-        for (final row in contentRows as List) {
-          if (row is Map<String, dynamic>) {
-            final key = row['legacy_key']?.toString();
-            final id = row['id']?.toString();
-            if (key != null && id != null) contentIds[key] = id;
-          }
-        }
-
-        final rows = <Map<String, dynamic>>[];
-        final syncedIds = <String>[];
-        for (final event in pending) {
-          final contentId = contentIds[event.itemId];
-          if (contentId == null) continue;
-          rows.add({
-            'client_event_id': event.id,
-            'user_id': userId,
-            'content_item_id': contentId,
-            'event_type': event.eventType,
-            'source': event.source,
-            'notification_id': event.notificationId,
-            'occurred_at': event.occurredAt.toIso8601String(),
-            'metadata': {
-              ...event.metadata,
-              'legacy_item_id': event.itemId,
-            },
-          });
-          syncedIds.add(event.id);
-        }
-
-        if (rows.isNotEmpty) {
-          if (_client.auth.currentUser?.id != userId) return;
-          await _client.from('user_item_events').upsert(
-                rows,
-                onConflict: 'client_event_id',
-                ignoreDuplicates: true,
-              );
-          await _database.markActivityEventsSynced(syncedIds);
-        }
-      }
-
-      // Audio playback telemetry remains device-local and is never uploaded.
-      final audioOnly = (await loadLocalEvents(ownerScope: scope))
-          .where((event) =>
-              !event.synced &&
-              (event.eventType == 'audio_started' ||
-                  event.eventType == 'audio_completed'))
-          .map((event) => event.id)
-          .toList(growable: false);
-      if (audioOnly.isNotEmpty) {
-        await _database.markActivityEventsSynced(audioOnly);
-      }
-
-      // Persist the server's historical aggregates locally. The event journal
-      // does not contain every legacy action, so these snapshots prevent
-      // older progress and footprint history from disappearing.
+      // Growth/XP snapshots remain separate and are not modified by footprint sync.
       dynamic progressQuery = _client
           .from('daily_progress')
           .select('progress_date, activity_type, count, metadata, updated_at')
@@ -371,6 +246,243 @@ class EngagementRepository with WidgetsBindingObserver {
     } catch (_) {
       // Keep all unconfirmed rows pending. The next eligible sync retries them.
     }
+  }
+
+
+  static const Map<String, String> _counterByEvent = {
+    'item_opened': 'item_opened_count',
+    'item_viewed': 'item_viewed_count',
+    'item_completed': 'item_completed_count',
+    'item_favorited': 'item_favorited_count',
+    'item_unfavorited': 'item_unfavorited_count',
+    'notification_scheduled': 'notification_scheduled_count',
+    'notification_opened': 'notification_opened_count',
+    'notification_dismissed': 'notification_dismissed_count',
+    'notification_marked_read': 'notification_marked_read_count',
+  };
+
+  Future<String> _deviceId() async {
+    const key = 'engagement_device_id_v1';
+    var value = _storage.getString(key);
+    if (value == null || value.isEmpty) {
+      value = _uuid.v4();
+      await _storage.setString(key, value);
+    }
+    return value;
+  }
+
+  Map<String, dynamic> _newCounterMap() => {
+    for (final column in _counterByEvent.values) column: 0,
+  };
+
+  void _incrementCounter(Map<String, dynamic> target, String column) {
+    target[column] = ((target[column] as num?)?.toInt() ?? 0) + 1;
+  }
+
+  Future<void> _syncAggregateShards(String userId, String scope) async {
+    final deviceId = await _deviceId();
+    final snapshotKey = 'engagement_aggregate_snapshot_v1::$userId::$deviceId';
+    final rawSnapshot = await _database.readSyncValue(snapshotKey);
+    Map<String, dynamic> snapshot;
+    try {
+      final decoded = jsonDecode(rawSnapshot ?? '{}');
+      snapshot = decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : <String, dynamic>{};
+    } catch (_) {
+      snapshot = <String, dynamic>{};
+    }
+    final items = Map<String, dynamic>.from(snapshot['items'] as Map? ?? {});
+    final itemDaily = Map<String, dynamic>.from(snapshot['item_daily'] as Map? ?? {});
+    final daily = Map<String, dynamic>.from(snapshot['daily'] as Map? ?? {});
+    final topics = Map<String, dynamic>.from(snapshot['topics'] as Map? ?? {});
+
+    final events = await loadLocalEvents(ownerScope: scope);
+    final pending = events.where((event) =>
+      !event.synced && _counterByEvent.containsKey(event.eventType)
+    ).toList(growable: false);
+    if (pending.isNotEmpty) {
+      final keys = pending.map((event) => event.itemId).toSet().toList();
+      final catalog = <String, Map<String, dynamic>>{};
+      for (var offset = 0; offset < keys.length; offset += 300) {
+        final batch = keys.skip(offset).take(300).toList();
+        final byLegacy = await _client.from('content_items')
+            .select('id, legacy_key, title, content_type, category_id, subcategory_id')
+            .inFilter('legacy_key', batch);
+        for (final row in byLegacy as List) {
+          if (row is Map<String, dynamic>) {
+            final key = row['legacy_key']?.toString();
+            if (key != null) catalog[key] = row;
+          }
+        }
+        final byId = await _client.from('content_items')
+            .select('id, legacy_key, title, content_type, category_id, subcategory_id')
+            .inFilter('id', batch);
+        for (final row in byId as List) {
+          if (row is Map<String, dynamic>) {
+            final key = row['legacy_key']?.toString() ?? row['id']?.toString();
+            if (key != null) catalog.putIfAbsent(key, () => row);
+          }
+        }
+      }
+      if (_client.auth.currentUser?.id != userId) return;
+
+      for (final event in pending) {
+        final content = catalog[event.itemId];
+        final contentId = content?['id']?.toString();
+        if (contentId == null) continue;
+        final metadata = event.metadata;
+        final categoryId = metadata['category_id']?.toString() ??
+            content?['category_id']?.toString();
+        final subcategoryId = metadata['subcategory_id']?.toString() ??
+            content?['subcategory_id']?.toString();
+        final contentType = metadata['content_type']?.toString() ??
+            content?['content_type']?.toString();
+        final title = metadata['item_title']?.toString() ??
+            content?['title']?.toString();
+        final localDate = event.occurredAt.toLocal();
+        final date = metadata['activity_date']?.toString() ??
+            '${localDate.year.toString().padLeft(4, '0')}-${localDate.month.toString().padLeft(2, '0')}-${localDate.day.toString().padLeft(2, '0')}';
+        final column = _counterByEvent[event.eventType]!;
+
+        final item = Map<String, dynamic>.from(items[event.itemId] as Map? ?? {
+          'content_item_id': contentId,
+          'item_key': event.itemId,
+          'item_title': title,
+          'content_type': contentType,
+          'category_id': categoryId,
+          'subcategory_id': subcategoryId,
+          ..._newCounterMap(),
+          'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
+        });
+        _incrementCounter(item, column);
+        item['last_activity_at'] = event.occurredAt.toUtc().toIso8601String();
+        items[event.itemId] = item;
+
+        final itemDayKey = '${event.itemId}::${date}';
+        final itemDay = Map<String, dynamic>.from(itemDaily[itemDayKey] as Map? ?? {
+          'content_item_id': contentId,
+          'item_key': event.itemId,
+          'activity_date': date,
+          ..._newCounterMap(),
+        });
+        _incrementCounter(itemDay, column);
+        itemDaily[itemDayKey] = itemDay;
+
+        final day = Map<String, dynamic>.from(daily[date] as Map? ?? {
+          'activity_date': date,
+          ..._newCounterMap(),
+        });
+        _incrementCounter(day, column);
+        daily[date] = day;
+
+        final topicId = (subcategoryId?.isNotEmpty == true)
+            ? subcategoryId
+            : categoryId;
+        if (topicId != null && topicId.isNotEmpty) {
+          final topicType = (subcategoryId?.isNotEmpty == true)
+              ? 'subcategory' : 'category';
+          final topicKey = '${topicId}::${topicType}::${date}';
+          final topic = Map<String, dynamic>.from(topics[topicKey] as Map? ?? {
+            'topic_id': topicId,
+            'topic_type': topicType,
+            'activity_date': date,
+            ..._newCounterMap(),
+          });
+          _incrementCounter(topic, column);
+          topics[topicKey] = topic;
+        }
+      }
+    }
+
+    final now = DateTime.now().toUtc().toIso8601String();
+    final itemRows = items.values.map((value) => <String, dynamic>{
+      'user_id': userId, 'device_id': deviceId,
+      ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
+    }).toList();
+    final itemDailyRows = itemDaily.values.map((value) => <String, dynamic>{
+      'user_id': userId, 'device_id': deviceId,
+      ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
+    }).toList();
+    final dailyRows = daily.values.map((value) => <String, dynamic>{
+      'user_id': userId, 'device_id': deviceId,
+      ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
+    }).toList();
+    final topicRows = topics.values.map((value) => <String, dynamic>{
+      'user_id': userId, 'device_id': deviceId,
+      ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
+    }).toList();
+
+    Future<void> upsertChunks(
+      String table, List<Map<String, dynamic>> rows, String conflict,
+    ) async {
+      for (var offset = 0; offset < rows.length; offset += 300) {
+        await _client.from(table).upsert(
+          rows.skip(offset).take(300).toList(),
+          onConflict: conflict,
+        );
+      }
+    }
+
+    await upsertChunks('user_item_engagement_summary', itemRows,
+        'user_id,device_id,content_item_id');
+    await upsertChunks('user_item_engagement_daily', itemDailyRows,
+        'user_id,device_id,content_item_id,activity_date');
+    await upsertChunks('user_engagement_daily_summary', dailyRows,
+        'user_id,device_id,activity_date');
+    await upsertChunks('user_topic_engagement_daily', topicRows,
+        'user_id,device_id,topic_id,topic_type,activity_date');
+
+    // Commit the local absolute snapshot and its event checkpoint atomically.
+    await _database.commitEngagementSnapshot(
+      snapshotKey: snapshotKey,
+      snapshotJson: jsonEncode({
+        'items': items, 'item_daily': itemDaily, 'daily': daily, 'topics': topics,
+      }),
+      eventIds: pending.map((event) => event.id),
+    );
+  }
+
+  Future<Map<String, dynamic>?> loadCloudReport({int days = 30}) async {
+    if (_client.auth.currentUser == null) return null;
+    final result = await _client.rpc(
+      'get_user_engagement_report',
+      params: {'p_days': days},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : null;
+  }
+
+  Future<Map<String, Map<String, dynamic>>> loadCloudItemSummaries() async {
+    if (_client.auth.currentUser == null) return {};
+    final rows = await _client.from('user_item_engagement_summary').select(
+      'item_key,item_title,content_type,category_id,subcategory_id,last_activity_at,'
+      'item_opened_count,item_viewed_count,item_completed_count,item_favorited_count,'
+      'item_unfavorited_count,notification_scheduled_count,notification_opened_count,'
+      'notification_dismissed_count,notification_marked_read_count',
+    );
+    final result = <String, Map<String, dynamic>>{};
+    for (final raw in rows as List) {
+      if (raw is! Map<String, dynamic>) continue;
+      final key = raw['item_key']?.toString();
+      if (key == null || key.isEmpty) continue;
+      final current = result.putIfAbsent(key, () => {
+        for (final column in _counterByEvent.values) column: 0,
+        'item_title': raw['item_title'],
+        'content_type': raw['content_type'],
+        'category_id': raw['category_id'],
+        'subcategory_id': raw['subcategory_id'],
+        'last_activity_at': raw['last_activity_at'],
+      });
+      for (final column in _counterByEvent.values) {
+        current[column] = ((current[column] as num?)?.toInt() ?? 0) +
+            ((raw[column] as num?)?.toInt() ?? 0);
+      }
+      final nextAt = raw['last_activity_at']?.toString() ?? '';
+      if (nextAt.compareTo(current['last_activity_at']?.toString() ?? '') > 0) {
+        current['last_activity_at'] = nextAt;
+      }
+    }
+    return result;
   }
 
   Future<void> _migrateGuestEvents(String userId) async {
@@ -463,11 +575,6 @@ class EngagementRepository with WidgetsBindingObserver {
         },
       );
       events.add(event);
-      while (events.length > _maxLocalEvents) {
-        final oldestSynced = events.indexWhere((entry) => entry.synced);
-        if (oldestSynced < 0) break;
-        events.removeAt(oldestSynced);
-      }
       await preferences.setString(
         key,
         jsonEncode(events.map((entry) => entry.toMap()).toList()),
