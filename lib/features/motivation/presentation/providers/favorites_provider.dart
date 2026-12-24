@@ -22,6 +22,7 @@ class FavoritesProvider extends ChangeNotifier {
 
   final SupabaseClient _client = Supabase.instance.client;
   final AppStorage _storage = locator<AppStorage>();
+  late final StreamSubscription<AuthState> _authSubscription;
 
   bool isLoading = false;
   String? error;
@@ -38,7 +39,7 @@ class FavoritesProvider extends ChangeNotifier {
     locator<CentralSyncService>().registerFavoritesSync(
       () => _syncForCurrentAccount(notifyState: false),
     );
-    _client.auth.onAuthStateChange.listen((_) {
+    _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       unawaited(_loadLocalFavoritesForCurrentAccount());
     });
     unawaited(_init());
@@ -83,7 +84,7 @@ class FavoritesProvider extends ChangeNotifier {
 
       final user = _client.auth.currentUser;
       if (user == null) {
-        await _loadGuestFavorites();
+        await _loadLocalFavoritesForCurrentAccount();
         return;
       }
 
@@ -406,6 +407,7 @@ class FavoritesProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _authSubscription.cancel();
     super.dispose();
   }
 }
