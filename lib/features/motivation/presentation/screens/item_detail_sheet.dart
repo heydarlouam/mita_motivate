@@ -53,6 +53,7 @@ class ItemDetailSheet extends StatefulWidget {
 
 class _ItemDetailSheetState extends State<ItemDetailSheet> {
   bool _loaded = false;
+  bool _completionRecorded = false;
 
   @override
   void initState() {
@@ -186,6 +187,26 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text("کپی شد ✅"),
+                              duration: Duration(milliseconds: 850),
+                              behavior: SnackBarBehavior.floating,
+                              margin: EdgeInsets.all(12),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: NeumorphicIconActionButton(
+                        icon: Icon(_completionRecorded ? Icons.check_circle : Icons.done_all_rounded),
+                        label: Text(_completionRecorded ? "تکمیل شد" : "تکمیل محتوا"),
+                        onPressed: _completionRecorded ? null : () async {
+                          await context.read<UserActivityProvider>().recordContentCompleted(item);
+                          if (!mounted) return;
+                          setState(() => _completionRecorded = true);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("تکمیل محتوا ثبت شد ✅"),
                               duration: Duration(milliseconds: 850),
                               behavior: SnackBarBehavior.floating,
                               margin: EdgeInsets.all(12),
