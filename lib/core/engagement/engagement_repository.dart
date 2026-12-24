@@ -553,6 +553,11 @@ class EngagementRepository {
     }
   }
 
+  /// Moves guest journal rows into the signed-in local scope without
+  /// contacting Supabase. This runs on account changes before page reads.
+  Future<void> migrateGuestEventsToUser(String userId) =>
+      _migrateGuestEvents(userId);
+
   Future<void> _migrateGuestEvents(String userId) async {
     final guestId = _storage.getString(StorageKeys.engagementGuestId);
     if (guestId == null || guestId.isEmpty) return;
