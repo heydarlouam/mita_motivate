@@ -47,11 +47,12 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final engagement = locator<EngagementRepository>();
-      final events = await engagement.loadEventsForCurrentUser();
+      final events = (await engagement.loadEventsForCurrentUser())
+          .where((event) => event.eventType != 'item_viewed')
+          .toList(growable: true);
       final cloudSummaries = await engagement.loadCachedCloudItemSummaries();
       const counterByEvent = <String, String>{
         'item_opened': 'item_opened_count',
-        'item_viewed': 'item_viewed_count',
         'item_completed': 'item_completed_count',
         'item_favorited': 'item_favorited_count',
         'item_unfavorited': 'item_unfavorited_count',
@@ -162,7 +163,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     'notification_marked_read' => 'خواندم',
     'notification_opened' => 'بازشدن از اعلان',
     'item_opened' => 'محتوا باز شد',
-    'item_viewed' => 'مشاهده محتوا',
     'item_completed' => 'محتوا تکمیل شد',
     'item_favorited' => 'به علاقه‌مندی اضافه شد',
     'item_unfavorited' => 'از علاقه‌مندی حذف شد',
@@ -304,7 +304,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     if (cloud == null) {
       counts = {
         'بازکردن محتوا': group.count('item_opened'),
-        'مشاهده': group.count('item_viewed'),
         'تکمیل': group.count('item_completed'),
         'علاقه‌مندی': group.count('item_favorited'),
         'حذف علاقه‌مندی': group.count('item_unfavorited'),
@@ -316,7 +315,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     } else {
       counts = {
         'بازکردن محتوا': (cloud['item_opened_count'] as num?)?.toInt() ?? 0,
-        'مشاهده': (cloud['item_viewed_count'] as num?)?.toInt() ?? 0,
         'تکمیل': (cloud['item_completed_count'] as num?)?.toInt() ?? 0,
         'علاقه‌مندی': (cloud['item_favorited_count'] as num?)?.toInt() ?? 0,
         'حذف علاقه‌مندی': (cloud['item_unfavorited_count'] as num?)?.toInt() ?? 0,
