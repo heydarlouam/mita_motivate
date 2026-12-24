@@ -14,8 +14,9 @@ import 'package:mita_motivate/features/motivation/data/models/music_item_model.d
 import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Builds activity and footprint views from the local event journal.
-/// Supabase is used only for periodic backup/restore and server-owned XP/goal.
+/// Builds Growth and footprint projections from the local event journal.
+/// XP and the daily goal are calculated/owned locally; Supabase stores
+/// aggregate backups and the goal value for periodic cross-device restore.
 class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   UserActivityProvider() {
     _userId = _client.auth.currentUser?.id;
@@ -414,17 +415,39 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _syncPendingDailyGoal(String userId) async {
-    if (!(_storage.getBool(_dailyGoalPendingKey(userId)) ?? false)) return;
-
     final database = locator<MitaDatabase>();
     const interval = Duration(days: 7);
     final lastRaw = await database.readSyncValue(_dailyGoalLastSyncKey(userId));
     final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
     final now = DateTime.now().toUtc();
-    if (lastSync != null && now.difference(lastSync) < interval) return;
+    final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
+    final pending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
 
-    final value = _readLocalDailyGoal(userId);
-    await _client.from('profiles').update({'daily_goal': value}).eq('id', userId);
+    // A missing local value must be restored immediately. Otherwise sync the
+    // setting in either direction on the seven-day cadence.
+    if (localGoal != null && lastSync != null &&
+        now.difference(lastSync) < interval) return;
+
+    if (pending && localGoal != null) {
+      await _client
+          .from('profiles')
+          .update({'daily_goal': _readLocalDailyGoal(userId)})
+          .eq('id', userId);
+    } else {
+      final profile = await _client
+          .from('profiles')
+          .select('daily_goal')
+          .eq('id', userId)
+          .maybeSingle();
+      if (_userId != userId) return;
+      final restored = (profile?['daily_goal'] as num?)?.toInt();
+      final value = restored != null && restored >= 1 && restored <= 20
+          ? restored
+          : ActivityStats.defaultDailyGoal;
+      await _storage.setInt(_dailyGoalLocalKey(userId), value);
+      dailyGoal = value;
+    }
+
     if (_userId == userId) {
       await database.writeSyncValue(
         _dailyGoalLastSyncKey(userId),
