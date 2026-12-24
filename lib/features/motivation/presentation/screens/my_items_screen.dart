@@ -202,7 +202,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
         ? cloudTotal('notification_dismissed_count') + _events.where((e) => !e.synced && e.eventType == 'notification_dismissed').length
         : _events.where((e) => e.eventType == 'notification_dismissed').length;
     final itemCount = hasCloudSummary
-        ? _cloudItemSummaries.length
+        ? <String>{..._cloudItemSummaries.keys, ..._events.where((e) => !e.synced).map((e) => e.itemId)}.length
         : _events.map((e) => e.itemId).toSet().length;
 
     return Directionality(
