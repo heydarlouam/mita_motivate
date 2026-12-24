@@ -59,7 +59,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     try {
       final engagement = locator<EngagementRepository>();
       final events = (await engagement.loadEventsForCurrentUser())
-          .where((event) => event.eventType != 'item_viewed')
+          .where((event) => event.eventType != 'item_viewed' && event.eventType != 'notification_opened')
           .toList(growable: true);
       final cloudReport = await engagement.loadCachedCloudReport(days: _days);
       final motivation = locator<MotivationProvider>();
@@ -101,7 +101,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     final itemFavorited = count('item_favorited_count', 'item_favorited');
     final itemUnfavorited = count('item_unfavorited_count', 'item_unfavorited');
     final notificationScheduled = count('notification_scheduled_count', 'notification_scheduled');
-    final notificationOpened = count('notification_opened_count', 'notification_opened');
     final notificationDismissed = count('notification_dismissed_count', 'notification_dismissed');
     final notificationRead = count('notification_marked_read_count', 'notification_marked_read');
     final uniqueItems = _cloudReport == null
@@ -154,11 +153,11 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                 const SizedBox(height: 12),
                 _rangeSelector(),
                 const SizedBox(height: 14),
-                _metricGrid(theme, uniqueItems, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
+                _metricGrid(theme, uniqueItems, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'خلاصه و مقایسه تعاملات'),
                 const SizedBox(height: 10),
-                _buildOverview(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
+                _buildOverview(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'روند زمانی فعالیت'),
                 const SizedBox(height: 10),
@@ -166,7 +165,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'سهم و توزیع تعاملات'),
                 const SizedBox(height: 10),
-                _buildDistribution(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead, topCategories, maxCategory),
+                _buildDistribution(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationDismissed, notificationRead, topCategories, maxCategory),
                 const SizedBox(height: 14),
                 Text(
                   'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
@@ -190,7 +189,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   Widget _buildOverview(
     ThemeData theme, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
-    int notificationOpened, int notificationDismissed, int notificationRead,
+    int notificationDismissed, int notificationRead,
   ) {
     final values = <(String, int)>[
       ('بازکردن محتوا', itemOpened),
@@ -198,7 +197,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       ('افزودن به علاقه‌مندی', itemFavorited),
       ('حذف از علاقه‌مندی', itemUnfavorited),
       ('فعال‌سازی یادآوری', notificationScheduled),
-      ('بازکردن از اعلان', notificationOpened),
       ('بستن اعلان', notificationDismissed),
       ('خواندم', notificationRead),
     ];
@@ -222,7 +220,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       const columns = [
         'item_opened_count', 'item_completed_count',
         'item_favorited_count', 'item_unfavorited_count',
-        'notification_scheduled_count', 'notification_opened_count',
+        'notification_scheduled_count',
         'notification_dismissed_count', 'notification_marked_read_count',
       ];
       for (final row in (_cloudReport?['daily'] as List? ?? const [])) {
@@ -294,7 +292,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   Widget _buildDistribution(
     ThemeData theme, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
-    int notificationOpened, int notificationDismissed, int notificationRead,
+    int notificationDismissed, int notificationRead,
     List<MapEntry<String, int>> categories, int maxCategory,
   ) {
     final values = <(String, int, Color)>[
@@ -303,7 +301,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       ('علاقه‌مندی', itemFavorited, const Color(0xFFE27891)),
       ('حذف علاقه‌مندی', itemUnfavorited, const Color(0xFF9B78D0)),
       ('یادآوری', notificationScheduled, const Color(0xFF42A9B5)),
-      ('بازکردن اعلان', notificationOpened, const Color(0xFFDB9A43)),
       ('بستن اعلان', notificationDismissed, const Color(0xFF8993A5)),
       ('خواندم', notificationRead, const Color(0xFF28A879)),
     ].where((entry) => entry.$2 > 0).toList();
@@ -413,7 +410,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   Widget _metricGrid(
     ThemeData theme, int items, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
-    int notificationOpened, int notificationDismissed, int notificationRead,
+    int notificationDismissed, int notificationRead,
   ) {
     final values = [
       (items.toString(), 'آیتم یکتا'),
@@ -422,7 +419,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       (itemFavorited.toString(), 'علاقه‌مندی'),
       (itemUnfavorited.toString(), 'حذف علاقه‌مندی'),
       (notificationScheduled.toString(), 'یادآوری'),
-      (notificationOpened.toString(), 'بازکردن اعلان'),
       (notificationDismissed.toString(), 'بستن اعلان'),
       (notificationRead.toString(), 'خواندم'),
     ];
