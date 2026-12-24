@@ -113,33 +113,67 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Cloud sync is invoked only by CentralSyncService from the Account screen.
   Future<void> syncWithCloud() async {
     final userId = _client.auth.currentUser?.id;
-    if (userId == null) return;
+    if (userId == null) {
+      debugPrint('[MITA_SYNC][NOTIFICATIONS] skipped: no authenticated user');
+      return;
+    }
     final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
     final pending = _storage.getBool(pendingKey) ?? false;
-    final remote = await _sync.load(userId);
-    if (_client.auth.currentUser?.id != userId) return;
+    debugPrint(
+      '[MITA_SYNC][NOTIFICATIONS] begin; pending=$pending, '
+      'localConfigs=${configs.length}, localRules=${rules.length}',
+    );
 
-    final remoteConfigs = remote?['notification_configs'];
-    final remoteRules = remote?['notification_rules'];
-    if (pending || remoteConfigs is! List || remoteConfigs.isEmpty) {
-      await _sync.saveNotifications(
-        userId,
-        configs: _local.exportConfigs(),
-        rules: _local.exportRules(),
+    try {
+      debugPrint('[MITA_SYNC][NOTIFICATIONS] loading cloud snapshot');
+      final remote = await _sync.load(userId);
+      if (_client.auth.currentUser?.id != userId) {
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] stopped: account changed during load');
+        return;
+      }
+
+      final remoteConfigs = remote?['notification_configs'];
+      final remoteRules = remote?['notification_rules'];
+      debugPrint(
+        '[MITA_SYNC][NOTIFICATIONS] cloud snapshot loaded; '
+        'rowExists=${remote != null}, '
+        'cloudConfigs=${remoteConfigs is List ? remoteConfigs.length : 'invalid'}, '
+        'cloudRules=${remoteRules is List ? remoteRules.length : 'invalid'}',
       );
-    } else {
-      await _local.importSnapshot(
-        configs: remoteConfigs,
-        rules: remoteRules is List ? remoteRules : const [],
-      );
-      configs = _local.loadConfigs();
-      rules = _local.loadRules();
-      await _reschedule();
-      notifyListeners();
-    }
-    if (_client.auth.currentUser?.id == userId) {
-      await _storage.remove(pendingKey);
-      await _local.clearGuestScope();
+
+      if (pending || remoteConfigs is! List || remoteConfigs.isEmpty) {
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] uploading local notification snapshot');
+        await _sync.saveNotifications(
+          userId,
+          configs: _local.exportConfigs(),
+          rules: _local.exportRules(),
+        );
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] local snapshot uploaded');
+      } else {
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] restoring cloud notification snapshot');
+        await _local.importSnapshot(
+          configs: remoteConfigs,
+          rules: remoteRules is List ? remoteRules : const [],
+        );
+        configs = _local.loadConfigs();
+        rules = _local.loadRules();
+        await _reschedule();
+        notifyListeners();
+        debugPrint(
+          '[MITA_SYNC][NOTIFICATIONS] cloud snapshot restored; '
+          'configs=${configs.length}, rules=${rules.length}',
+        );
+      }
+
+      if (_client.auth.currentUser?.id == userId) {
+        await _storage.remove(pendingKey);
+        await _local.clearGuestScope();
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] pending marker and guest scope cleared');
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SYNC][NOTIFICATIONS] FAILED: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
   }
 
