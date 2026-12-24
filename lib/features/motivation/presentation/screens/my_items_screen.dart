@@ -446,8 +446,6 @@ class _ItemInteractionSheet extends StatelessWidget {
       'خواندم': events.where((e) => e.eventType == 'notification_marked_read').length,
       'بستن اعلان': events.where((e) => e.eventType == 'notification_dismissed').length,
       'یادآوری': events.where((e) => e.eventType == 'notification_scheduled').length,
-      'تعامل صوتی': events.where((e) =>
-          e.eventType == 'audio_started' || e.eventType == 'audio_completed').length,
       'علاقه‌مندی': events.where((e) =>
           e.eventType == 'item_favorited' || e.eventType == 'item_unfavorited').length,
       'تکمیل محتوا': events.where((e) => e.eventType == 'item_completed').length,
@@ -581,7 +579,6 @@ class _ItemInteractionSheet extends StatelessWidget {
                               'notification_dismissed' => Icons.notifications_off_outlined,
                               'notification_marked_read' => Icons.mark_email_read_outlined,
                               'notification_opened' => Icons.notifications_active_outlined,
-                              'audio_started' || 'audio_completed' => Icons.headphones_outlined,
                               'item_favorited' || 'item_unfavorited' => Icons.favorite_border_rounded,
                               _ => Icons.open_in_new_rounded,
                             },
