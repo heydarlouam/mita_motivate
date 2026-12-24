@@ -98,8 +98,18 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       grouped.putIfAbsent(event.itemId, () => <EngagementEvent>[]).add(event);
     }
     for (final entry in _cloudItemSummaries.entries) {
+      final summary = entry.value;
+      final visibleForFilter = switch (_filter) {
+        _MyItemsFilter.all => true,
+        _MyItemsFilter.opened => ((summary['item_opened_count'] as num?)?.toInt() ?? 0) +
+            ((summary['notification_opened_count'] as num?)?.toInt() ?? 0) > 0,
+        _MyItemsFilter.read => (summary['notification_marked_read_count'] as num?)?.toInt() != 0,
+        _MyItemsFilter.dismissed => (summary['notification_dismissed_count'] as num?)?.toInt() != 0,
+        _MyItemsFilter.audio => false,
+        _MyItemsFilter.reminders => (summary['notification_scheduled_count'] as num?)?.toInt() != 0,
+      };
+      if (!visibleForFilter) continue;
       grouped.putIfAbsent(entry.key, () {
-        final summary = entry.value;
         final occurredAt = DateTime.tryParse(summary['last_activity_at']?.toString() ?? '') ?? DateTime.now();
         return <EngagementEvent>[EngagementEvent(
           id: 'cloud-summary-${entry.key}', itemId: entry.key, eventType: 'item_opened',
