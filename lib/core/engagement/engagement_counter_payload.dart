@@ -15,6 +15,11 @@ class EngagementCounterPayload {
     'notification_marked_read_count',
   ];
 
+  /// Both entry paths represent a real content open for Growth/last-viewed,
+  /// while remaining separate counters in the engagement report.
+  static bool isContentOpenEvent(String eventType) =>
+      eventType == 'item_opened' || eventType == 'notification_opened';
+
   static Map<String, dynamic> empty() => {
     for (final column in columns) column: 0,
   };
