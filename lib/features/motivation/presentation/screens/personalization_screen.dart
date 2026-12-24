@@ -125,10 +125,6 @@ class PersonalizationScreen extends StatelessWidget {
                     ),
               ),
               const SizedBox(height: 16),
-              if (isAuthenticated) ...[
-                const _SyncSettingsCard(),
-                const SizedBox(height: 16),
-              ],
               _PersonalizationTile(
                 title: "ظاهر و رنگ‌بندی",
                 subtitle: "پالت‌ها و انتخاب رنگ مستقل برای قسمت‌های برنامه",
@@ -180,6 +176,8 @@ class PersonalizationScreen extends StatelessWidget {
                   child: const _TypographySettingsContent(),
                 ),
               ),
+              const SizedBox(height: 22),
+              const _SyncSettingsCard(),
             ],
           ),
         ),
