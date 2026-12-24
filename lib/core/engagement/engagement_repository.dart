@@ -517,7 +517,7 @@ class EngagementRepository {
           'item_key': event.itemId,
           'activity_date': date,
           'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
-          'last_opened_at': event.eventType == 'item_opened'
+          'last_opened_at': EngagementCounterPayload.isContentOpenEvent(event.eventType)
               ? event.occurredAt.toUtc().toIso8601String() : null,
           ..._newCounterMap(),
         });
@@ -526,7 +526,7 @@ class EngagementRepository {
         if (itemDayAt.compareTo(itemDay['last_activity_at']?.toString() ?? '') > 0) {
           itemDay['last_activity_at'] = itemDayAt;
         }
-        if (event.eventType == 'item_opened' &&
+        if (EngagementCounterPayload.isContentOpenEvent(event.eventType) &&
             itemDayAt.compareTo(itemDay['last_opened_at']?.toString() ?? '') > 0) {
           itemDay['last_opened_at'] = itemDayAt;
         }
