@@ -340,6 +340,7 @@ class EngagementRepository with WidgetsBindingObserver {
             }
           }
         }
+      }
       if (_client.auth.currentUser?.id != userId) return;
 
       for (final event in pending) {
