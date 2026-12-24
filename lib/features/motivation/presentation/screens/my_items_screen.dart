@@ -304,26 +304,33 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
         .map((event) => event.metadata['item_title']?.toString())
         .firstWhere((value) => value != null && value.isNotEmpty, orElse: () => null);
     final cloud = _cloudItemSummaries[group.itemId];
-    final counts = <String, int>{
-      if (cloud == null) 'بازکردن محتوا': group.count('item_opened'),
-      if (cloud == null) 'مشاهده': group.count('item_viewed'),
-      if (cloud == null) 'تکمیل': group.count('item_completed'),
-      if (cloud == null) 'علاقه‌مندی': group.count('item_favorited'),
-      if (cloud == null) 'حذف علاقه‌مندی': group.count('item_unfavorited'),
-      if (cloud == null) 'یادآوری': group.count('notification_scheduled'),
-      if (cloud == null) 'بازکردن اعلان': group.count('notification_opened'),
-      if (cloud == null) 'بستن با دکمه': group.count('notification_dismissed'),
-      if (cloud == null) 'خواندم': group.count('notification_marked_read'),
-      if (cloud != null) 'بازکردن محتوا': (cloud['item_opened_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'مشاهده': (cloud['item_viewed_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'تکمیل': (cloud['item_completed_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'علاقه‌مندی': (cloud['item_favorited_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'حذف علاقه‌مندی': (cloud['item_unfavorited_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'یادآوری': (cloud['notification_scheduled_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'بازکردن اعلان': (cloud['notification_opened_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'بستن با دکمه': (cloud['notification_dismissed_count'] as num?)?.toInt() ?? 0,
-      if (cloud != null) 'خواندم': (cloud['notification_marked_read_count'] as num?)?.toInt() ?? 0,
-    }..removeWhere((_, value) => value == 0);
+    late final Map<String, int> counts;
+    if (cloud == null) {
+      counts = {
+        'بازکردن محتوا': group.count('item_opened'),
+        'مشاهده': group.count('item_viewed'),
+        'تکمیل': group.count('item_completed'),
+        'علاقه‌مندی': group.count('item_favorited'),
+        'حذف علاقه‌مندی': group.count('item_unfavorited'),
+        'یادآوری': group.count('notification_scheduled'),
+        'بازکردن اعلان': group.count('notification_opened'),
+        'بستن با دکمه': group.count('notification_dismissed'),
+        'خواندم': group.count('notification_marked_read'),
+      };
+    } else {
+      counts = {
+        'بازکردن محتوا': (cloud['item_opened_count'] as num?)?.toInt() ?? 0,
+        'مشاهده': (cloud['item_viewed_count'] as num?)?.toInt() ?? 0,
+        'تکمیل': (cloud['item_completed_count'] as num?)?.toInt() ?? 0,
+        'علاقه‌مندی': (cloud['item_favorited_count'] as num?)?.toInt() ?? 0,
+        'حذف علاقه‌مندی': (cloud['item_unfavorited_count'] as num?)?.toInt() ?? 0,
+        'یادآوری': (cloud['notification_scheduled_count'] as num?)?.toInt() ?? 0,
+        'بازکردن اعلان': (cloud['notification_opened_count'] as num?)?.toInt() ?? 0,
+        'بستن با دکمه': (cloud['notification_dismissed_count'] as num?)?.toInt() ?? 0,
+        'خواندم': (cloud['notification_marked_read_count'] as num?)?.toInt() ?? 0,
+      };
+    }
+    counts.removeWhere((_, value) => value == 0);
 
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
