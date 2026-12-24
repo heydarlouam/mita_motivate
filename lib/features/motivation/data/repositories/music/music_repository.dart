@@ -8,6 +8,7 @@ abstract class MusicRepository {
   Future<List<MusicItemModel>> getMusicForRecommendations();
   Future<List<MusicItemModel>> getMusicBySubcategory(String subcategoryId);
   Future<MusicItemModel?> getMusicById(String id);
+  Future<MusicItemModel?> getMusicByIdForNotification(String id);
 }
 
 class MusicRepositoryImpl implements MusicRepository {
@@ -26,4 +27,8 @@ class MusicRepositoryImpl implements MusicRepository {
 
   @override
   Future<MusicItemModel?> getMusicById(String id) => _dataSource.getById(id);
+
+  @override
+  Future<MusicItemModel?> getMusicByIdForNotification(String id) =>
+      _dataSource.getByIdForNotification(id);
 }
