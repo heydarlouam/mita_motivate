@@ -366,9 +366,14 @@ class EngagementRepository with WidgetsBindingObserver {
           'content_item_id': contentId,
           'item_key': event.itemId,
           'activity_date': date,
+          'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
           ..._newCounterMap(),
         });
         _incrementCounter(itemDay, column);
+        final itemDayAt = event.occurredAt.toUtc().toIso8601String();
+        if (itemDayAt.compareTo(itemDay['last_activity_at']?.toString() ?? '') > 0) {
+          itemDay['last_activity_at'] = itemDayAt;
+        }
         itemDaily[itemDayKey] = itemDay;
 
         final day = Map<String, dynamic>.from(daily[date] as Map? ?? {
@@ -434,6 +439,7 @@ class EngagementRepository with WidgetsBindingObserver {
         'user_id,device_id,activity_date');
     await upsertChunks('user_topic_engagement_daily', topicRows,
         'user_id,device_id,topic_id,topic_type,activity_date');
+    await _client.rpc('sync_user_engagement_growth', params: {'p_device_id': deviceId});
 
     // Commit the local absolute snapshot and its event checkpoint atomically.
     await _database.commitEngagementSnapshot(
