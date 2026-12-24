@@ -41,6 +41,9 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   late final Future<void> _initFuture;
   Future<void> _scopeQueue = Future<void>.value();
   Future<void> _rescheduleQueue = Future<void>.value();
+  // Serialize item-rule changes so rapid selections cannot overwrite each
+  // other's snapshots while local persistence and alarm rescheduling await.
+  Future<void> _itemScheduleQueue = Future<void>.value();
   String? _activeUserScope;
   bool _scopeInitialized = false;
   bool _accountHadLocalDataBeforeScopeActivation = false;
@@ -400,6 +403,18 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     required String itemId,
     required String configId,
     required bool enabled,
+  }) {
+    return _queueItemSchedule(() => _setItemSchedule(
+          itemId: itemId,
+          configId: configId,
+          enabled: enabled,
+        ));
+  }
+
+  Future<void> _setItemSchedule({
+    required String itemId,
+    required String configId,
+    required bool enabled,
   }) async {
     // Revoking/disabling a reminder must remain possible even when the OS
     // notification permission has since been removed.
@@ -414,19 +429,27 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         body: cachedItem.content,
       );
     }
-    final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
-    final wasEnabled = idx >= 0 && rules[idx].enabled;
+
+    final existingRule = rules.where(
+      (rule) => rule.itemId == itemId && rule.configId == configId,
+    );
+    final wasEnabled = existingRule.any((rule) => rule.enabled);
     final nextRule = ScheduledItemRule(
       itemId: itemId,
       configId: configId,
       enabled: enabled,
     );
+
+    // Replace only this item/config pair. All other selected items remain
+    // intact, including when several switches are changed in quick succession.
     rules = [
-      if (idx >= 0) ...rules.take(idx),
+      ...rules.where(
+        (rule) => rule.itemId != itemId || rule.configId != configId,
+      ),
       nextRule,
-      if (idx >= 0) ...rules.skip(idx + 1),
     ];
     await _local.saveRules(rules);
+
     if (enabled && !wasEnabled) {
       await locator<EngagementRepository>().record(
         itemId: itemId,
@@ -443,49 +466,65 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  List<ScheduledItemRule> rulesForItem(String itemId) =>
+  Future<void> _queueItemSchedule(Future<void> Function() action) {
+    final operation = _itemScheduleQueue.then((_) => action());
+    _itemScheduleQueue = operation.catchError(
+      (Object error, StackTrace stackTrace) {
+        debugPrint('[MITA_REMINDER][PROVIDER] item schedule update failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      },
+    );
+    return operation;
+  }
+
+  List<ScheduledItemRule>(String itemId) =>
       rules.where((r) => r.itemId == itemId).toList(growable: false);
 
   Future<void> toggleScheduleItem({
     required String itemId,
     required String configId,
-  }) async {
-    final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
-    final wasEnabled = idx >= 0 && rules[idx].enabled;
-    final nextEnabled = !wasEnabled;
-    if (nextEnabled && !await _notif.isPermissionGranted()) return;
-
-    await _markNotificationsPending();
-    final cachedItem = _mp?.getItemById(itemId);
-    if (cachedItem != null) {
-      await _local.saveItemText(
-        itemId,
-        title: cachedItem.title,
-        body: cachedItem.content,
+  }) {
+    return _queueItemSchedule(() async {
+      final idx = rules.indexWhere(
+        (rule) => rule.itemId == itemId && rule.configId == configId,
       );
-    }
+      final wasEnabled = idx >= 0 && rules[idx].enabled;
+      final nextEnabled = !wasEnabled;
+      if (nextEnabled && !await _notif.isPermissionGranted()) return;
 
-    if (idx >= 0) {
+      await _markNotificationsPending();
+      final cachedItem = _mp?.getItemById(itemId);
+      if (cachedItem != null) {
+        await _local.saveItemText(
+          itemId,
+          title: cachedItem.title,
+          body: cachedItem.content,
+        );
+      }
+
       rules = [
-        ...rules.sublist(0, idx),
-        ScheduledItemRule(itemId: itemId, configId: configId, enabled: nextEnabled),
-        ...rules.sublist(idx + 1),
+        ...rules.where(
+          (rule) => rule.itemId != itemId || rule.configId != configId,
+        ),
+        ScheduledItemRule(
+          itemId: itemId,
+          configId: configId,
+          enabled: nextEnabled,
+        ),
       ];
-    } else {
-      rules = [...rules, ScheduledItemRule(itemId: itemId, configId: configId, enabled: true)];
-    }
+      await _local.saveRules(rules);
 
-    await _local.saveRules(rules);
-    if (nextEnabled) {
-      await locator<EngagementRepository>().record(
-        itemId: itemId,
-        eventType: 'notification_scheduled',
-        source: 'notification',
-        metadata: {'config_id': configId},
-      );
-    }
-    await _reschedule();
-    notifyListeners();
+      if (nextEnabled) {
+        await locator<EngagementRepository>().record(
+          itemId: itemId,
+          eventType: 'notification_scheduled',
+          source: 'notification',
+          metadata: {'config_id': configId},
+        );
+      }
+      await _reschedule();
+      notifyListeners();
+    });
   }
   @override
   void dispose() {
