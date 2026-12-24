@@ -61,6 +61,11 @@ class CentralSyncService extends ChangeNotifier {
   Future<void> syncNow() {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     debugPrint('[MITA_SYNC][CENTRAL] user requested sync; authenticated=${userId != null}');
+    if (userId == null) {
+      lastError = 'برای همگام‌سازی ابتدا وارد حساب کاربری شوید.';
+      notifyListeners();
+      return Future<void>.value();
+    }
     return _run();
   }
 
@@ -165,7 +170,10 @@ class CentralSyncService extends ChangeNotifier {
     final failureDetails = <String>[];
     Future<void> runTask(String domain, Future<void> Function()? task) async {
       if (task == null) {
-        debugPrint('[MITA_SYNC][$domain] skipped: no sync handler registered');
+        failed = true;
+        failedDomains.add(domain);
+        failureDetails.add('$domain: sync handler is not registered');
+        debugPrint('[MITA_SYNC][$domain] FAILED: no sync handler registered');
         return;
       }
       final stopwatch = Stopwatch()..start();
