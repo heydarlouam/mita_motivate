@@ -6,6 +6,7 @@ import "../../data/models/item_entity.dart";
 
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
+import "../../../../core/notifications/notification_item_filter.dart";
 import "../providers/notifications_provider.dart";
 import "../widgets/permission_status_banner.dart";
 
@@ -122,9 +123,6 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
                       icon: const Icon(Icons.add_alarm),
                       label: const Text("ساخت کانفیگ"),
                       onPressed: () async {
-                        final ok = await _ensureNotifPermission(context);
-                        if (!ok || !mounted) return;
-                        _refreshPermission();
                         final created =
                             await _showConfigEditor(context, initial: null);
                         if (created == null || !mounted) return;
@@ -198,8 +196,6 @@ class _ConfigTile extends StatelessWidget {
                     icon: const Icon(Icons.edit),
                     label: const Text("ویرایش"),
                     onPressed: () async {
-                      final ok = await _ensureNotifPermission(context);
-                      if (!ok) return;
                       final edited = await _showConfigEditor(context, initial: config);
                       if (edited != null) await np.updateConfig(edited);
                     },
@@ -211,8 +207,6 @@ class _ConfigTile extends StatelessWidget {
                     icon: Icon(Icons.delete_outline, color: cs.error),
                     label: Text("حذف", style: TextStyle(color: cs.error)),
                     onPressed: () async {
-                      final ok = await _ensureNotifPermission(context);
-                      if (!ok) return;
                       final yes = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
@@ -270,6 +264,8 @@ class _NotificationItemsSheet extends StatefulWidget {
 
 class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
   late Future<List<ItemEntity>> _itemsFuture;
+  final TextEditingController _searchController = TextEditingController();
+  NotificationItemFilter _filter = NotificationItemFilter.all;
 
   @override
   void initState() {
@@ -278,10 +274,20 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final np = context.watch<NotificationsProvider>();
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final activeIds = np.rules
+        .where((rule) => rule.configId == widget.config.id && rule.enabled)
+        .map((rule) => rule.itemId)
+        .toSet();
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -308,28 +314,87 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
               }
 
               final all = snapshot.data ?? const <ItemEntity>[];
-              final filtered = all.where((item) =>
-                np.isItemScheduledWith(item.id, widget.config.id)
-              ).toList(growable: false);
-              final enabledCount = filtered.length;
+              final filtered = filterNotificationItems(
+                items: all,
+                activeItemIds: activeIds,
+                filter: _filter,
+                query: _searchController.text,
+              );
+              final activeCount = activeIds.length;
 
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text("آیتم‌های اعلان «${widget.config.name}»",
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                  Text(
+                    "آیتم‌های اعلان «${widget.config.name}»",
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+                  ),
                   const SizedBox(height: 6),
-                  Text("از اینجا مشخص کن این زمان‌بندی برای کدام آیتم‌ها فعال باشد.",
-                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72))),
-                  const SizedBox(height: 12),
-                  Text("$enabledCount آیتم برای این اعلان فعال هستند",
-                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(
+                    "همه محتواهای منتشرشده را می‌بینی؛ می‌توانی جست‌وجو کنی و موارد فعال یا غیرفعال را جدا کنی.",
+                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72)),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    "$activeCount از ${all.length} آیتم برای این اعلان فعال هستند",
+                    style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (_) => setState(() {}),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: "جست‌وجوی عنوان، متن یا نوع محتوا",
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: "پاک کردن جست‌وجو",
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      isDense: true,
+                    ),
+                  ),
                   const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      FilterChip(
+                        label: Text("همه (${all.length})"),
+                        selected: _filter == NotificationItemFilter.all,
+                        onSelected: (_) => setState(() => _filter = NotificationItemFilter.all),
+                      ),
+                      FilterChip(
+                        label: Text("فعال ($activeCount)"),
+                        selected: _filter == NotificationItemFilter.active,
+                        onSelected: (_) => setState(() => _filter = NotificationItemFilter.active),
+                      ),
+                      FilterChip(
+                        label: Text("غیرفعال (${all.length - activeCount})"),
+                        selected: _filter == NotificationItemFilter.inactive,
+                        onSelected: (_) => setState(() => _filter = NotificationItemFilter.inactive),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    "${filtered.length} نتیجه",
+                    style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+                  ),
                   if (filtered.isEmpty)
                     const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 16),
-                      child: Text("هیچ آیتم فعالی برای این اعلان وجود ندارد."),
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Center(child: Text("موردی با این فیلتر پیدا نشد.")),
                     )
                   else
                     Flexible(
@@ -340,7 +405,7 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
                         separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = filtered[index];
-                          final enabled = np.isItemScheduledWith(item.id, widget.config.id);
+                          final enabled = activeIds.contains(item.id);
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                             title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
