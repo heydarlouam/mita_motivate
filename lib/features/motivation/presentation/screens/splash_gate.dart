@@ -68,7 +68,12 @@ class _SplashGateState extends State<SplashGate> {
     unawaited(recommendationLoad.then((_) async {
       if (!mounted || !await notif.isPermissionGranted()) return;
       debugPrint('[MITA_REMINDER][BOOT] retrying local schedule after catalog cache warmup');
-      await locator<NotificationsProvider>().reschedule();
+      try {
+        await locator<NotificationsProvider>().reschedule();
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_REMINDER][BOOT] local reschedule retry failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
     }));
 
     print('📦 Loading categories...');
