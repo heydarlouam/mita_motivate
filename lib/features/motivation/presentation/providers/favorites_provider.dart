@@ -72,7 +72,11 @@ class FavoritesProvider extends ChangeNotifier {
   }
 
   Future<void> _syncForCurrentAccount({bool notifyState = true}) async {
-    if (_syncingAccount) return;
+    if (_syncingAccount) {
+      debugPrint('[MITA_SYNC][FAVORITES] skipped: another favorites sync is running');
+      return;
+    }
+    debugPrint('[MITA_SYNC][FAVORITES] begin');
     _syncingAccount = true;
     try {
       if (notifyState) {
@@ -83,6 +87,7 @@ class FavoritesProvider extends ChangeNotifier {
 
       final user = _client.auth.currentUser;
       if (user == null) {
+        debugPrint('[MITA_SYNC][FAVORITES] skipped: no authenticated user');
         await _loadLocalFavoritesForCurrentAccount();
         return;
       }
@@ -96,7 +101,9 @@ class FavoritesProvider extends ChangeNotifier {
           ..addAll(_storage.getStringList(accountCacheKey));
         await _hydrateMissing();
       }
+      debugPrint('[MITA_SYNC][FAVORITES] replaying pending local operations');
       await _syncPendingFavoriteOps(user.id);
+      debugPrint('[MITA_SYNC][FAVORITES] pending operations replayed');
 
       // Merge guest favorites into the signed-in account once.
       final guestIds = await _local.loadIds();
@@ -119,6 +126,7 @@ class FavoritesProvider extends ChangeNotifier {
         }
       }
 
+      debugPrint('[MITA_SYNC][FAVORITES] fetching cloud favorites');
       final favoriteRows = await _client
           .from('favorites')
           .select('content_item_id')
@@ -141,6 +149,7 @@ class FavoritesProvider extends ChangeNotifier {
         }
       }
 
+      debugPrint('[MITA_SYNC][FAVORITES] cloud favorites mapped; count=${nextIds.length}');
       _ids
         ..clear()
         ..addAll(nextIds);
@@ -152,7 +161,9 @@ class FavoritesProvider extends ChangeNotifier {
       if (guestIds.isNotEmpty) {
         await _local.clear();
       }
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('[MITA_SYNC][FAVORITES] FAILED: $e');
+      debugPrintStack(stackTrace: stackTrace);
       error = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد. بعداً دوباره تلاش کنید.';
       rethrow;
     } finally {
