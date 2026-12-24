@@ -32,7 +32,7 @@ class MyItemsScreen extends StatefulWidget {
   State<MyItemsScreen> createState() => _MyItemsScreenState();
 }
 
-class _MyItemsScreenState extends State<MyItemsScreen> {
+class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserver {
   _MyItemsFilter _filter = _MyItemsFilter.all;
   bool _loading = true;
   String? _error;
@@ -45,6 +45,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final engagement = locator<EngagementRepository>();
     _engagementSubscription = engagement.changes.listen((_) {
       if (mounted) _load(showLoading: false);
@@ -54,8 +55,16 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _engagementSubscription?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _load(showLoading: false);
+    }
   }
 
   Future<void> _load({bool showLoading = true}) async {
