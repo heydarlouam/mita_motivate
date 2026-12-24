@@ -59,7 +59,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     try {
       final engagement = locator<EngagementRepository>();
       final events = (await engagement.loadEventsForCurrentUser())
-          .where((event) => event.eventType != 'item_viewed' && event.eventType != 'notification_opened')
+          .where((event) => event.eventType != 'item_viewed')
           .toList(growable: true);
       final cloudReport = await engagement.loadCachedCloudReport(days: _days);
       final motivation = locator<MotivationProvider>();
@@ -101,6 +101,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     final itemFavorited = count('item_favorited_count', 'item_favorited');
     final itemUnfavorited = count('item_unfavorited_count', 'item_unfavorited');
     final notificationScheduled = count('notification_scheduled_count', 'notification_scheduled');
+    final notificationOpened = count('notification_opened_count', 'notification_opened');
     final notificationDismissed = count('notification_dismissed_count', 'notification_dismissed');
     final notificationRead = count('notification_marked_read_count', 'notification_marked_read');
     final uniqueItems = _cloudReport == null
@@ -153,7 +154,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                 const SizedBox(height: 12),
                 _rangeSelector(),
                 const SizedBox(height: 14),
-                _metricGrid(theme, uniqueItems, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationDismissed, notificationRead),
+                _metricGrid(theme, uniqueItems, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'خلاصه و مقایسه تعاملات'),
                 const SizedBox(height: 10),
@@ -188,7 +189,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
 
   Widget _buildOverview(
     ThemeData theme, int itemOpened, int itemCompleted,
-    int itemFavorited, int itemUnfavorited, int notificationScheduled,
+    int itemFavorited, int itemUnfavorited, int notificationScheduled, int notificationOpened,
     int notificationDismissed, int notificationRead,
   ) {
     final values = <(String, int)>[
@@ -196,6 +197,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       ('تکمیل محتوا', itemCompleted),
       ('افزودن به علاقه‌مندی', itemFavorited),
       ('حذف از علاقه‌مندی', itemUnfavorited),
+      ('بازشدن از اعلان', notificationOpened),
       ('فعال‌سازی یادآوری', notificationScheduled),
       ('بستن اعلان', notificationDismissed),
       ('خواندم', notificationRead),
@@ -220,7 +222,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       const columns = [
         'item_opened_count', 'item_completed_count',
         'item_favorited_count', 'item_unfavorited_count',
-        'notification_scheduled_count',
+        'notification_scheduled_count', 'notification_opened_count',
         'notification_dismissed_count', 'notification_marked_read_count',
       ];
       for (final row in (_cloudReport?['daily'] as List? ?? const [])) {
