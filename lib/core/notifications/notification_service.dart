@@ -553,20 +553,37 @@ class NotificationService {
     await ensureInitialized();
 
     final granted = await isPermissionGranted();
-    if (!granted) return;
+    debugPrint(
+      '[MITA_REMINDER][SCHEDULER] start; permission=$granted, '
+      'configs=${configs.length}, rules=${rules.length}, '
+      'enabledRules=${rules.where((rule) => rule.enabled).length}',
+    );
+    if (!granted) {
+      debugPrint('[MITA_REMINDER][SCHEDULER] stopped: notification permission/channel disabled.');
+      return;
+    }
 
     // Reminder delivery must not depend on Android's special exact-alarm access.
-    // Existing schedules are rebuilt with inexact alarms when exact access is unavailable.
     await _plugin.cancelAll();
 
+    var scheduledCount = 0;
     for (final rule in rules) {
       if (!rule.enabled) continue;
 
       final config = configs.where((c) => c.id == rule.configId).cast<NotificationConfig?>().firstOrNull;
-      if (config == null || !config.enabled) continue;
+      if (config == null || !config.enabled) {
+        debugPrint(
+          '[MITA_REMINDER][SCHEDULER] skipped rule: missing/disabled config; '
+          'itemId=${rule.itemId}, configId=${rule.configId}',
+        );
+        continue;
+      }
 
       final txt = await resolveItemText(rule.itemId);
-      if (txt == null) continue;
+      if (txt == null) {
+        debugPrint('[MITA_REMINDER][SCHEDULER] skipped rule: item not resolved; itemId=${rule.itemId}');
+        continue;
+      }
 
       await _scheduleItem(
         rule.itemId,
@@ -574,7 +591,15 @@ class NotificationService {
         title: txt.title,
         body: txt.body,
       );
+      scheduledCount++;
     }
+
+    final pending = await _plugin.pendingNotificationRequests();
+    debugPrint(
+      '[MITA_REMINDER][SCHEDULER] finished; '
+      'scheduledRules=$scheduledCount, pendingOSNotifications=${pending.length}, '
+      'ids=${pending.map((entry) => entry.id).join(',')}',
+    );
   }
 
   Future<void> _scheduleItem(
@@ -653,6 +678,10 @@ class NotificationService {
     if (c.repeat == NotifyRepeat.daily) {
       final next = _nextDaily(c.hour, c.minute);
       try {
+        debugPrint(
+          '[MITA_REMINDER][SCHEDULE] daily; id=$id, itemId=$itemId, '
+          'configId=${c.id}, at=${next.toIso8601String()}, tz=${tz.local.name}',
+        );
         await _plugin.zonedSchedule(
           id: id,
           title: rtlTitle,
@@ -664,7 +693,10 @@ class NotificationService {
           payload: payload,
         );
       } on PlatformException catch (e) {
-        debugPrint("zonedSchedule(daily) failed: ${e.code} ${e.message}");
+        debugPrint("[MITA_REMINDER][SCHEDULE] daily PlatformException: ${e.code} ${e.message}");
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_REMINDER][SCHEDULE] daily FAILED: $error');
+        debugPrintStack(stackTrace: stackTrace);
       }
       return;
     }
@@ -674,6 +706,10 @@ class NotificationService {
       final wId = _notifId("$itemId@$wd", c.id);
 
       try {
+        debugPrint(
+          '[MITA_REMINDER][SCHEDULE] weekly; id=$wId, itemId=$itemId, '
+          'configId=${c.id}, weekday=$wd, at=${next.toIso8601String()}, tz=${tz.local.name}',
+        );
         await _plugin.zonedSchedule(
           id: wId,
           title: rtlTitle,
@@ -685,7 +721,10 @@ class NotificationService {
           payload: payload,
         );
       } on PlatformException catch (e) {
-        debugPrint("zonedSchedule(weekly) failed: ${e.code} ${e.message}");
+        debugPrint("[MITA_REMINDER][SCHEDULE] weekly PlatformException: ${e.code} ${e.message}");
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_REMINDER][SCHEDULE] weekly FAILED: $error');
+        debugPrintStack(stackTrace: stackTrace);
       }
     }
   }
