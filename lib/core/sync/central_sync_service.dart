@@ -34,6 +34,7 @@ class CentralSyncService extends ChangeNotifier {
   GrowthSyncTask? _growthSync;
 
   Future<void>? _inFlight;
+  Future<void>? _restoreInFlight;
   bool isSyncing = false;
   DateTime? lastSuccessfulSync;
   String? lastError;
@@ -57,6 +58,32 @@ class CentralSyncService extends ChangeNotifier {
 
   /// Explicit user action from the Account screen. Runs every sync domain.
   Future<void> syncNow() => _run(force: true);
+
+  /// First sign-in on a device restores the account snapshot once. Subsequent
+  /// app starts stay local-only unless the user refreshes or requests Sync Now.
+  Future<void> restoreIfNeeded() async {
+    final running = _restoreInFlight;
+    if (running != null) {
+      await running;
+      return;
+    }
+    final future = _restoreCurrentAccountIfNeeded();
+    _restoreInFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_restoreInFlight, future)) _restoreInFlight = null;
+    }
+  }
+
+  Future<void> _restoreCurrentAccountIfNeeded() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return;
+    final key = 'central_sync_initial_restore_v1::$userId';
+    if (_storage.getBool(key) ?? false) return;
+    await syncNow();
+    if (lastError == null) await _storage.setBool(key, true);
+  }
 
   /// Notification changes are synchronized immediately without forcing the
   /// unrelated Growth/footprint backup ahead of its seven-day window.
