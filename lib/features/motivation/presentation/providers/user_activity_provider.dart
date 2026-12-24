@@ -40,7 +40,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   final AppStorage _storage = locator<AppStorage>();
   late final StreamSubscription<AuthState> _authSubscription;
   String? _userId;
-  final Map<String, String> _contentIdCache = <String, String>{};
 
   bool isLoading = false;
   int dailyGoal = ActivityStats.defaultDailyGoal;
@@ -75,7 +74,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _migrateGuestDailyGoal(userId);
       await _migrateGuestPlayback(userId);
       await _syncPendingDailyGoal(userId);
-      await _syncPendingPlayback(userId);
       final activityWindowStart = ActivityStats.dateKey(
         DateTime.now().subtract(const Duration(days: 364)),
       );
@@ -90,12 +88,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
             .gte('progress_date', activityWindowStart)
             .order('progress_date', ascending: false)
             .limit(1200),
-        _client
-            .from('playback_history')
-            .select('id, content_item_id, position_seconds, completed, last_played_at, content_items(title, legacy_key, content_type)')
-            .eq('user_id', userId)
-            .order('last_played_at', ascending: false)
-            .limit(50),
         _client
             .from('profiles')
             .select('daily_goal, xp_total')
@@ -113,10 +105,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       dailyProgress = (results[0] as List)
           .cast<Map<String, dynamic>>()
           .toList(growable: false);
-      playbackHistory = (results[1] as List)
-          .cast<Map<String, dynamic>>()
-          .toList(growable: false);
-      contentViews = (results[3] as List)
+      playbackHistory = _localPlaybackHistory(userId);
+      contentViews = (results[2] as List)
           .whereType<Map<String, dynamic>>()
           .map((row) {
             final relation = row['content_items'];
@@ -131,7 +121,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
           })
           .where((row) => row['item_id'] != null)
           .toList(growable: false);
-      final profile = results[2] as Map<String, dynamic>?;
+      final profile = results[1] as Map<String, dynamic>?;
       final storedGoal = (profile?['daily_goal'] as num?)?.toInt();
       final goalPending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
       if (!goalPending) {
@@ -209,152 +199,49 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     await load();
   }
 
-  /// Records the first successful play of an audio item.
-  Future<void> recordAudioStarted({
-    required String legacyContentId,
-    required String title,
-  }) async {
-    await locator<EngagementRepository>().record(
-      itemId: legacyContentId,
-      eventType: 'audio_started',
-      source: 'audio',
-      metadata: {
-        'item_title': title,
-        'activity_date': ActivityStats.dateKey(DateTime.now()),
-      },
-    );
-    if (_userId == null) {
-      await load();
-    } else {
-      unawaited(locator<EngagementRepository>().syncPendingForCurrentUser());
-    }
-  }
-
-  /// Records audio completion independently from playback position snapshots.
-  Future<void> recordAudioCompleted({
-    required String legacyContentId,
-    required String title,
-  }) async {
-    await locator<EngagementRepository>().record(
-      itemId: legacyContentId,
-      eventType: 'audio_completed',
-      source: 'audio',
-      metadata: {
-        'item_title': title,
-        'activity_date': ActivityStats.dateKey(DateTime.now()),
-      },
-    );
-    if (_userId == null) {
-      await load();
-    } else {
-      unawaited(locator<EngagementRepository>().syncPendingForCurrentUser());
-    }
-  }
-
-  Future<String?> _resolveAudioContentId(String legacyContentId) async {
-    final cached = _contentIdCache[legacyContentId];
-    if (cached != null) return cached;
-
-    final content = await _client
-        .from('content_items')
-        .select('id')
-        .eq('legacy_key', legacyContentId)
-        .eq('content_type', 'audio')
-        .maybeSingle();
-    final contentId = content?['id']?.toString();
-    if (contentId != null && contentId.isNotEmpty) {
-      _contentIdCache[legacyContentId] = contentId;
-    }
-    return contentId;
-  }
-
-  /// Returns the last saved position for an audio item, if the user is signed in.
+  /// Playback progress is private to this device and never synced to Supabase.
   Future<Map<String, dynamic>?> getPlaybackProgress({
     required String legacyContentId,
   }) async {
-    final userId = _userId;
-    final local = _readLocalPlayback(userId)[legacyContentId];
-    if (userId == null) return local == null ? null : Map<String, dynamic>.from(local);
-
-    try {
-      await _syncPendingPlayback(userId);
-      final contentId = await _resolveAudioContentId(legacyContentId);
-      if (contentId == null || _userId != userId) {
-        return local == null ? null : Map<String, dynamic>.from(local);
-      }
-      final row = await _client
-          .from('playback_history')
-          .select('position_seconds, completed, last_played_at')
-          .eq('user_id', userId)
-          .eq('content_item_id', contentId)
-          .maybeSingle();
-      if (row != null) {
-        await _writeLocalPlayback(
-          userId,
-          legacyContentId,
-          (row['position_seconds'] as num?)?.toInt() ?? 0,
-          row['completed'] == true,
-          row['last_played_at']?.toString() ?? DateTime.now().toUtc().toIso8601String(),
-          markPending: false,
-        );
-        return row;
-      }
-      return local == null ? null : Map<String, dynamic>.from(local);
-    } catch (_) {
-      return local == null ? null : Map<String, dynamic>.from(local);
-    }
+    final local = _readLocalPlayback(_userId)[legacyContentId];
+    return local == null ? null : Map<String, dynamic>.from(local);
   }
 
-  /// Persists progress without reloading the entire activity dashboard.
+  /// Saves the current playback position only in this account's local
+  /// SharedPreferences scope. No network request is made.
   Future<void> savePlaybackProgress({
     required String legacyContentId,
     required int positionSeconds,
     required bool completed,
   }) async {
-    final userId = _userId;
     final safePosition = positionSeconds < 0 ? 0 : positionSeconds;
     final playedAt = DateTime.now().toUtc().toIso8601String();
     await _writeLocalPlayback(
-      userId,
+      _userId,
       legacyContentId,
       safePosition,
       completed,
       playedAt,
-      markPending: userId != null,
     );
-    if (userId == null) return;
 
-    try {
-      final contentId = await _resolveAudioContentId(legacyContentId);
-      if (contentId == null || _userId != userId) return;
-
-      await _syncPendingPlayback(userId);
-      if (_userId != userId) return;
-      final updated = <String, dynamic>{
-        'content_item_id': contentId,
-        'position_seconds': safePosition,
-        'completed': completed,
-        'last_played_at': playedAt,
-      };
-      final index = playbackHistory.indexWhere(
-        (row) => row['content_item_id']?.toString() == contentId,
-      );
-      if (index >= 0) {
-        final next = List<Map<String, dynamic>>.from(playbackHistory);
-        next[index] = {...next[index], ...updated};
-        playbackHistory = next;
-      } else {
-        playbackHistory = [updated, ...playbackHistory];
-      }
-      notifyListeners();
-    } catch (_) {
-      if (_userId == userId) {
-        errorMessage = 'ذخیره سابقه پخش انجام نشد.';
-        notifyListeners();
-      }
+    final updated = {
+      'legacy_item_id': legacyContentId,
+      'position_seconds': safePosition,
+      'completed': completed,
+      'last_played_at': playedAt,
+    };
+    final next = List<Map<String, dynamic>>.from(playbackHistory);
+    final index = next.indexWhere(
+      (row) => row['legacy_item_id']?.toString() == legacyContentId,
+    );
+    if (index >= 0) {
+      next[index] = {...next[index], ...updated};
+    } else {
+      next.insert(0, updated);
     }
+    playbackHistory = next;
+    notifyListeners();
   }
-
 
   Future<void> _loadLocalActivity() async {
     final repository = locator<EngagementRepository>();
@@ -426,21 +313,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   String _playbackLocalKey(String? userId) =>
       '${StorageKeys.playbackCache}::${userId == null ? 'guest' : 'user_$userId'}';
 
-  String _playbackPendingKey(String userId) =>
-      '${StorageKeys.playbackSyncPending}::user_$userId';
-
-  String _playbackPendingItemsKey(String userId) =>
-      '${StorageKeys.playbackPendingItems}::user_$userId';
-
-  Future<void> _queuePlaybackItem(String userId, String legacyId) async {
-    final key = _playbackPendingItemsKey(userId);
-    final pending = _storage.getStringList(key);
-    if (!pending.contains(legacyId)) {
-      await _storage.setStringList(key, [...pending, legacyId]);
-    }
-    await _storage.setBool(_playbackPendingKey(userId), true);
-  }
-
   int _readLocalDailyGoal(String? userId) {
     final value = _storage.getInt(_dailyGoalLocalKey(userId));
     return value != null && value >= 1 && value <= 20
@@ -468,9 +340,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     String legacyId,
     int position,
     bool completed,
-    String playedAt, {
-    required bool markPending,
-  }) async {
+    String playedAt,
+  ) async {
     final values = _readLocalPlayback(userId);
     values[legacyId] = {
       'position_seconds': position,
@@ -478,9 +349,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       'last_played_at': playedAt,
     };
     await _storage.setString(_playbackLocalKey(userId), jsonEncode(values));
-    if (markPending && userId != null) {
-      await _queuePlaybackItem(userId, legacyId);
-    }
   }
 
   Future<void> _migrateGuestDailyGoal(String userId) async {
@@ -518,71 +386,29 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Moves guest playback cache into the signed-in account's local cache.
+  /// This migration is device-only and does not contact Supabase.
   Future<void> _migrateGuestPlayback(String userId) async {
     final guestValues = _readLocalPlayback(null);
     if (guestValues.isEmpty) return;
     final accountValues = _readLocalPlayback(userId);
-    final migratedIds = <String>[];
-
-    try {
-      for (final entry in guestValues.entries) {
-        if (_userId != userId) return;
-        if (accountValues.containsKey(entry.key)) continue;
-        final contentId = await _resolveAudioContentId(entry.key);
-        if (contentId == null) return;
-        final remote = await _client
-            .from('playback_history')
-            .select('position_seconds, completed, last_played_at')
-            .eq('user_id', userId)
-            .eq('content_item_id', contentId)
-            .maybeSingle();
-        if (remote != null) continue;
-        accountValues[entry.key] = entry.value;
-        migratedIds.add(entry.key);
-      }
-      if (_userId != userId) return;
-      if (migratedIds.isNotEmpty) {
-        await _storage.setString(
-          _playbackLocalKey(userId),
-          jsonEncode(accountValues),
-        );
-        for (final legacyId in migratedIds) {
-          await _queuePlaybackItem(userId, legacyId);
-        }
-      }
-      await _storage.remove(_playbackLocalKey(null));
-    } catch (_) {
-      // Keep the guest cache until remote history can be checked safely.
+    for (final entry in guestValues.entries) {
+      accountValues.putIfAbsent(entry.key, () => entry.value);
     }
+    await _storage.setString(
+      _playbackLocalKey(userId),
+      jsonEncode(accountValues),
+    );
+    await _storage.remove(_playbackLocalKey(null));
   }
 
-  Future<void> _syncPendingPlayback(String userId) async {
-    if (!(_storage.getBool(_playbackPendingKey(userId)) ?? false)) return;
-    final values = _readLocalPlayback(userId);
-    final pendingKey = _playbackPendingItemsKey(userId);
-    final pendingIds = _storage.getStringList(pendingKey);
-    for (final legacyId in pendingIds) {
-      if (_userId != userId) return;
-      final value = values[legacyId];
-      if (value == null) continue;
-      final contentId = await _resolveAudioContentId(legacyId);
-      if (contentId == null) return;
-      await _client.from('playback_history').upsert({
-        'user_id': userId,
-        'content_item_id': contentId,
-        'position_seconds': (value['position_seconds'] as num?)?.toInt() ?? 0,
-        'completed': value['completed'] == true,
-        'last_played_at': value['last_played_at']?.toString() ??
-            DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'user_id,content_item_id');
-      final remaining = _storage.getStringList(pendingKey)
-        ..remove(legacyId);
-      await _storage.setStringList(pendingKey, remaining);
-    }
-    if (_userId == userId) {
-      await _storage.remove(pendingKey);
-      await _storage.remove(_playbackPendingKey(userId));
-    }
+  List<Map<String, dynamic>> _localPlaybackHistory(String? userId) {
+    return _readLocalPlayback(userId).entries.map((entry) => <String, dynamic>{
+      'legacy_item_id': entry.key,
+      'position_seconds': entry.value['position_seconds'],
+      'completed': entry.value['completed'],
+      'last_played_at': entry.value['last_played_at'],
+    }).toList(growable: false);
   }
 
   @override
