@@ -54,14 +54,10 @@ class CentralSyncService extends ChangeNotifier {
     _growthSync = task;
   }
 
-  /// Smart sync for page refresh: notification/favorite changes are checked
-  /// every time; Growth and footprint backup remain seven-day gated.
   Future<void> refreshStatus() async {
     await _refreshPendingCount();
     notifyListeners();
   }
-
-  Future<void> syncForRefresh() => _run(force: false);
 
   /// Explicit user action from the Account screen. Runs every sync domain.
   Future<void> syncNow() => _run(force: true);
