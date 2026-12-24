@@ -816,7 +816,7 @@ class NotificationService {
           body: rtlBody,
           scheduledDate: next,
           notificationDetails: details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          androidScheduleMode: androidScheduleMode,
           matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
           payload: payload,
         );
