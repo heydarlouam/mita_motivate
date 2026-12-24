@@ -62,6 +62,9 @@ class MyApp extends StatelessWidget {
                 locator<SettingsProvider>().setUserScope(userId),
                 locator<NotificationsProvider>().setUserScope(userId),
               ]);
+              if (userId != null) {
+                await locator<CentralSyncService>().restoreIfNeeded();
+              }
             },
           ),
         ),
