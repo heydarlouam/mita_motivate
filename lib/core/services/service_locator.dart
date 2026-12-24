@@ -35,9 +35,9 @@ Future<void> setupLocator() async {
   final prefs = await SharedPreferences.getInstance();
   locator.registerLazySingleton<AppStorage>(() => SharedPrefsStorage(prefs));
 
-  // Drift/SQLite is the source of truth for activity and engagement history.
+  // Drift opens lazily on the first local query so database startup does not
+  // delay the first Flutter frame.
   locator.registerLazySingleton<MitaDatabase>(() => MitaDatabase());
-  await locator<MitaDatabase>().customSelect('SELECT 1').get();
 
   locator.registerLazySingleton<NotificationsLocalDataSource>(
     () => NotificationsLocalDataSource(locator<AppStorage>()),
@@ -69,8 +69,6 @@ Future<void> setupLocator() async {
       engagementRepository: locator<EngagementRepository>(),
     ),
   );
-  await locator<NotificationService>().ensureInitialized();
-
   locator.registerLazySingleton<CategoryDataSource>(() => CategoryDataSourceImpl());
   locator.registerLazySingleton<SubcategoryDataSource>(() => SubcategoryDataSourceImpl());
   locator.registerLazySingleton<QuoteDataSource>(() => QuoteDataSourceImpl());
