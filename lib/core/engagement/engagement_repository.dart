@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,11 @@ class EngagementRepository {
   Future<void> _writeQueue = Future<void>.value();
   Future<void>? _syncInFlight;
   Future<String>? _guestScopeFuture;
+  final StreamController<void> _changesController =
+      StreamController<void>.broadcast();
+
+  /// Emits after a local event is written or the central sync refreshes caches.
+  Stream<void> get changes => _changesController.stream;
 
   Future<String> currentOwnerScope() async {
     final userId = _client.auth.currentUser?.id;
@@ -100,6 +106,7 @@ class EngagementRepository {
       });
       _writeQueue = write.catchError((_) {});
       await write;
+      if (!_changesController.isClosed) _changesController.add(null);
 
     } catch (_) {
       // Event tracking must never block the originating user action.
@@ -157,6 +164,7 @@ class EngagementRepository {
     try {
       await future;
     } finally {
+      if (!_changesController.isClosed) _changesController.add(null);
       if (identical(_syncInFlight, future)) _syncInFlight = null;
     }
   }
