@@ -3,7 +3,6 @@ import "package:mita_motivate/features/motivation/data/models/activity_stats.dar
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/footprint_screen.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
-import "package:mita_motivate/core/sync/central_sync_service.dart";
 
 import "package:provider/provider.dart";
 import "package:shamsi_date/shamsi_date.dart";
@@ -14,10 +13,7 @@ import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 class GrowthJourneyScreen extends StatelessWidget {
   const GrowthJourneyScreen({super.key});
 
-  Future<void> _refresh(UserActivityProvider activity) async {
-    await locator<CentralSyncService>().syncForRefresh();
-    await activity.load();
-  }
+  Future<void> _refresh(UserActivityProvider activity) => activity.load();
 
   @override
   Widget build(BuildContext context) {
