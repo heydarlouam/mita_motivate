@@ -262,7 +262,7 @@ class EngagementRepository with WidgetsBindingObserver {
   };
 
   Future<String> _deviceId() async {
-    const key = 'engagement_device_id_v1';
+    const key = StorageKeys.engagementDeviceId;
     var value = _storage.getString(key);
     if (value == null || value.isEmpty) {
       value = _uuid.v4();
@@ -321,7 +321,9 @@ class EngagementRepository with WidgetsBindingObserver {
         for (final row in byId as List) {
           if (row is Map<String, dynamic>) {
             final key = row['legacy_key']?.toString() ?? row['id']?.toString();
+            final id = row['id']?.toString();
             if (key != null) catalog.putIfAbsent(key, () => row);
+            if (id != null) catalog.putIfAbsent(id, () => row);
           }
         }
       }
