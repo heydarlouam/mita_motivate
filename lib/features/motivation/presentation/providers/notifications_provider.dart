@@ -118,14 +118,28 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       debugPrint('[MITA_SYNC][NOTIFICATIONS] skipped: no authenticated user');
       return;
     }
-    final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
-    final pending = _storage.getBool(pendingKey) ?? false;
-    debugPrint(
-      '[MITA_SYNC][NOTIFICATIONS] local snapshot; pending=$pending, '
-      'configs=${configs.length}, rules=${rules.length}',
-    );
 
     try {
+      // The provider is created before AuthProvider finishes its asynchronous
+      // account-scope switch. Never sync the initial guest/empty in-memory
+      // snapshot: wait for initialization and force the authenticated scope.
+      await _initFuture;
+      await setUserScope(userId);
+      if (_client.auth.currentUser?.id != userId) {
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] aborted: account changed during local scope preparation');
+        return;
+      }
+
+      // Read the persisted account namespace, not a possibly stale provider list.
+      configs = _local.loadConfigs();
+      rules = _local.loadRules();
+      final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
+      final pending = _storage.getBool(pendingKey) ?? false;
+      debugPrint(
+        '[MITA_SYNC][NOTIFICATIONS] local snapshot ready; '
+        'pending=$pending, configs=${configs.length}, rules=${rules.length}',
+      );
+
       debugPrint('[MITA_SYNC][NOTIFICATIONS] loading cloud snapshot...');
       final remote = await _sync.load(userId);
       if (_client.auth.currentUser?.id != userId) {
