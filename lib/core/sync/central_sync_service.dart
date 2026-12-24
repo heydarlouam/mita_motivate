@@ -11,8 +11,8 @@ typedef GrowthSyncTask = Future<void> Function({required bool force});
 
 /// One orchestration point for all cross-device synchronization.
 ///
-/// Screens read from local stores. They call [syncForRefresh] only from an
-/// explicit pull-to-refresh gesture; account settings can call [syncNow].
+/// Screens read from local stores. Cloud synchronization is started only
+/// by the explicit Sync Now action on the Account screen.
 class CentralSyncService extends ChangeNotifier {
   CentralSyncService({
     required AppStorage storage,
@@ -35,7 +35,6 @@ class CentralSyncService extends ChangeNotifier {
 
   Future<void>? _inFlight;
   bool _inFlightForce = false;
-  Future<void>? _restoreInFlight;
   Future<void>? _notificationsInFlight;
   Future<void>? _favoritesInFlight;
   bool isSyncing = false;
@@ -67,34 +66,7 @@ class CentralSyncService extends ChangeNotifier {
   /// Explicit user action from the Account screen. Runs every sync domain.
   Future<void> syncNow() => _run(force: true);
 
-  /// First sign-in on a device restores the account snapshot once. Subsequent
-  /// app starts stay local-only unless the user refreshes or requests Sync Now.
-  Future<void> restoreIfNeeded() async {
-    final running = _restoreInFlight;
-    if (running != null) {
-      await running;
-      return;
-    }
-    final future = _restoreCurrentAccountIfNeeded();
-    _restoreInFlight = future;
-    try {
-      await future;
-    } finally {
-      if (identical(_restoreInFlight, future)) _restoreInFlight = null;
-    }
-  }
-
-  Future<void> _restoreCurrentAccountIfNeeded() async {
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    if (userId == null) return;
-    final key = 'central_sync_initial_restore_v1::$userId';
-    if (_storage.getBool(key) ?? false) return;
-    await syncNow();
-    if (lastError == null) await _storage.setBool(key, true);
-  }
-
-  /// Notification changes are synchronized immediately without forcing the
-  /// unrelated Growth/footprint backup ahead of its seven-day window.
+  /// Invoked only as part of the explicit profile synchronization.
   Future<void> syncNotificationsOnly() async {
     final running = _notificationsInFlight;
     if (running != null) {
