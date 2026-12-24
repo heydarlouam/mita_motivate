@@ -9,8 +9,21 @@ import 'package:mita_motivate/features/auth/presentation/providers/auth_provider
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
-class AccountScreen extends StatelessWidget {
+class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CentralSyncService>().refreshStatus();
+    });
+  }
 
   Future<void> _editName(BuildContext context, String currentName) async {
     final controller = TextEditingController(text: currentName);
