@@ -73,6 +73,7 @@ class CentralSyncService extends ChangeNotifier {
       rethrow;
     }
     await _refreshPendingCount();
+    notifyListeners();
   }
 
   Future<void> syncFavoritesOnly() async {
@@ -131,27 +132,31 @@ class CentralSyncService extends ChangeNotifier {
   }
 
   Future<void> _refreshPendingCount() async {
-    var count = 0;
-    final userId = Supabase.instance.client.auth.currentUser?.id;
-    final ownerScope = await _engagementRepository.currentOwnerScope();
-    final events = await _engagementRepository.loadLocalEvents(ownerScope: ownerScope);
-    count += events.where((event) => !event.synced).length;
+    try {
+      var count = 0;
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      final ownerScope = await _engagementRepository.currentOwnerScope();
+      final events = await _engagementRepository.loadLocalEvents(ownerScope: ownerScope);
+      count += events.where((event) => !event.synced).length;
 
-    if (userId != null) {
-      if (_storage.getBool('${StorageKeys.notificationsSyncPending}::user_$userId') ?? false) {
-        count++;
+      if (userId != null) {
+        if (_storage.getBool('${StorageKeys.notificationsSyncPending}::user_$userId') ?? false) {
+          count++;
+        }
+        if (_storage.getBool('${StorageKeys.dailyGoalSyncPending}::user_$userId') ?? false) {
+          count++;
+        }
+        final favoriteRaw = _storage.getString('favorites_pending_ops_v1::user_$userId');
+        if (favoriteRaw != null && favoriteRaw.isNotEmpty) {
+          try {
+            final decoded = jsonDecode(favoriteRaw);
+            if (decoded is List) count += decoded.length;
+          } catch (_) {}
+        }
       }
-      if (_storage.getBool('${StorageKeys.dailyGoalSyncPending}::user_$userId') ?? false) {
-        count++;
-      }
-      final favoriteRaw = _storage.getString('favorites_pending_ops_v1::user_$userId');
-      if (favoriteRaw != null && favoriteRaw.isNotEmpty) {
-        try {
-          final decoded = jsonDecode(favoriteRaw);
-          if (decoded is List) count += decoded.length;
-        } catch (_) {}
-      }
+      pendingChangesCount = count;
+    } catch (_) {
+      // Status counters must never block synchronization or local UI.
     }
-    pendingChangesCount = count;
   }
 }
