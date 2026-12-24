@@ -42,6 +42,44 @@ void main() {
     );
   });
 
+  test('keeps in-app opens and notification opens in separate counters', () {
+    final events = [
+      EngagementEvent(
+        id: 'pending-app-open',
+        itemId: 'item-1',
+        eventType: 'item_opened',
+        source: 'app',
+        ownerScope: 'user:test',
+        occurredAt: DateTime(2026, 12, 24),
+      ),
+      EngagementEvent(
+        id: 'pending-notification-open',
+        itemId: 'item-1',
+        eventType: 'notification_opened',
+        source: 'notification',
+        ownerScope: 'user:test',
+        occurredAt: DateTime(2026, 12, 24),
+      ),
+    ];
+
+    expect(
+      FootprintCountCalculator.total(
+        cloudCount: 10,
+        localEvents: events,
+        eventType: 'item_opened',
+      ),
+      11,
+    );
+    expect(
+      FootprintCountCalculator.total(
+        cloudCount: 20,
+        localEvents: events,
+        eventType: 'notification_opened',
+      ),
+      21,
+    );
+  });
+
   test('does not add local events of another interaction type', () {
     final events = [
       EngagementEvent(
