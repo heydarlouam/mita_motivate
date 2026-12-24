@@ -61,7 +61,9 @@ void main() {
     test('keeps valid rows when one persisted row is malformed', () {
       const raw = '[{"id":"valid","name":"Morning","hour":9,"minute":0,'
           '"repeat":"daily","weekdays":[],"enabled":true},'
-          '{"id":7,"name":"broken","hour":"bad"}]';
+          '{"id":7,"name":"broken","hour":"bad"},'
+          '{"id":"unknown-repeat","name":"broken","hour":9,"minute":0,'
+          '"repeat":"monthly","weekdays":[],"enabled":true}]';
 
       final result = decodeList<NotificationConfig>(
         raw,
