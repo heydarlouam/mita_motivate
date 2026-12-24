@@ -22,6 +22,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   String? _error;
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _items = const {};
+  Map<String, dynamic>? _cloudReport;
   int _days = 30;
 
   @override
@@ -33,7 +34,9 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   Future<void> _load() async {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
-      final events = await locator<EngagementRepository>().loadEventsForCurrentUser();
+      final engagement = locator<EngagementRepository>();
+      final events = await engagement.loadEventsForCurrentUser();
+      final cloudReport = await engagement.loadCachedCloudReport();
       final motivation = locator<MotivationProvider>();
       final items = <ItemEntity>[
         ...motivation.cachedItems,
@@ -43,6 +46,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       setState(() {
         _events = events;
         _items = {for (final item in items) item.id: item};
+        _cloudReport = cloudReport;
         _loading = false;
       });
     } catch (_) {
@@ -64,8 +68,12 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final recent = _events.where((event) =>
       !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)
     ).toList();
-    int count(String key, String eventType) =>
-        recent.where((event) => event.eventType == eventType).length;
+    final totals = Map<String, dynamic>.from(_cloudReport?['totals'] as Map? ?? const {});
+    final pendingRecent = recent.where((event) => !event.synced).toList(growable: false);
+    int count(String key, String eventType) => _cloudReport != null
+        ? ((totals[key] as num?)?.toInt() ?? 0) +
+            pendingRecent.where((event) => event.eventType == eventType).length
+        : recent.where((event) => event.eventType == eventType).length;
     final itemOpened = count('item_opened_count', 'item_opened');
     final itemViewed = count('item_viewed_count', 'item_viewed');
     final itemCompleted = count('item_completed_count', 'item_completed');
@@ -75,16 +83,45 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final notificationOpened = count('notification_opened_count', 'notification_opened');
     final notificationDismissed = count('notification_dismissed_count', 'notification_dismissed');
     final notificationRead = count('notification_marked_read_count', 'notification_marked_read');
-    final uniqueItems = recent.map((event) => event.itemId).toSet().length;
+    final uniqueItems = _cloudReport == null
+        ? recent.map((event) => event.itemId).toSet().length
+        : {
+            ...((_cloudReport?['items'] as List? ?? const [])
+                .whereType<Map>()
+                .map((item) => item['item_key']?.toString())
+                .whereType<String>()),
+            ...pendingRecent.map((event) => event.itemId),
+          }.length;
     final categoryCounts = <String, int>{};
-    for (final event in recent) {
-      final item = _items[event.itemId];
-      final topicId = event.metadata['subcategory_id']?.toString() ??
-          item?.subcategoryId ??
-          event.metadata['category_id']?.toString() ??
-          item?.categoryId;
-      if (topicId != null && topicId.isNotEmpty) {
-        categoryCounts.update(topicId, (value) => value + 1, ifAbsent: () => 1);
+    if (_cloudReport != null) {
+      for (final topic in (_cloudReport?['topics'] as List? ?? const [])) {
+        if (topic is Map) {
+          final label = topic['title']?.toString() ?? topic['topic_id']?.toString();
+          if (label != null) {
+            categoryCounts[label] = (topic['interaction_count'] as num?)?.toInt() ?? 0;
+          }
+        }
+      }
+      for (final event in pendingRecent) {
+        final item = _items[event.itemId];
+        final topicId = event.metadata['subcategory_id']?.toString() ??
+            item?.subcategoryId ??
+            event.metadata['category_id']?.toString() ??
+            item?.categoryId;
+        if (topicId != null) {
+          categoryCounts.update(topicId, (value) => value + 1, ifAbsent: () => 1);
+        }
+      }
+    } else {
+      for (final event in recent) {
+        final item = _items[event.itemId];
+        final topicId = event.metadata['subcategory_id']?.toString() ??
+            item?.subcategoryId ??
+            event.metadata['category_id']?.toString() ??
+            item?.categoryId;
+        if (topicId != null) {
+          categoryCounts.update(topicId, (value) => value + 1, ifAbsent: () => 1);
+        }
       }
     }
     final topCategories = categoryCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
@@ -174,13 +211,43 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final bucketDays = (_days / buckets).ceil();
     final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: _days - 1));
     final counts = List<int>.filled(buckets, 0);
-    for (final event in events) {
-      final local = event.occurredAt.toLocal();
-      final date = DateTime(local.year, local.month, local.day);
-      final dayIndex = date.difference(start).inDays;
-      final bucketIndex = dayIndex ~/ bucketDays;
-      if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets) {
-        counts[bucketIndex]++;
+    if (_cloudReport != null) {
+      const columns = [
+        'item_opened_count', 'item_viewed_count', 'item_completed_count',
+        'item_favorited_count', 'item_unfavorited_count',
+        'notification_scheduled_count', 'notification_opened_count',
+        'notification_dismissed_count', 'notification_marked_read_count',
+      ];
+      for (final row in (_cloudReport?['daily'] as List? ?? const [])) {
+        if (row is! Map) continue;
+        final parsed = DateTime.tryParse(row['activity_date']?.toString() ?? '');
+        if (parsed == null) continue;
+        final date = DateTime(parsed.year, parsed.month, parsed.day);
+        final dayIndex = date.difference(start).inDays;
+        final bucketIndex = dayIndex ~/ bucketDays;
+        if (dayIndex < 0 || dayIndex >= _days || bucketIndex < 0 || bucketIndex >= buckets) continue;
+        final total = columns.fold<int>(0, (sum, key) =>
+          sum + ((row[key] as num?)?.toInt() ?? 0));
+        counts[bucketIndex] += total;
+      }
+      for (final event in events.where((event) => !event.synced)) {
+        final local = event.occurredAt.toLocal();
+        final date = DateTime(local.year, local.month, local.day);
+        final dayIndex = date.difference(start).inDays;
+        final bucketIndex = dayIndex ~/ bucketDays;
+        if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets) {
+          counts[bucketIndex]++;
+        }
+      }
+    } else {
+      for (final event in events) {
+        final local = event.occurredAt.toLocal();
+        final date = DateTime(local.year, local.month, local.day);
+        final dayIndex = date.difference(start).inDays;
+        final bucketIndex = dayIndex ~/ bucketDays;
+        if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets) {
+          counts[bucketIndex]++;
+        }
       }
     }
     final maxValue = values.fold<int>(0, (a, b) => a > b ? a : b);
