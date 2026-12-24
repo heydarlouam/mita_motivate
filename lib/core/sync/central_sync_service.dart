@@ -162,6 +162,7 @@ class CentralSyncService extends ChangeNotifier {
 
     var failed = false;
     final failedDomains = <String>[];
+    final failureDetails = <String>[];
     Future<void> runTask(String domain, Future<void> Function()? task) async {
       if (task == null) {
         debugPrint('[MITA_SYNC][$domain] skipped: no sync handler registered');
@@ -175,6 +176,7 @@ class CentralSyncService extends ChangeNotifier {
       } catch (error, stackTrace) {
         failed = true;
         failedDomains.add(domain);
+        failureDetails.add('$domain: $error');
         debugPrint('[MITA_SYNC][$domain] FAILED durationMs=${stopwatch.elapsedMilliseconds}; error=$error');
         debugPrintStack(stackTrace: stackTrace);
       }
@@ -192,7 +194,7 @@ class CentralSyncService extends ChangeNotifier {
       }
 
       if (failed) {
-        lastError = 'همگام‌سازی این بخش‌ها ناموفق بود: ${failedDomains.join('، ')}. جزئیات در لاگ MITA_SYNC ثبت شده است.';
+        lastError = 'همگام‌سازی ناموفق بود: ${failureDetails.join(' | ')}';
         debugPrint('[MITA_SYNC][CENTRAL] finished with failures: ${failedDomains.join(', ')}');
       } else {
         final now = DateTime.now();
