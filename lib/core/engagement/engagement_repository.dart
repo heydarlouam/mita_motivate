@@ -177,6 +177,10 @@ class EngagementRepository with WidgetsBindingObserver {
       await _migrateGuestEvents(userId);
       if (_client.auth.currentUser?.id != userId) return;
 
+      // Re-read a seven-day overlap so events committed by another device
+      // during the previous sync window cannot fall between checkpoints.
+      final overlapStart = lastSync?.subtract(_syncInterval);
+
       // Restore remote events from other devices. A new device has no
       // checkpoint and receives the latest retained history.
       dynamic remoteQuery = _client
@@ -186,10 +190,10 @@ class EngagementRepository with WidgetsBindingObserver {
             'occurred_at, created_at, metadata, content_items(legacy_key)',
           )
           .eq('user_id', userId);
-      if (lastSync != null) {
+      if (overlapStart != null) {
         remoteQuery = remoteQuery.gte(
           'created_at',
-          lastSync.toIso8601String(),
+          overlapStart.toIso8601String(),
         );
       }
       final remoteRows = await remoteQuery
@@ -299,7 +303,6 @@ class EngagementRepository with WidgetsBindingObserver {
       // Persist the server's historical aggregates locally. The event journal
       // does not contain every legacy action, so these snapshots prevent
       // older progress and footprint history from disappearing.
-      final overlapStart = lastSync?.subtract(_syncInterval);
       dynamic progressQuery = _client
           .from('daily_progress')
           .select('progress_date, activity_type, count, metadata, updated_at')
