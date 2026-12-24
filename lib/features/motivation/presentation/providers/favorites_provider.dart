@@ -206,7 +206,6 @@ class FavoritesProvider extends ChangeNotifier {
       }
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _queueFavoriteOperation(user.id, item.id, nextFavorite);
-      unawaited(locator<CentralSyncService>().syncFavoritesOnly());
       await locator<EngagementRepository>().record(
         itemId: item.id,
         eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
@@ -244,7 +243,6 @@ class FavoritesProvider extends ChangeNotifier {
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       if (wasFavorite) {
         await _queueFavoriteOperation(user.id, itemId, false);
-        unawaited(locator<CentralSyncService>().syncFavoritesOnly());
       }
       if (wasFavorite) {
         await locator<EngagementRepository>().record(
@@ -276,7 +274,6 @@ class FavoritesProvider extends ChangeNotifier {
         _ids.clear();
         _cache.clear();
         await _storage.setStringList(_favoritesCacheKey(user.id), const []);
-        unawaited(locator<CentralSyncService>().syncFavoritesOnly());
       }
       if (user == null) {
         _ids.clear();
