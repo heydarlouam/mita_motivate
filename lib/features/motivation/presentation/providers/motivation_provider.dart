@@ -103,7 +103,9 @@ class MotivationProvider extends ChangeNotifier {
     _itemCache[it.id] = it;
   }
   Future<void> refreshHomeData() async {
-    // Pull-to-refresh clears every lazy catalog cache and reloads categories only.
+    // Pull-to-refresh invalidates every catalog layer (including lazy
+    // subcategory/item caches) and reloads the home metadata. Detail screens
+    // fetch their subcategories/items afresh when opened again.
     _itemCache.clear();
     _recommendationRequestId++;
     isLoadingRecommendations = false;
