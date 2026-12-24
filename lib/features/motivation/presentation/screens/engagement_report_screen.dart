@@ -72,7 +72,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final start = now.subtract(Duration(days: _days));
     final recent = _events.where((event) => !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)).toList();
     final totals = Map<String, dynamic>.from(_cloudReport?['totals'] as Map? ?? const {});
     int count(String key, String eventType) => _cloudReport != null
