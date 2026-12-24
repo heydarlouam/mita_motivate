@@ -177,7 +177,43 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         'activity_date': activityDate,
       },
     );
+    await locator<EngagementRepository>().record(
+      itemId: item.id,
+      eventType: 'item_viewed',
+      source: 'app',
+      metadata: {
+        'item_title': item.title,
+        'category_id': item.categoryId,
+        'subcategory_id': item.subcategoryId,
+        'content_type': contentType,
+        'activity_date': activityDate,
+      },
+    );
 
+    await _loadLocalActivity();
+    notifyListeners();
+  }
+
+
+  Future<void> recordContentCompleted(ItemEntity item) async {
+    final contentType = switch (item) {
+      QuoteItemModel _ => 'quote',
+      MusicItemModel _ => 'audio',
+      MantraItemModel _ => 'mantra',
+      _ => 'content',
+    };
+    await locator<EngagementRepository>().record(
+      itemId: item.id,
+      eventType: 'item_completed',
+      source: 'app',
+      metadata: {
+        'item_title': item.title,
+        'category_id': item.categoryId,
+        'subcategory_id': item.subcategoryId,
+        'content_type': contentType,
+        'activity_date': ActivityStats.dateKey(DateTime.now()),
+      },
+    );
     await _loadLocalActivity();
     notifyListeners();
   }
