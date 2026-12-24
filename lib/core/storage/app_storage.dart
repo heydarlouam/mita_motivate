@@ -28,6 +28,7 @@ class StorageKeys {
   // Local-first engagement journal
   static const engagementGuestId = "engagement_guest_id_v1";
   static const engagementEvents = "engagement_events_v1";
+  static const engagementDeviceId = "engagement_device_id_v1";
 
   // Settings
   static const themeMode = "settings_theme_mode_v1"; // system/light/dark
