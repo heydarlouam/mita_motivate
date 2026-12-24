@@ -166,17 +166,16 @@ class CentralSyncService extends ChangeNotifier {
       return;
     }
 
-    final future = _execute(force: force);
-    _inFlight = future;
-    _inFlightForce = force;
-    try {
-      await future;
-    } finally {
-      if (identical(_inFlight, future)) {
+    late final Future<void> tracked;
+    tracked = _execute(force: force).whenComplete(() {
+      if (identical(_inFlight, tracked)) {
         _inFlight = null;
         _inFlightForce = false;
       }
-    }
+    });
+    _inFlight = tracked;
+    _inFlightForce = force;
+    await tracked;
   }
 
   Future<void> _execute({required bool force}) async {
