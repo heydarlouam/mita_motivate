@@ -1,0 +1,112 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/storage/app_storage.dart';
+import 'package:mita_motivate/core/services/service_locator.dart';
+
+typedef SyncTask = Future<void> Function();
+typedef GrowthSyncTask = Future<void> Function({required bool force});
+
+/// One orchestration point for all cross-device synchronization.
+///
+/// Screens read from local stores. They call [syncForRefresh] only from an
+/// explicit pull-to-refresh gesture; account settings can call [syncNow].
+class CentralSyncService extends ChangeNotifier {
+  CentralSyncService({
+    required AppStorage storage,
+    required EngagementRepository engagementRepository,
+  })  : _storage = storage,
+        _engagementRepository = engagementRepository {
+    final raw = _storage.getString(_lastSuccessKey);
+    lastSuccessfulSync = DateTime.tryParse(raw ?? '')?.toLocal();
+  }
+
+  static const String _lastSuccessKey = 'central_sync_last_success_v1';
+
+  final AppStorage _storage;
+  final EngagementRepository _engagementRepository;
+
+  SyncTask? _notificationsSync;
+  SyncTask? _favoritesSync;
+  GrowthSyncTask? _growthSync;
+
+  Future<void>? _inFlight;
+  bool isSyncing = false;
+  DateTime? lastSuccessfulSync;
+  String? lastError;
+
+  void registerNotificationsSync(SyncTask task) {
+    _notificationsSync = task;
+  }
+
+  void registerFavoritesSync(SyncTask task) {
+    _favoritesSync = task;
+  }
+
+  void registerGrowthSync(GrowthSyncTask task) {
+    _growthSync = task;
+  }
+
+  /// Smart sync for page refresh: notification/favorite changes are checked
+  /// every time; Growth and footprint backup remain seven-day gated.
+  Future<void> syncForRefresh() => _run(force: false);
+
+  /// Explicit user action from the Account screen. Runs every sync domain.
+  Future<void> syncNow() => _run(force: true);
+
+  /// Notification changes are synchronized immediately without forcing the
+  /// unrelated Growth/footprint backup ahead of its seven-day window.
+  Future<void> syncNotificationsOnly() async {
+    final task = _notificationsSync;
+    if (task == null) return;
+    try {
+      await task();
+    } catch (error) {
+      lastError = 'همگام‌سازی اعلان‌ها انجام نشد.';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> _run({required bool force}) async {
+    final running = _inFlight;
+    if (running != null) {
+      await running;
+      return;
+    }
+
+    final future = _execute(force: force);
+    _inFlight = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlight, future)) _inFlight = null;
+    }
+  }
+
+  Future<void> _execute({required bool force}) async {
+    isSyncing = true;
+    lastError = null;
+    notifyListeners();
+
+    try {
+      await _notificationsSync?.call();
+      await _favoritesSync?.call();
+      if (_growthSync != null) {
+        await _growthSync!(force: force);
+      } else {
+        await _engagementRepository.syncPendingForCurrentUser(force: force);
+      }
+
+      final now = DateTime.now();
+      lastSuccessfulSync = now;
+      await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
+    } catch (error) {
+      lastError = 'همگام‌سازی کامل نشد؛ اطلاعات محلی حفظ شده‌اند و می‌توان دوباره تلاش کرد.';
+    } finally {
+      isSyncing = false;
+      notifyListeners();
+    }
+  }
+}
