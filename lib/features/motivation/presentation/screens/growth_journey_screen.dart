@@ -12,6 +12,11 @@ import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 class GrowthJourneyScreen extends StatelessWidget {
   const GrowthJourneyScreen({super.key});
 
+  Future<void> _refresh(UserActivityProvider activity) async {
+    await locator<CentralSyncService>().syncForRefresh();
+    await activity.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final activity = context.watch<UserActivityProvider>();
@@ -50,7 +55,7 @@ class GrowthJourneyScreen extends StatelessWidget {
         body: activity.isLoading && activity.dailyProgress.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
-                onRefresh: activity.load,
+                onRefresh: () => _refresh(activity),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
