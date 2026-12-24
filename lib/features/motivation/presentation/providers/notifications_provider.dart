@@ -243,14 +243,15 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   // Resolve all published catalog items so a notification can manage its
   // complete audience, including items not currently loaded in the UI cache.
   Future<List<ItemEntity>> getAllNotificationItems() async {
-    // Load catalog groups concurrently. Reminder management only needs text
-    // and metadata, not short-lived signed URLs for private audio files.
-    final groups = await Future.wait<List<ItemEntity>>([
-      _quoteRepo.getAllQuotes(),
-      _musicRepo.getMusicForRecommendations(),
-      _mantraRepo.getAllMantras(),
-    ]);
-    return groups.expand((group) => group).toList(growable: false);
+    // The reminder screen reads the already-loaded catalog snapshot only.
+    // Opening notification settings must never trigger catalog network reads.
+    final motivation = _mp;
+    if (motivation == null) return const <ItemEntity>[];
+    final byId = <String, ItemEntity>{
+      for (final item in motivation.cachedItems) item.id: item,
+      for (final item in motivation.recommendationItems) item.id: item,
+    };
+    return byId.values.toList(growable: false);
   }
 
   bool isItemScheduledWith(String itemId, String configId) {
