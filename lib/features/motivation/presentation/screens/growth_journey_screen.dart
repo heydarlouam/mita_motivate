@@ -67,7 +67,6 @@ class GrowthJourneyScreen extends StatelessWidget {
                       delay: const Duration(milliseconds: 180),
                       child: _ChallengeSection(
                       rows: activity.dailyProgress,
-                      playbackRows: activity.playbackHistory,
                       todayCount: stats.todayCount,
                       activeDaysLast7: stats.activeDaysLast7,
                     )),
@@ -427,13 +426,11 @@ class _GrowthCalendarState extends State<_GrowthCalendar> {
 class _ChallengeSection extends StatelessWidget {
   const _ChallengeSection({
     required this.rows,
-    required this.playbackRows,
     required this.todayCount,
     required this.activeDaysLast7,
   });
 
   final List<Map<String, dynamic>> rows;
-  final List<Map<String, dynamic>> playbackRows;
   final int todayCount;
   final int activeDaysLast7;
 
@@ -442,14 +439,6 @@ class _ChallengeSection extends StatelessWidget {
     final today = ActivityStats.dateKey(DateTime.now());
     final todayRows = rows.where((row) => row["progress_date"]?.toString() == today && ((row["count"] as num?)?.toInt() ?? 0) > 0).toList();
     final todayTypes = todayRows.map((row) => row["activity_type"]?.toString()).whereType<String>().toSet().length;
-    final completedAudioToday = playbackRows.any((row) {
-      if (row["completed"] != true) return false;
-      final raw = row["last_played_at"]?.toString();
-      if (raw == null) return false;
-      final date = DateTime.tryParse(raw)?.toLocal();
-      return date != null && ActivityStats.dateKey(date) == today;
-    });
-
     return _SectionCard(
       title: "چالش‌های من",
       subtitle: "قدم‌های کوچک و قابل انجام برای امروز و این هفته",
@@ -458,8 +447,6 @@ class _ChallengeSection extends StatelessWidget {
           _ChallengeTile(title: "سه قدم کوچک", description: "امروز سه محتوا را مرور کن", value: todayCount, target: 3, reward: "روزانه"),
           const SizedBox(height: 10),
           _ChallengeTile(title: "ذهن کنجکاو", description: "دو نوع محتوای متفاوت را تجربه کن", value: todayTypes, target: 2, reward: "روزانه"),
-          const SizedBox(height: 10),
-          _ChallengeTile(title: "لحظه‌ای برای شنیدن", description: "یک فایل صوتی را کامل گوش کن", value: completedAudioToday ? 1 : 0, target: 1, reward: "روزانه"),
           const SizedBox(height: 10),
           _ChallengeTile(title: "استمرار هفتگی", description: "در چهار روز از این هفته فعال باش", value: activeDaysLast7, target: 4, reward: "هفتگی"),
         ],
