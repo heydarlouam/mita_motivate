@@ -52,7 +52,8 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       await engagement.syncPendingForCurrentUser();
       final events = await engagement.loadEventsForCurrentUser();
       Map<String, Map<String, dynamic>> cloudSummaries = {};
-      try { cloudSummaries = await engagement.loadCloudItemSummaries(); } catch (_) {}
+      var cloudSummaryLoaded = false;
+      try { cloudSummaries = await engagement.loadCloudItemSummaries(); cloudSummaryLoaded = true; } catch (_) {}
       const counterByEvent = <String, String>{
         'item_opened': 'item_opened_count',
         'item_viewed': 'item_viewed_count',
@@ -64,7 +65,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
         'notification_dismissed': 'notification_dismissed_count',
         'notification_marked_read': 'notification_marked_read_count',
       };
-      for (final event in events.where((event) => !event.synced)) {
+      if (cloudSummaryLoaded) for (final event in events.where((event) => !event.synced)) {
         final column = counterByEvent[event.eventType];
         if (column == null) continue;
         final summary = cloudSummaries.putIfAbsent(event.itemId, () => {
