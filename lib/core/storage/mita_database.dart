@@ -317,6 +317,34 @@ class MitaDatabase extends GeneratedDatabase {
         );
   }
 
+
+  Future<void> commitEngagementSnapshot({
+    required String snapshotKey,
+    required String snapshotJson,
+    required Iterable<String> eventIds,
+  }) async {
+    final ids = eventIds.toList(growable: false);
+    await transaction(() async {
+      await customStatement(
+        '''
+        INSERT INTO sync_metadata(key, value, updated_at)
+        VALUES (?, ?, ?)
+        ON CONFLICT(key) DO UPDATE SET
+          value = excluded.value,
+          updated_at = excluded.updated_at
+        ''',
+        [snapshotKey, snapshotJson, DateTime.now().toUtc().toIso8601String()],
+      );
+      if (ids.isNotEmpty) {
+        final placeholders = List.filled(ids.length, '?').join(', ');
+        await customStatement(
+          'UPDATE activity_events SET synced = 1 WHERE id IN ($placeholders)',
+          ids,
+        );
+      }
+    });
+  }
+
   Future<String?> readSyncValue(String key) async {
     final rows = await customSelect(
       'SELECT key, value FROM sync_metadata',
