@@ -27,8 +27,9 @@ class PermissionStatusBanner extends StatefulWidget {
 class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     with WidgetsBindingObserver {
   bool? _notificationsGranted;
+  bool? _exactAlarmGranted;
   bool? _batteryExempt;
-  bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _showAndroidPermissions => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void initState() {
@@ -52,12 +53,14 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     final service = context.read<NotificationService>();
     final values = await Future.wait([
       service.isPermissionGranted(),
-      if (_showBattery) service.isBatteryOptimizationExempt(),
+      if (_showAndroidPermissions) service.canScheduleExactAlarms(),
+      if (_showAndroidPermissions) service.isBatteryOptimizationExempt(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
-      _batteryExempt = _showBattery ? values[1] : true;
+      _exactAlarmGranted = _showAndroidPermissions ? values[1] : true;
+      _batteryExempt = _showAndroidPermissions ? values[2] : true;
     });
   }
 
@@ -69,21 +72,27 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
   @override
   Widget build(BuildContext context) {
     if (_notificationsGranted == null ||
-        (_showBattery && _batteryExempt == null)) {
+        (_showAndroidPermissions &&
+            (_exactAlarmGranted == null || _batteryExempt == null))) {
       return const SizedBox.shrink();
     }
     final notificationsOn = _notificationsGranted!;
+    final exactOn = _exactAlarmGranted ?? true;
     final batteryOn = _batteryExempt ?? true;
-    if (notificationsOn && batteryOn) return const SizedBox.shrink();
+    if (notificationsOn && exactOn && batteryOn) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final accent = theme.extension<NeumorphicThemeData>()?.accent ?? theme.colorScheme.primary;
     final title = !notificationsOn
         ? "اعلان‌ها غیرفعال‌اند"
-        : "وضعیت باتری نیاز به بررسی دارد";
+        : !exactOn
+            ? "زمان‌بندی دقیق فعال نیست"
+            : "وضعیت باتری نیاز به بررسی دارد";
     final subtitle = !notificationsOn
         ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
-        : "برای کاهش احتمال تأخیر یادآوری‌ها، دسترسی باتری را بررسی کن.";
+        : !exactOn
+            ? "برای اجرای یادآورها نزدیک‌تر به ساعت انتخابی، دسترسی هشدار دقیق را فعال کن."
+            : "برای کاهش احتمال تأخیر یادآوری‌ها، تنظیمات باتری را بررسی کن.";
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -110,7 +119,10 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
                   runSpacing: 3,
                   children: [
                     _PermissionMiniStatus(label: "اعلان", enabled: notificationsOn),
-                    if (_showBattery) _PermissionMiniStatus(label: "باتری", enabled: batteryOn),
+                    if (_showAndroidPermissions) ...[
+                      _PermissionMiniStatus(label: "هشدار دقیق", enabled: exactOn),
+                      _PermissionMiniStatus(label: "باتری", enabled: batteryOn),
+                    ],
                   ],
                 ),
               ],
@@ -152,10 +164,12 @@ class _PermissionManagerSheet extends StatefulWidget {
 class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     with WidgetsBindingObserver {
   bool? _notificationsGranted;
+  bool? _exactAlarmGranted;
   bool? _batteryExempt;
   bool _workingNotifications = false;
+  bool _workingExactAlarm = false;
   bool _workingBattery = false;
-  bool get _showBattery => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _showAndroidPermissions => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void initState() {
@@ -186,12 +200,14 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     final service = context.read<NotificationService>();
     final values = await Future.wait([
       service.isPermissionGranted(),
-      if (_showBattery) service.isBatteryOptimizationExempt(),
+      if (_showAndroidPermissions) service.canScheduleExactAlarms(),
+      if (_showAndroidPermissions) service.isBatteryOptimizationExempt(),
     ]);
     if (!mounted) return;
     setState(() {
       _notificationsGranted = values[0];
-      _batteryExempt = _showBattery ? values[1] : true;
+      _exactAlarmGranted = _showAndroidPermissions ? values[1] : true;
+      _batteryExempt = _showAndroidPermissions ? values[2] : true;
     });
   }
 
@@ -221,6 +237,22 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     }
   }
 
+  Future<void> _enableExactAlarm() async {
+    if (_workingExactAlarm) return;
+    setState(() => _workingExactAlarm = true);
+    try {
+      await context.read<NotificationService>().requestExactAlarmPermission();
+      // Android opens Settings and returns before the user makes a choice.
+      // didChangeAppLifecycleState refreshes the authoritative OS status.
+      await _refresh();
+    } finally {
+      if (mounted) {
+        setState(() => _workingExactAlarm = false);
+        await _refresh();
+      }
+    }
+  }
+
   Future<void> _enableBattery() async {
     if (_workingBattery) return;
     setState(() => _workingBattery = true);
@@ -238,6 +270,7 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final notificationsOn = _notificationsGranted ?? false;
+    final exactOn = _exactAlarmGranted ?? false;
     final batteryOn = _batteryExempt ?? false;
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -273,7 +306,24 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                   await context.read<NotificationService>().openNotificationSettings();
                 },
               ),
-              if (_showBattery) ...[
+              if (_showAndroidPermissions) ...[
+                const SizedBox(height: 12),
+                _PermissionRow(
+                  icon: Icons.alarm_on_outlined,
+                  title: "هشدارها و یادآورهای دقیق",
+                  description: exactOn
+                      ? "دسترسی زمان‌بندی دقیق فعال است؛ یادآورها با حالت دقیق ثبت می‌شوند."
+                      : "این دسترسی به Mita اجازه می‌دهد یادآورها را نزدیک‌تر به زمان انتخابی اجرا کند. بدون آن، یادآورها با زمان‌بندی تقریبی ادامه پیدا می‌کنند.",
+                  enabled: exactOn,
+                  busy: _workingExactAlarm || _exactAlarmGranted == null,
+                  actionLabel: "فعال‌سازی زمان‌بندی دقیق",
+                  onPressed: _enableExactAlarm,
+                  showSettingsAction: !exactOn,
+                  settingsLabel: "باز کردن تنظیمات هشدار دقیق",
+                  onSettingsPressed: () async {
+                    await context.read<NotificationService>().requestExactAlarmPermission();
+                  },
+                ),
                 const SizedBox(height: 12),
                 _PermissionRow(
                   icon: Icons.battery_saver_outlined,
@@ -294,8 +344,8 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
                 ),
               ],
               const SizedBox(height: 14),
-              if (notificationsOn && batteryOn)
-                const Text("وضعیت دسترسی‌های یادآوری مناسب است.", textAlign: TextAlign.center),
+              if (notificationsOn && exactOn)
+                const Text("اعلان‌ها و زمان‌بندی دقیق فعال‌اند. دسترسی باتری همچنان اختیاری است.", textAlign: TextAlign.center),
               TextButton(onPressed: () => Navigator.pop(context), child: const Text("بستن")),
             ],
           ),
