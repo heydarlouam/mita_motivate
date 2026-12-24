@@ -198,7 +198,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         final itemText = await resolveNotificationItemText(
           cachedItem: _mp?.getItemById(itemId),
           loadQuote: () => _quoteRepo.getQuoteById(itemId),
-          loadMusic: () => _musicRepo.getMusicById(itemId),
+          loadMusic: () => _musicRepo.getMusicByIdForNotification(itemId),
           loadMantra: () => _mantraRepo.getMantraById(itemId),
         );
         debugPrint(
@@ -243,11 +243,14 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   // Resolve all published catalog items so a notification can manage its
   // complete audience, including items not currently loaded in the UI cache.
   Future<List<ItemEntity>> getAllNotificationItems() async {
-    final items = <ItemEntity>[];
-    items.addAll(await _quoteRepo.getAllQuotes());
-    items.addAll(await _musicRepo.getAllMusic());
-    items.addAll(await _mantraRepo.getAllMantras());
-    return items;
+    // Load catalog groups concurrently. Reminder management only needs text
+    // and metadata, not short-lived signed URLs for private audio files.
+    final groups = await Future.wait<List<ItemEntity>>([
+      _quoteRepo.getAllQuotes(),
+      _musicRepo.getMusicForRecommendations(),
+      _mantraRepo.getAllMantras(),
+    ]);
+    return groups.expand((group) => group).toList(growable: false);
   }
 
   bool isItemScheduledWith(String itemId, String configId) {
