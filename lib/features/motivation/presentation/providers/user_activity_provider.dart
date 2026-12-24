@@ -400,6 +400,9 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       jsonEncode(accountValues),
     );
     await _storage.remove(_playbackLocalKey(null));
+    // Remove obsolete cloud-sync retry markers from older app versions.
+    await _storage.remove('activity_playback_sync_pending_v1::user_$userId');
+    await _storage.remove('activity_playback_pending_items_v1::user_$userId');
   }
 
   List<Map<String, dynamic>> _localPlaybackHistory(String? userId) {
