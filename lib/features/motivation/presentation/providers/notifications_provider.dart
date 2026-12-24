@@ -190,7 +190,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
     await _storage.setBool(pendingKey, true);
     // Cloud synchronization is deferred until the user presses Sync Now
-    // on the Account screen. Keep this pending marker for that central run.
+    // on the Settings & Personalization screen. Keep this marker for Central Sync.
   }
 
   @override
@@ -198,7 +198,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     unawaited(() async {
       // Returning from Android Settings only rebuilds local OS schedules.
-      // Cloud synchronization is reserved for the Account screen's Sync Now action.
+      // Cloud synchronization is reserved for the Settings & Personalization screen's Sync Now action.
       // Also handle guest users: exact-alarm access may have just been granted
       // in Android Settings, so rebuild the schedules on returning to Mita.
       await _reschedule();
@@ -390,6 +390,11 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     required String itemId,
     required String configId,
   }) async {
+    final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
+    final wasEnabled = idx >= 0 && rules[idx].enabled;
+    final nextEnabled = !wasEnabled;
+    if (nextEnabled && !await _notif.isPermissionGranted()) return;
+
     await _markNotificationsPending();
     final cachedItem = _mp?.getItemById(itemId);
     if (cachedItem != null) {
@@ -399,10 +404,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         body: cachedItem.content,
       );
     }
-    final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
-    final wasEnabled = idx >= 0 && rules[idx].enabled;
-    final nextEnabled = !wasEnabled;
-    if (nextEnabled && !await _notif.isPermissionGranted()) return;
 
     if (idx >= 0) {
       rules = [
