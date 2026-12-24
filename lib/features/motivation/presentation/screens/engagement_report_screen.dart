@@ -38,7 +38,8 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       final engagement = locator<EngagementRepository>();
       await engagement.syncPendingForCurrentUser();
       final events = await engagement.loadEventsForCurrentUser();
-      final cloudReport = await engagement.loadCloudReport(days: _days);
+      Map<String, dynamic>? cloudReport;
+      try { cloudReport = await engagement.loadCloudReport(days: _days); } catch (_) {}
       final items = <ItemEntity>[];
       // Keep the personal report available from the local event journal
       // even when the catalog endpoint is temporarily offline.
