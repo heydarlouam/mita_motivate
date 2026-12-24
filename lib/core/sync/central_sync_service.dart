@@ -76,7 +76,6 @@ class CentralSyncService extends ChangeNotifier {
     } catch (error) {
       lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد.';
       notifyListeners();
-      rethrow;
     }
   }
 
