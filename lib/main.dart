@@ -2,6 +2,7 @@
 
 import "package:flutter/material.dart";
 import "core/theme/neumorphic_theme_data.dart";
+import "core/sync/central_sync_service.dart";
 import "core/navigation/slow_material_page_route.dart";
 import "package:media_kit/media_kit.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
@@ -65,11 +66,12 @@ class MyApp extends StatelessWidget {
           ),
         ),
         Provider<NotificationService>.value(value: locator<NotificationService>()),
+        ChangeNotifierProvider.value(value: locator<CentralSyncService>()),
         ChangeNotifierProvider.value(value: locator<SettingsProvider>()),
         ChangeNotifierProvider.value(value: locator<MotivationProvider>()),
         ChangeNotifierProvider.value(value: locator<FavoritesProvider>()),
         ChangeNotifierProvider.value(value: locator<NotificationsProvider>()),
-        ChangeNotifierProvider<UserActivityProvider>(create: (_) => UserActivityProvider()),
+        ChangeNotifierProvider.value(value: locator<UserActivityProvider>()),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settingsProvider, _) {
