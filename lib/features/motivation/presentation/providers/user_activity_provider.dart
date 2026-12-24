@@ -84,23 +84,25 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _loadLocalActivity();
       if (_userId != userId) return;
 
-      // The device owns the live Growth projection and XP calculation.
-      // Supabase is consulted only to restore a missing daily-goal setting;
-      // XP is derived from the locally cached daily progress ledger.
-      final profile = await _client
-          .from('profiles')
-          .select('daily_goal')
-          .eq('id', userId)
-          .maybeSingle();
-      if (_userId != userId) return;
+      // The device owns the live Growth projection, XP calculation and
+      // an already-initialized daily goal. Read the cloud goal only on a new
+      // device/account that has no local value to restore.
+      final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
+      if (localGoal == null) {
+        final profile = await _client
+            .from('profiles')
+            .select('daily_goal')
+            .eq('id', userId)
+            .maybeSingle();
+        if (_userId != userId) return;
 
-      final storedGoal = (profile?['daily_goal'] as num?)?.toInt();
-      final goalPending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
-      if (!goalPending) {
-        dailyGoal = storedGoal != null && storedGoal >= 1 && storedGoal <= 20
-            ? storedGoal
-            : ActivityStats.defaultDailyGoal;
-        await _storage.setInt(_dailyGoalLocalKey(userId), dailyGoal);
+        final restoredGoal = (profile?['daily_goal'] as num?)?.toInt();
+        if (restoredGoal != null && restoredGoal >= 1 && restoredGoal <= 20) {
+          dailyGoal = restoredGoal;
+          await _storage.setInt(_dailyGoalLocalKey(userId), restoredGoal);
+        } else {
+          dailyGoal = ActivityStats.defaultDailyGoal;
+        }
       } else {
         dailyGoal = _readLocalDailyGoal(userId);
       }
