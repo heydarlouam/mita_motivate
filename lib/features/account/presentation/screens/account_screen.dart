@@ -169,7 +169,9 @@ class _AccountScreenState extends State<AccountScreen> {
                                   ? 'وضعیت: در حال همگام‌سازی'
                                   : sync.lastError != null
                                       ? 'وضعیت: نیازمند تلاش مجدد'
-                                      : 'وضعیت: آماده',
+                                      : sync.pendingChangesCount > 0
+                                          ? 'وضعیت: تغییرات محلی در انتظار ارسال'
+                                          : 'وضعیت: همه تغییرات همگام شده‌اند',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             if (sync.lastError != null) ...[
