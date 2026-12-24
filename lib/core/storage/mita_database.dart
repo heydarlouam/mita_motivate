@@ -112,6 +112,16 @@ class MitaDatabase extends GeneratedDatabase {
     );
   }
 
+  Future<void> upsertActivityEvents(
+    Iterable<Map<String, dynamic>> events,
+  ) async {
+    await transaction(() async {
+      for (final event in events) {
+        await upsertActivityEvent(event);
+      }
+    });
+  }
+
   Future<List<Map<String, dynamic>>> readActivityEvents() async {
     final rows = await customSelect(
       'SELECT * FROM activity_events ORDER BY occurred_at DESC',
@@ -132,15 +142,37 @@ class MitaDatabase extends GeneratedDatabase {
     }).toList(growable: true);
   }
 
-  Future<void> replaceActivityEvents(
-    List<Map<String, dynamic>> events,
-  ) async {
-    await transaction(() async {
-      await customStatement('DELETE FROM activity_events');
-      for (final event in events) {
-        await upsertActivityEvent(event);
-      }
-    });
+  Future<void> moveActivityEvents({
+    required String fromOwnerScope,
+    required String toOwnerScope,
+  }) async {
+    await customStatement(
+      'UPDATE activity_events SET owner_scope = ?, synced = 0 '
+      'WHERE owner_scope = ?',
+      [toOwnerScope, fromOwnerScope],
+    );
+  }
+
+  Future<void> pruneSyncedActivityEvents({
+    required String ownerScope,
+    required int keepAtMost,
+  }) async {
+    await customStatement(
+      '''
+      DELETE FROM activity_events
+      WHERE id IN (
+        SELECT id FROM activity_events
+        WHERE owner_scope = ? AND synced = 1
+        ORDER BY occurred_at ASC
+        LIMIT MAX(
+          0,
+          (SELECT COUNT(*) FROM activity_events WHERE owner_scope = ?)
+          - ?
+        )
+      )
+      ''',
+      [ownerScope, ownerScope, keepAtMost],
+    );
   }
 
   Future<void> markActivityEventsSynced(Iterable<String> ids) async {
