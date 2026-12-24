@@ -40,6 +40,9 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _didInit = false;
   late final Future<void> _initFuture;
   Future<void> _scopeQueue = Future<void>.value();
+  String? _activeUserScope;
+  bool _scopeInitialized = false;
+  bool _accountHadLocalDataBeforeScopeActivation = false;
 
   NotificationsProvider() {
     _local = locator.get<NotificationsLocalDataSource>();
@@ -90,7 +93,20 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setUserScope(String? userId) {
     _scopeQueue = _scopeQueue.then((_) async {
       await _initFuture;
-      final hadAccountData = userId != null && _local.hasStoredDataForUser(userId);
+      final isNewScope = !_scopeInitialized || _activeUserScope != userId;
+      if (isNewScope) {
+        // Capture account-local provenance BEFORE guest/default data is copied
+        // into the account namespace. This distinguishes a genuinely new
+        // device/account scope from an existing account with pending edits.
+        _accountHadLocalDataBeforeScopeActivation =
+            userId != null && _local.hasStoredDataForUser(userId);
+        _activeUserScope = userId;
+        _scopeInitialized = true;
+      }
+      final hadAccountData = userId != null &&
+          (isNewScope
+              ? _accountHadLocalDataBeforeScopeActivation
+              : _local.hasStoredDataForUser(userId));
       final hadGuestData = userId != null && _local.hasGuestData();
       if (userId != null && !hadAccountData && hadGuestData) {
         // Queue the guest-to-account migration before moving the local data.
@@ -156,7 +172,26 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         'rules=${remoteRules is List ? remoteRules.length : 'invalid'}',
       );
 
-      if (pending || remoteConfigs is! List || remoteConfigs.isEmpty) {
+      final remoteSnapshotValid =
+          remote != null && remoteConfigs is List && remoteRules is List;
+      if (remote != null && !remoteSnapshotValid) {
+        // Never overwrite an existing but malformed cloud snapshot with a
+        // possibly incomplete local cache. Surface the problem for diagnosis.
+        throw StateError('Cloud notification snapshot is incomplete or invalid');
+      }
+
+      final hadAccountData = _accountHadLocalDataBeforeScopeActivation;
+      final shouldUploadLocal = remote == null ||
+          (pending && hadAccountData);
+
+      debugPrint(
+        '[MITA_SYNC][NOTIFICATIONS] sync decision; '
+        'remoteExists=${remote != null}, remoteValid=$remoteSnapshotValid, '
+        'pending=$pending, hadAccountDataBeforeScopeActivation=$hadAccountData, '
+        'action=${shouldUploadLocal ? 'upload_local' : 'restore_cloud'}',
+      );
+
+      if (shouldUploadLocal) {
         final localConfigs = _local.exportConfigs();
         final localRules = _local.exportRules();
         debugPrint(
@@ -173,8 +208,8 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       } else {
         debugPrint('[MITA_SYNC][NOTIFICATIONS] restoring cloud snapshot to local storage');
         await _local.importSnapshot(
-          configs: remoteConfigs,
-          rules: remoteRules is List ? remoteRules : const [],
+          configs: remoteConfigs as List<dynamic>,
+          rules: remoteRules as List<dynamic>,
         );
         configs = _local.loadConfigs();
         rules = _local.loadRules();
