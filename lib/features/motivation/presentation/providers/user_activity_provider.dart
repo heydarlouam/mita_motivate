@@ -127,7 +127,10 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Records content opening in SQLite first. Aggregate backup is coordinated
   /// by CentralSyncService during initial restore or an explicit profile Sync Now action.
-  Future<void> recordContentOpened(ItemEntity item) async {
+  Future<void> recordContentOpened(
+    ItemEntity item, {
+    String source = 'app',
+  }) async {
     final now = DateTime.now();
     final activityDate = ActivityStats.dateKey(now);
     final contentType = switch (item) {
@@ -139,8 +142,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     await locator<EngagementRepository>().record(
       itemId: item.id,
-      eventType: 'item_opened',
-      source: 'app',
+      eventType: source == 'notification' ? 'notification_opened' : 'item_opened',
+      source: source,
       metadata: {
         'item_title': item.title,
         'category_id': item.categoryId,
