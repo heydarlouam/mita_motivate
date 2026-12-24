@@ -28,7 +28,6 @@ import 'core/notifications/notification_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  MediaKit.ensureInitialized();
   await Supabase.initialize(
     url: const String.fromEnvironment(
       "SUPABASE_URL",
