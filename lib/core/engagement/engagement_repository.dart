@@ -372,6 +372,7 @@ class EngagementRepository {
     final pending = events.where((event) =>
       !event.synced && _counterByEvent.containsKey(event.eventType)
     ).toList(growable: false);
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] local events=${events.length}; pending syncable=${pending.length}');
     if (pending.isNotEmpty) {
       final keys = pending.map((event) => event.itemId).toSet().toList();
       final catalog = <String, Map<String, dynamic>>{};
@@ -521,15 +522,21 @@ class EngagementRepository {
       }
     }
 
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_item_engagement_summary rows=${itemRows.length}');
     await upsertChunks('user_item_engagement_summary', itemRows,
         'user_id,device_id,content_item_id');
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_item_engagement_daily rows=${itemDailyRows.length}');
     await upsertChunks('user_item_engagement_daily', itemDailyRows,
         'user_id,device_id,content_item_id,activity_date');
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_engagement_daily_summary rows=${dailyRows.length}');
     await upsertChunks('user_engagement_daily_summary', dailyRows,
         'user_id,device_id,activity_date');
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_topic_engagement_daily rows=${topicRows.length}');
     await upsertChunks('user_topic_engagement_daily', topicRows,
         'user_id,device_id,topic_id,topic_type,activity_date');
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] call sync_user_engagement_growth RPC');
     await _client.rpc('sync_user_engagement_growth', params: {'p_device_id': deviceId});
+    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] sync_user_engagement_growth RPC completed');
 
     // Commit the local absolute snapshot and its event checkpoint atomically.
     await _database.commitEngagementSnapshot(
