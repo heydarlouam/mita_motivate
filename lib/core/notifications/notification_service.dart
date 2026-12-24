@@ -96,6 +96,7 @@ class NotificationService {
   bool _initialized = false;
   Future<void>? _initialization;
   String? _pendingItemId;
+  String _pendingItemSource = 'notification';
   String? _lastOpenResponseKey;
   DateTime? _lastOpenResponseAt;
   Future<void> Function()? _nowPlayingActionHandler;
@@ -292,7 +293,7 @@ class NotificationService {
     final itemId = _pendingItemId;
     if (itemId == null || itemId.isEmpty) return;
     _pendingItemId = null;
-    await _openItem(itemId);
+    await _openItem(itemId, source: _pendingItemSource);
   }
 
   Future<void> _init() async {
@@ -1042,25 +1043,28 @@ class NotificationService {
     if (itemId.isEmpty) return;
     if (navigatorKey.currentState == null || navigatorKey.currentContext == null) {
       _pendingItemId = itemId;
+      _pendingItemSource = 'notification';
       return;
     }
-    await _openItem(itemId);
+    await _openItem(itemId, source: 'notification');
   }
 
 
-  Future<void> _openItem(String itemId) async {
+  Future<void> _openItem(String itemId, {String source = 'app'}) async {
     final nav = navigatorKey.currentState;
     if (nav == null) {
       _pendingItemId = itemId;
+      _pendingItemSource = source;
       return;
     }
     nav.popUntil((route) => route.isFirst);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = navigatorKey.currentContext;
       if (context != null) {
-        ItemDetailSheet.show(context, itemId: itemId);
+        ItemDetailSheet.show(context, itemId: itemId, openSource: source);
       } else {
         _pendingItemId = itemId;
+        _pendingItemSource = source;
       }
     });
   }
