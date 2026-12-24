@@ -1,7 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -227,15 +230,17 @@ class EngagementRepository {
 
       // Materialize cross-device aggregate reports into SQLite. UI screens
       // consume these snapshots locally and never call report RPCs themselves.
-      final report = await _client.rpc(
-        'get_user_engagement_report',
-        params: {'p_days': 3650},
-      );
-      if (report is Map) {
-        await _database.writeSyncValue(
-          _cloudReportCacheKey(userId),
-          jsonEncode(Map<String, dynamic>.from(report)),
+      for (final days in const [7, 30, 90]) {
+        final report = await _client.rpc(
+          'get_user_engagement_report',
+          params: {'p_days': days},
         );
+        if (report is Map) {
+          await _database.writeSyncValue(
+            _cloudReportCacheKey(userId, days),
+            jsonEncode(Map<String, dynamic>.from(report)),
+          );
+        }
       }
 
       final summaryRows = await _client
@@ -512,16 +517,16 @@ class EngagementRepository {
     );
   }
 
-  String _cloudReportCacheKey(String userId) =>
-      'engagement_cloud_report_v1::$userId';
+  String _cloudReportCacheKey(String userId, int days) =>
+      'engagement_cloud_report_v1::$userId::$days';
 
   String _cloudItemSummariesCacheKey(String userId) =>
       'engagement_cloud_item_summaries_v1::$userId';
 
-  Future<Map<String, dynamic>?> loadCachedCloudReport() async {
+  Future<Map<String, dynamic>?> loadCachedCloudReport({int days = 30}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return null;
-    final raw = await _database.readSyncValue(_cloudReportCacheKey(userId));
+    final raw = await _database.readSyncValue(_cloudReportCacheKey(userId, days));
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
@@ -583,4 +588,57 @@ class EngagementRepository {
   String _lastSyncKey(String userId) =>
       'engagement_last_successful_sync_v1::$userId';
 
+  /// Background notification callbacks may run in a separate isolate.
+  /// SharedPreferences remains a hand-off queue until the foreground app
+  /// imports these events into the local Drift journal.
+  static Future<void> recordBackgroundNotificationAction({
+    required String? payload,
+    required String eventType,
+    required int? notificationId,
+  }) async {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) return;
+      final itemId = decoded['itemId']?.toString() ?? '';
+      final ownerScope = decoded['ownerScope']?.toString() ?? '';
+      if (itemId.isEmpty || ownerScope.isEmpty) return;
+
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.reload();
+      const key = StorageKeys.engagementEvents;
+      final events = EngagementEvent.decodeList(preferences.getString(key));
+      final event = EngagementEvent(
+        id: _uuid.v4(),
+        itemId: itemId,
+        eventType: eventType,
+        source: 'notification',
+        ownerScope: ownerScope,
+        occurredAt: DateTime.now().toUtc(),
+        notificationId: notificationId?.toString(),
+        metadata: {
+          if (decoded['itemTitle'] != null)
+            'item_title': decoded['itemTitle'].toString(),
+          if (eventType == 'notification_dismissed')
+            'action': 'dismiss_button',
+        },
+      );
+      events.add(event);
+      await preferences.setString(
+        key,
+        jsonEncode(events.map((entry) => entry.toMap()).toList()),
+      );
+      debugPrint(
+        '[MITA_ENGAGEMENT][BACKGROUND] saved event; '
+        'type=$eventType, itemId=${event.itemId}, ownerScope=${event.ownerScope}, '
+        'eventId=${event.id}, total=${events.length}',
+      );
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[MITA_ENGAGEMENT][BACKGROUND] save FAILED; '
+        'type=$eventType, notificationId=$notificationId, '
+        'error=$error, stackTrace=$stackTrace',
+      );
+    }
+  }
 }
