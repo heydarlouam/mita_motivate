@@ -388,7 +388,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     String userId, {
     required bool force,
   }) async {
-    final database = locator<MitaDatabase>();
     final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
     final pending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
 
@@ -418,7 +417,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  String _dailyGoalLastSyncKey(String userId) =>
       'growth_daily_goal_last_sync_v1::$userId';
 
   /// Guest playback cache remains device-only and is never sent to Supabase.
