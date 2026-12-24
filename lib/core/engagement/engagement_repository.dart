@@ -22,7 +22,16 @@ class EngagementRepository {
   static const _uuid = Uuid();
 
   static final RegExp _uuidPattern = RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static String? _uuidOrNull(dynamic value) {
+    final candidate = value?.toString().trim();
+    if (candidate == null || !_uuidPattern.hasMatch(candidate)) return null;
+    return candidate;
+  }
+
+  final AppStorage _storage;
   final MitaDatabase _database;
   final SupabaseClient _client = Supabase.instance.client;
   Future<void> _writeQueue = Future<void>.value();
