@@ -225,6 +225,56 @@ class EngagementRepository {
       }
       await _database.upsertContentViewsCache(scope, viewCacheRows);
 
+      // Materialize cross-device aggregate reports into SQLite. UI screens
+      // consume these snapshots locally and never call report RPCs themselves.
+      final report = await _client.rpc(
+        'get_user_engagement_report',
+        params: {'p_days': 3650},
+      );
+      if (report is Map) {
+        await _database.writeSyncValue(
+          _cloudReportCacheKey(userId),
+          jsonEncode(Map<String, dynamic>.from(report)),
+        );
+      }
+
+      final summaryRows = await _client
+          .from('user_item_engagement_summary')
+          .select(
+            'item_key,item_title,content_type,category_id,subcategory_id,last_activity_at,'
+            'item_opened_count,item_viewed_count,item_completed_count,item_favorited_count,'
+            'item_unfavorited_count,notification_scheduled_count,notification_opened_count,'
+            'notification_dismissed_count,notification_marked_read_count',
+          )
+          .eq('user_id', userId)
+          .limit(5000);
+      final cachedSummaries = <String, Map<String, dynamic>>{};
+      for (final raw in summaryRows as List) {
+        if (raw is! Map<String, dynamic>) continue;
+        final key = raw['item_key']?.toString();
+        if (key == null || key.isEmpty) continue;
+        final current = cachedSummaries.putIfAbsent(key, () => {
+          for (final column in _counterByEvent.values) column: 0,
+          'item_title': raw['item_title'],
+          'content_type': raw['content_type'],
+          'category_id': raw['category_id'],
+          'subcategory_id': raw['subcategory_id'],
+          'last_activity_at': raw['last_activity_at'],
+        });
+        for (final column in _counterByEvent.values) {
+          current[column] = ((current[column] as num?)?.toInt() ?? 0) +
+              ((raw[column] as num?)?.toInt() ?? 0);
+        }
+        final nextAt = raw['last_activity_at']?.toString() ?? '';
+        if (nextAt.compareTo(current['last_activity_at']?.toString() ?? '') > 0) {
+          current['last_activity_at'] = nextAt;
+        }
+      }
+      await _database.writeSyncValue(
+        _cloudItemSummariesCacheKey(userId),
+        jsonEncode(cachedSummaries),
+      );
+
       await _database.writeSyncValue(
         _lastSyncKey(userId),
         DateTime.now().toUtc().toIso8601String(),
@@ -460,6 +510,42 @@ class EngagementRepository {
       }),
       eventIds: processedEventIds,
     );
+  }
+
+  String _cloudReportCacheKey(String userId) =>
+      'engagement_cloud_report_v1::$userId';
+
+  String _cloudItemSummariesCacheKey(String userId) =>
+      'engagement_cloud_item_summaries_v1::$userId';
+
+  Future<Map<String, dynamic>?> loadCachedCloudReport() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return null;
+    final raw = await _database.readSyncValue(_cloudReportCacheKey(userId));
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, Map<String, dynamic>>> loadCachedCloudItemSummaries() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return {};
+    final raw = await _database.readSyncValue(_cloudItemSummariesCacheKey(userId));
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      return decoded.map((key, value) => MapEntry(
+        key.toString(),
+        value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{},
+      ));
+    } catch (_) {
+      return {};
+    }
   }
 
   Future<void> _migrateGuestEvents(String userId) async {
