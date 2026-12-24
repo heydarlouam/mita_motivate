@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'package:mita_motivate/core/storage/app_storage.dart';
+import 'package:mita_motivate/core/engagement/engagement_counter_payload.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -300,14 +301,14 @@ class EngagementRepository {
         final key = raw['item_key']?.toString();
         if (key == null || key.isEmpty) continue;
         final current = cachedSummaries.putIfAbsent(key, () => {
-          for (final column in _counterByEvent.values) column: 0,
+          for (final column in EngagementCounterPayload.columns) column: 0,
           'item_title': raw['item_title'],
           'content_type': raw['content_type'],
           'category_id': raw['category_id'],
           'subcategory_id': raw['subcategory_id'],
           'last_activity_at': raw['last_activity_at'],
         });
-        for (final column in _counterByEvent.values) {
+        for (final column in EngagementCounterPayload.columns) {
           current[column] = ((current[column] as num?)?.toInt() ?? 0) +
               ((raw[column] as num?)?.toInt() ?? 0);
         }
@@ -357,9 +358,7 @@ class EngagementRepository {
     return value;
   }
 
-  Map<String, dynamic> _newCounterMap() => {
-    for (final column in _counterByEvent.values) column: 0,
-  };
+  Map<String, dynamic> _newCounterMap() => EngagementCounterPayload.empty();
 
   void _incrementCounter(Map<String, dynamic> target, String column) {
     target[column] = ((target[column] as num?)?.toInt() ?? 0) + 1;
@@ -563,14 +562,42 @@ class EngagementRepository {
       }
     }
 
+    // Older device snapshots predate item_viewed_count. Normalize every changed
+    // shard row before upsert so PostgREST never sends NULL for a NOT NULL
+    // counter column (omitted fields in bulk upserts can become NULL).
+    for (final key in changedItems) {
+      final value = items[key];
+      if (value is Map) {
+        items[key] = EngagementCounterPayload.normalize(Map<String, dynamic>.from(value));
+      }
+    }
+    for (final key in changedItemDays) {
+      final value = itemDaily[key];
+      if (value is Map) {
+        itemDaily[key] = EngagementCounterPayload.normalize(Map<String, dynamic>.from(value));
+      }
+    }
+    for (final key in changedDays) {
+      final value = daily[key];
+      if (value is Map) {
+        daily[key] = EngagementCounterPayload.normalize(Map<String, dynamic>.from(value));
+      }
+    }
+    for (final key in changedTopics) {
+      final value = topics[key];
+      if (value is Map) {
+        topics[key] = EngagementCounterPayload.normalize(Map<String, dynamic>.from(value));
+      }
+    }
+
     final now = DateTime.now().toUtc().toIso8601String();
     final itemRows = changedItems.map((key) => items[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
-      ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
+      ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final itemDailyRows = changedItemDays.map((key) => itemDaily[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
-      ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
+      ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final dailyRows = changedDays.map((key) => daily[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
