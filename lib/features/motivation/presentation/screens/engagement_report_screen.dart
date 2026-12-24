@@ -71,7 +71,12 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final theme = Theme.of(context);
     final now = DateTime.now();
     final start = now.subtract(Duration(days: _days));
-    final recent = _events.where((event) => !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)).toList();
+    final reportEvents = _events.where((event) =>
+      event.eventType != 'audio_started' && event.eventType != 'audio_completed'
+    ).toList(growable: false);
+    final recent = reportEvents.where((event) =>
+      !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)
+    ).toList();
     final totals = Map<String, dynamic>.from(_cloudReport?['totals'] as Map? ?? const {});
     final pendingRecent = recent.where((event) => !event.synced).toList(growable: false);
     int count(String key, String eventType) => _cloudReport != null
