@@ -563,10 +563,11 @@ class NotificationService {
       return;
     }
 
-    // Reminder delivery must not depend on Android's special exact-alarm access.
-    await _plugin.cancelAll();
+    // Resolve every item before touching OS alarms. A temporary repository
+    // failure must never erase reminders that were already scheduled.
+    final resolvedSchedules = <
+        ({NotificationConfig config, String itemId, String title, String body})>[];
 
-    var scheduledCount = 0;
     for (final rule in rules) {
       if (!rule.enabled) continue;
 
@@ -579,25 +580,45 @@ class NotificationService {
         continue;
       }
 
-      final txt = await resolveItemText(rule.itemId);
-      if (txt == null) {
-        debugPrint('[MITA_REMINDER][SCHEDULER] skipped rule: item not resolved; itemId=${rule.itemId}');
-        continue;
+      try {
+        final txt = await resolveItemText(rule.itemId);
+        if (txt == null) {
+          debugPrint('[MITA_REMINDER][SCHEDULER] skipped rule: item not found; itemId=${rule.itemId}');
+          continue;
+        }
+        resolvedSchedules.add((
+          config: config,
+          itemId: rule.itemId,
+          title: txt.title,
+          body: txt.body,
+        ));
+      } catch (error, stackTrace) {
+        debugPrint(
+          '[MITA_REMINDER][SCHEDULER] resolution failed; '
+          'keeping existing OS reminders. itemId=${rule.itemId}, error=$error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+        return;
       }
+    }
 
+    // Inexact alarms are used so special exact-alarm access is not required.
+    await _plugin.cancelAll();
+
+    for (final schedule in resolvedSchedules) {
       await _scheduleItem(
-        rule.itemId,
-        config,
-        title: txt.title,
-        body: txt.body,
+        schedule.itemId,
+        schedule.config,
+        title: schedule.title,
+        body: schedule.body,
       );
-      scheduledCount++;
     }
 
     final pending = await _plugin.pendingNotificationRequests();
     debugPrint(
       '[MITA_REMINDER][SCHEDULER] finished; '
-      'scheduledRules=$scheduledCount, pendingOSNotifications=${pending.length}, '
+      'resolvedSchedules=${resolvedSchedules.length}, '
+      'pendingOSNotifications=${pending.length}, '
       'ids=${pending.map((entry) => entry.id).join(',')}',
     );
   }
