@@ -45,17 +45,18 @@ class _SplashGateState extends State<SplashGate> {
     final notif = context.read<NotificationService>();
     final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
 
-    await notif.ensureInitialized();
-
-    // Apply the correct guest/account personalization before the first screen.
+    // Apply local settings and resolve the onboarding flag before revealing
+    // the first real screen. Notification plugin initialization is deferred
+    // until after this frame so native startup work cannot hold the splash.
     final userId = context.read<AuthProvider>().user?.id;
     await locator<SettingsProvider>().setUserScope(userId);
 
     _seenOnboarding = appLaunchDS.loadOnboardingSeen();
     print('📱 Onboarding seen: $_seenOnboarding');
 
-    // Reveal the home skeleton while the top-level categories are loading.
     if (mounted) setState(() => _ready = true);
+
+    await notif.ensureInitialized();
 
     // Keep navigation lazy, but warm the separate lightweight recommendation
     // catalog in the background so the home feature works on a cold launch.
