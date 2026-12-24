@@ -108,8 +108,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         dailyGoal = _readLocalDailyGoal(userId);
       }
 
-      // _loadLocalActivity has already rebuilt XP from the local progress projection.
-      // Never overwrite the live value with profiles.xp_total.
+      // XP is derived exclusively from the local progress projection.
     } catch (_) {
       await _loadLocalActivity();
       dailyGoal = _readLocalDailyGoal(userId);
