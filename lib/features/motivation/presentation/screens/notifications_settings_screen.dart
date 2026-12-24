@@ -111,7 +111,7 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "تا وقتی مجوز اعلان فعال نباشه، ساخت/ویرایش کانفیگ‌ها غیرفعاله.",
+                  "می‌توانی زمان‌بندی‌ها را تنظیم کنی؛ برای تحویل اعلان‌ها باید مجوز نمایش فعال باشد.",
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -320,7 +320,7 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
                 filter: _filter,
                 query: _searchController.text,
               );
-              final activeCount = activeIds.length;
+              final activeCount = all.where((item) => activeIds.contains(item.id)).length;
 
               return Column(
                 mainAxisSize: MainAxisSize.min,
