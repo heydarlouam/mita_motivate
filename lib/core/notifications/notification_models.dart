@@ -52,14 +52,18 @@ class NotificationConfig {
   };
 
   factory NotificationConfig.fromMap(Map<String, dynamic> m) {
+    final repeatValue = m["repeat"] ?? "daily";
+    if (repeatValue is! String ||
+        (repeatValue != "daily" && repeatValue != "weekly")) {
+      throw const FormatException('Unknown notification repeat type');
+    }
+
     return NotificationConfig(
       id: (m["id"] ?? "") as String,
       name: (m["name"] ?? "") as String,
       hour: (m["hour"] ?? 9) as int,
       minute: (m["minute"] ?? 0) as int,
-      repeat: ((m["repeat"] ?? "daily") as String) == "weekly"
-          ? NotifyRepeat.weekly
-          : NotifyRepeat.daily,
+      repeat: repeatValue == "weekly" ? NotifyRepeat.weekly : NotifyRepeat.daily,
       weekdays: ((m["weekdays"] as List?) ?? const [])
           .map((e) => (e as num).toInt())
           .toList(growable: false),
