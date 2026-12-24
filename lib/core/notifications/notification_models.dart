@@ -68,6 +68,21 @@ class NotificationConfig {
   }
 }
 
+/// Returns a validation reason for a reminder configuration, or null when valid.
+/// Invalid persisted values are rejected before reaching timezone scheduling APIs.
+String? notificationConfigValidationError(NotificationConfig config) {
+  if (config.id.trim().isEmpty) return 'empty_config_id';
+  if (config.hour < 0 || config.hour > 23) return 'hour_out_of_range';
+  if (config.minute < 0 || config.minute > 59) return 'minute_out_of_range';
+  if (config.repeat == NotifyRepeat.weekly) {
+    if (config.weekdays.isEmpty) return 'weekly_days_empty';
+    if (config.weekdays.any((day) => day < DateTime.monday || day > DateTime.sunday)) {
+      return 'weekday_out_of_range';
+    }
+  }
+  return null;
+}
+
 class ScheduledItemRule {
   final String itemId;
   final String configId;
