@@ -288,11 +288,10 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       viewLastSeen[key] = row['last_viewed_at']?.toString() ?? '';
     }
 
-    // Only pending local events are added to the server snapshot. Synced
-    // events are already reflected in the cached aggregates. Audio completion
-    // remains local-only by design and is included even after local handling.
+    // Only pending non-playback events are added to the Growth projection.
+    // Audio playback history and completion are strictly device-local.
     for (final event in events) {
-      if (event.synced && event.eventType != 'audio_completed') continue;
+      if (event.synced || event.eventType == 'audio_completed') continue;
 
       String? activityType;
       switch (event.eventType) {
@@ -309,9 +308,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
           final viewKey = '${event.itemId}::$viewedOn';
           viewKeys.add(viewKey);
           viewLastSeen[viewKey] = event.occurredAt.toUtc().toIso8601String();
-          break;
-        case 'audio_completed':
-          activityType = 'audio_completed';
           break;
       }
       if (activityType == null) continue;
