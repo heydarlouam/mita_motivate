@@ -325,8 +325,21 @@ class EngagementRepository with WidgetsBindingObserver {
           }
         }
         final uuidKeys = batch.where((key) => RegExp(
-          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
-      }
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+        ).hasMatch(key)).toList();
+        if (uuidKeys.isNotEmpty) {
+          final byId = await _client.from('content_items')
+              .select('id, legacy_key, title, content_type, category_id, subcategory_id')
+              .inFilter('id', uuidKeys);
+          for (final row in byId as List) {
+            if (row is Map<String, dynamic>) {
+              final key = row['legacy_key']?.toString() ?? row['id']?.toString();
+              final id = row['id']?.toString();
+              if (key != null) catalog.putIfAbsent(key, () => row);
+              if (id != null) catalog.putIfAbsent(id, () => row);
+            }
+          }
+        }
       if (_client.auth.currentUser?.id != userId) return;
 
       for (final event in pending) {
