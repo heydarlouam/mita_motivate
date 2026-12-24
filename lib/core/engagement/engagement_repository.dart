@@ -300,6 +300,10 @@ class EngagementRepository with WidgetsBindingObserver {
     final itemDaily = Map<String, dynamic>.from(snapshot['item_daily'] as Map? ?? {});
     final daily = Map<String, dynamic>.from(snapshot['daily'] as Map? ?? {});
     final topics = Map<String, dynamic>.from(snapshot['topics'] as Map? ?? {});
+    final changedItems = <String>{};
+    final changedItemDays = <String>{};
+    final changedDays = <String>{};
+    final changedTopics = <String>{};
 
     final events = await loadLocalEvents(ownerScope: scope);
     final pending = events.where((event) =>
@@ -364,6 +368,7 @@ class EngagementRepository with WidgetsBindingObserver {
         _incrementCounter(item, column);
         item['last_activity_at'] = event.occurredAt.toUtc().toIso8601String();
         items[event.itemId] = item;
+        changedItems.add(event.itemId);
 
         final itemDayKey = '${event.itemId}::${date}';
         final itemDay = Map<String, dynamic>.from(itemDaily[itemDayKey] as Map? ?? {
@@ -385,6 +390,7 @@ class EngagementRepository with WidgetsBindingObserver {
           itemDay['last_opened_at'] = itemDayAt;
         }
         itemDaily[itemDayKey] = itemDay;
+        changedItemDays.add(itemDayKey);
 
         final day = Map<String, dynamic>.from(daily[date] as Map? ?? {
           'activity_date': date,
@@ -392,6 +398,7 @@ class EngagementRepository with WidgetsBindingObserver {
         });
         _incrementCounter(day, column);
         daily[date] = day;
+        changedDays.add(date);
 
         final topicId = (subcategoryId?.isNotEmpty == true)
             ? subcategoryId
@@ -408,24 +415,25 @@ class EngagementRepository with WidgetsBindingObserver {
           });
           _incrementCounter(topic, column);
           topics[topicKey] = topic;
+          changedTopics.add(topicKey);
         }
       }
     }
 
     final now = DateTime.now().toUtc().toIso8601String();
-    final itemRows = items.values.map((value) => <String, dynamic>{
+    final itemRows = changedItems.map((key) => items[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
       ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
     }).toList();
-    final itemDailyRows = itemDaily.values.map((value) => <String, dynamic>{
+    final itemDailyRows = changedItemDays.map((key) => itemDaily[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
       ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
     }).toList();
-    final dailyRows = daily.values.map((value) => <String, dynamic>{
+    final dailyRows = changedDays.map((key) => daily[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
       ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
     }).toList();
-    final topicRows = topics.values.map((value) => <String, dynamic>{
+    final topicRows = changedTopics.map((key) => topics[key]!).map((value) => <String, dynamic>{
       'user_id': userId, 'device_id': deviceId,
       ...Map<String, dynamic>.from(value as Map), 'updated_at': now,
     }).toList();
