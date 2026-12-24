@@ -6,8 +6,6 @@ import "package:mita_motivate/features/motivation/presentation/widgets/neumorphi
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/core/sync/central_sync_service.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
-import "package:mita_motivate/core/sync/central_sync_service.dart";
-import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:provider/provider.dart";
 
 import "../providers/settings_provider.dart";
@@ -101,7 +99,6 @@ class PersonalizationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isAuthenticated = context.watch<AuthProvider>().isAuthenticated;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -127,10 +124,6 @@ class PersonalizationScreen extends StatelessWidget {
                     ),
               ),
               const SizedBox(height: 16),
-              if (isAuthenticated) ...[
-                const _SyncSettingsCard(),
-                const SizedBox(height: 16),
-              ],
               _PersonalizationTile(
                 title: "ظاهر و رنگ‌بندی",
                 subtitle: "پالت‌ها و انتخاب رنگ مستقل برای قسمت‌های برنامه",
