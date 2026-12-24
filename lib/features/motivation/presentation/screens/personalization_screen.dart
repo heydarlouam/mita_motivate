@@ -99,6 +99,7 @@ class PersonalizationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isAuthenticated = context.watch<AuthProvider>().isAuthenticated;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -124,6 +125,10 @@ class PersonalizationScreen extends StatelessWidget {
                     ),
               ),
               const SizedBox(height: 16),
+              if (isAuthenticated) ...[
+                const _SyncSettingsCard(),
+                const SizedBox(height: 16),
+              ],
               _PersonalizationTile(
                 title: "ظاهر و رنگ‌بندی",
                 subtitle: "پالت‌ها و انتخاب رنگ مستقل برای قسمت‌های برنامه",
