@@ -119,8 +119,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     if (userId == null) return true;
 
-    // Keep the setting local-first. A pending value is backed up on the
-    // seven-day sync cadence, not on every settings interaction.
+    // Keep the setting local-first. The profile's manual sync sends it to cloud.
     await _storage.setBool(_dailyGoalPendingKey(userId), true);
     return true;
   }
@@ -390,17 +389,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     required bool force,
   }) async {
     final database = locator<MitaDatabase>();
-    const interval = Duration(days: 7);
-    final lastRaw = await database.readSyncValue(_dailyGoalLastSyncKey(userId));
-    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
-    final now = DateTime.now().toUtc();
     final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
     final pending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
-
-    // A missing local value must be restored immediately. Otherwise sync the
-    // setting in either direction on the seven-day cadence.
-    if (!force && localGoal != null && lastSync != null &&
-        now.difference(lastSync) < interval) return;
 
     if (pending && localGoal != null) {
       await _client
@@ -423,10 +413,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     if (_userId == userId) {
-      await database.writeSyncValue(
-        _dailyGoalLastSyncKey(userId),
-        now.toIso8601String(),
-      );
       await _storage.remove(_dailyGoalPendingKey(userId));
       await _storage.remove(_dailyGoalLocalKey(null));
     }
