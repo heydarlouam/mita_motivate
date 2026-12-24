@@ -139,6 +139,26 @@ class AccountScreen extends StatelessWidget {
                                   : 'آخرین همگام‌سازی موفق: ${sync.lastSuccessfulSync!.toLocal().toString().substring(0, 16)}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text('تغییرات در انتظار ارسال', style: Theme.of(context).textTheme.bodySmall),
+                                Text(
+                                  sync.pendingChangesCount.toString(),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              sync.isSyncing
+                                  ? 'وضعیت: در حال همگام‌سازی'
+                                  : sync.lastError != null
+                                      ? 'وضعیت: نیازمند تلاش مجدد'
+                                      : 'وضعیت: آماده',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                             if (sync.lastError != null) ...[
                               const SizedBox(height: 8),
                               Text(
