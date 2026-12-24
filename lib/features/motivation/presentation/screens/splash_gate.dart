@@ -61,7 +61,15 @@ class _SplashGateState extends State<SplashGate> {
     // Keep navigation lazy, but warm the separate lightweight recommendation
     // catalog in the background so the home feature works on a cold launch.
     final motivationProvider = locator<MotivationProvider>();
-    unawaited(motivationProvider.loadRecommendationItems());
+    // Recommendation data is warmed without blocking the first screen. Once it
+    // is available locally, retry OS scheduling so legacy reminder rules can
+    // resolve their text without a cloud fallback.
+    final recommendationLoad = motivationProvider.loadRecommendationItems();
+    unawaited(recommendationLoad.then((_) async {
+      if (!mounted || !await notif.isPermissionGranted()) return;
+      debugPrint('[MITA_REMINDER][BOOT] retrying local schedule after catalog cache warmup');
+      await locator<NotificationsProvider>().reschedule();
+    }));
 
     print('📦 Loading categories...');
     await motivationProvider.loadCategories();
