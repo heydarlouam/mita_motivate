@@ -91,7 +91,7 @@ class CentralSyncService extends ChangeNotifier {
     } catch (error, stackTrace) {
       debugPrint('[MITA_SYNC][NOTIFICATIONS] FAILED: $error');
       debugPrintStack(stackTrace: stackTrace);
-      lastError = 'همگام‌سازی اعلان‌ها انجام نشد.';
+      lastError = 'همگام‌سازی اعلان‌ها انجام نشد: $error';
       await _refreshPendingCount();
       notifyListeners();
       rethrow;
@@ -129,7 +129,7 @@ class CentralSyncService extends ChangeNotifier {
     } catch (error, stackTrace) {
       debugPrint('[MITA_SYNC][FAVORITES] FAILED: $error');
       debugPrintStack(stackTrace: stackTrace);
-      lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد.';
+      lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد: $error';
       if (rethrowOnFailure) {
         await _refreshPendingCount();
         notifyListeners();
@@ -167,21 +167,22 @@ class CentralSyncService extends ChangeNotifier {
         debugPrint('[MITA_SYNC][$domain] skipped: no sync handler registered');
         return;
       }
-      debugPrint('[MITA_SYNC][$domain] started');
+      final stopwatch = Stopwatch()..start();
+      debugPrint('[MITA_SYNC][$domain] START');
       try {
         await task();
-        debugPrint('[MITA_SYNC][$domain] completed');
+        debugPrint('[MITA_SYNC][$domain] SUCCESS durationMs=${stopwatch.elapsedMilliseconds}');
       } catch (error, stackTrace) {
         failed = true;
         failedDomains.add(domain);
-        debugPrint('[MITA_SYNC][$domain] FAILED: $error');
+        debugPrint('[MITA_SYNC][$domain] FAILED durationMs=${stopwatch.elapsedMilliseconds}; error=$error');
         debugPrintStack(stackTrace: stackTrace);
       }
     }
 
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      debugPrint('[MITA_SYNC][CENTRAL] run started; authenticated=${userId != null}');
+      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=${userId != null}; domains=notifications,favorites,growth+footprint');
       await runTask('NOTIFICATIONS', _syncNotificationsOnly);
       await runTask('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true));
       if (_growthSync != null) {
