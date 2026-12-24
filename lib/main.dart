@@ -65,7 +65,6 @@ class MyApp extends StatelessWidget {
               ]);
               if (userId != null) {
                 await locator<EngagementRepository>().migrateGuestEventsToUser(userId);
-                await locator<CentralSyncService>().restoreIfNeeded();
               }
             },
           ),
