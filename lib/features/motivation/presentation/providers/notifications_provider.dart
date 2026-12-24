@@ -92,13 +92,14 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _initFuture;
       final hadAccountData = userId != null && _local.hasStoredDataForUser(userId);
       final hadGuestData = userId != null && _local.hasGuestData();
-      await _local.setScope(userId);
       if (userId != null && !hadAccountData && hadGuestData) {
+        // Queue the guest-to-account migration before moving the local data.
         await _storage.setBool(
           '${StorageKeys.notificationsSyncPending}::user_$userId',
           true,
         );
       }
+      await _local.setScope(userId);
       await _loadScopedSchedules();
       // On cold start the catalog is loaded by SplashGate afterwards.
       if (_mp != null && !_mp!.isCacheEmpty()) {
@@ -183,7 +184,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _saveAndSyncNotifications() async {
+  Future<void> _markNotificationsPending() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
     final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
