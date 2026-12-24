@@ -84,11 +84,12 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _loadLocalActivity();
       if (_userId != userId) return;
 
-      // XP and daily goal remain server-owned values, cached locally for
-      // offline display. No daily_progress or user_content_views query.
+      // The device owns the live Growth projection and XP calculation.
+      // Supabase is consulted only to restore a missing daily-goal setting;
+      // XP is derived from the locally cached daily progress ledger.
       final profile = await _client
           .from('profiles')
-          .select('daily_goal, xp_total')
+          .select('daily_goal')
           .eq('id', userId)
           .maybeSingle();
       if (_userId != userId) return;
@@ -104,20 +105,12 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         dailyGoal = _readLocalDailyGoal(userId);
       }
 
-      final remoteXp = (profile?['xp_total'] as num?)?.toInt();
-      if (remoteXp != null) {
-        xpTotal = remoteXp;
-        await locator<MitaDatabase>().writeSyncValue(
-          _xpLocalKey(userId),
-          remoteXp.toString(),
-        );
-      } else {
-        xpTotal = await _readLocalXpTotal(userId);
-      }
+      // _loadLocalActivity has already rebuilt XP from the local progress projection.
+      // Never overwrite the live value with profiles.xp_total.
     } catch (_) {
       await _loadLocalActivity();
       dailyGoal = _readLocalDailyGoal(userId);
-      xpTotal = await _readLocalXpTotal(userId);
+      // XP remains derived from the local progress projection.
       errorMessage =
           'سابقه فعالیت محلی نمایش داده می‌شود و با اتصال دوباره همگام خواهد شد.';
     } finally {
@@ -137,20 +130,10 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     if (userId == null) return true;
 
+    // Keep the setting local-first. A pending value is backed up on the
+    // seven-day sync cadence, not on every settings interaction.
     await _storage.setBool(_dailyGoalPendingKey(userId), true);
-    try {
-      await _client
-          .from('profiles')
-          .update({'daily_goal': value})
-          .eq('id', userId);
-      if (_userId != userId) return false;
-      await _storage.remove(_dailyGoalPendingKey(userId));
-      return true;
-    } catch (_) {
-      errorMessage = 'هدف روزانه روی دستگاه ذخیره شد و پس از اتصال همگام می‌شود.';
-      notifyListeners();
-      return true;
-    }
+    return true;
   }
 
   /// Records content opening in SQLite first. Cloud backup is scheduled by
@@ -350,7 +333,13 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       'last_played_at': entry.value['last_played_at'],
     }).toList(growable: false);
 
-    xpTotal = await _readLocalXpTotal(_userId);
+    // One 10-XP award per distinct day/activity pair, matching the existing
+    // user_xp_awards uniqueness rule. Event counts do not multiply XP.
+    final awardedActivities = dailyProgress
+        .where((row) => ((row['count'] as num?)?.toInt() ?? 0) > 0)
+        .map((row) => '${row['progress_date']}::${row['activity_type']}')
+        .toSet();
+    xpTotal = awardedActivities.length * 10;
     dailyGoal = _readLocalDailyGoal(_userId);
   }
 
@@ -360,9 +349,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   String _dailyGoalPendingKey(String userId) =>
       '${StorageKeys.dailyGoalSyncPending}::user_$userId';
 
-  String _xpLocalKey(String? userId) =>
-      'activity_xp_total_v1::${userId == null ? 'guest' : 'user_$userId'}';
-
   String _playbackLocalKey(String? userId) =>
       '${StorageKeys.playbackCache}::${userId == null ? 'guest' : 'user_$userId'}';
 
@@ -371,12 +357,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     return value != null && value >= 1 && value <= 20
         ? value
         : ActivityStats.defaultDailyGoal;
-  }
-
-  Future<int> _readLocalXpTotal(String? userId) async {
-    if (userId == null) return 0;
-    final value = await locator<MitaDatabase>().readSyncValue(_xpLocalKey(userId));
-    return int.tryParse(value ?? '') ?? 0;
   }
 
   Map<String, Map<String, dynamic>> _readLocalPlayback(String? userId) {
@@ -439,13 +419,28 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _syncPendingDailyGoal(String userId) async {
     if (!(_storage.getBool(_dailyGoalPendingKey(userId)) ?? false)) return;
+
+    final database = locator<MitaDatabase>();
+    const interval = Duration(days: 7);
+    final lastRaw = await database.readSyncValue(_dailyGoalLastSyncKey(userId));
+    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
+    final now = DateTime.now().toUtc();
+    if (lastSync != null && now.difference(lastSync) < interval) return;
+
     final value = _readLocalDailyGoal(userId);
     await _client.from('profiles').update({'daily_goal': value}).eq('id', userId);
     if (_userId == userId) {
+      await database.writeSyncValue(
+        _dailyGoalLastSyncKey(userId),
+        now.toIso8601String(),
+      );
       await _storage.remove(_dailyGoalPendingKey(userId));
       await _storage.remove(_dailyGoalLocalKey(null));
     }
   }
+
+  String _dailyGoalLastSyncKey(String userId) =>
+      'growth_daily_goal_last_sync_v1::$userId';
 
   /// Guest playback cache remains device-only and is never sent to Supabase.
   Future<void> _migrateGuestPlayback(String userId) async {
