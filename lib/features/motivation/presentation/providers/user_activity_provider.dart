@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
@@ -20,6 +21,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   UserActivityProvider() {
     _userId = _client.auth.currentUser?.id;
+    locator<CentralSyncService>().registerGrowthSync(syncGrowthBackup);
     WidgetsBinding.instance.addObserver(this);
     dailyGoal = _readLocalDailyGoal(_userId);
     xpTotal = 0;
@@ -75,52 +77,37 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     try {
-      // This performs network work only when the seven-day sync is due.
-      await locator<EngagementRepository>().syncPendingForCurrentUser();
+      // Page entry and lifecycle reloads are strictly local-only.
       await _migrateGuestDailyGoal(userId);
       await _migrateGuestPlayback(userId);
-      await _syncPendingDailyGoal(userId);
-
-      // Daily progress and content views are derived from the local journal.
       await _loadLocalActivity();
       if (_userId != userId) return;
-
-      // The device owns the live Growth projection, XP calculation and
-      // an already-initialized daily goal. Read the cloud goal only on a new
-      // device/account that has no local value to restore.
-      final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
-      if (localGoal == null) {
-        final profile = await _client
-            .from('profiles')
-            .select('daily_goal')
-            .eq('id', userId)
-            .maybeSingle();
-        if (_userId != userId) return;
-
-        final restoredGoal = (profile?['daily_goal'] as num?)?.toInt();
-        if (restoredGoal != null && restoredGoal >= 1 && restoredGoal <= 20) {
-          dailyGoal = restoredGoal;
-          await _storage.setInt(_dailyGoalLocalKey(userId), restoredGoal);
-        } else {
-          dailyGoal = ActivityStats.defaultDailyGoal;
-        }
-      } else {
-        dailyGoal = _readLocalDailyGoal(userId);
-      }
-
+      dailyGoal = _readLocalDailyGoal(userId);
       // XP is derived exclusively from the local progress projection.
     } catch (_) {
       await _loadLocalActivity();
       dailyGoal = _readLocalDailyGoal(userId);
-      // XP remains derived from the local progress projection.
-      errorMessage =
-          'سابقه فعالیت محلی نمایش داده می‌شود و با اتصال دوباره همگام خواهد شد.';
+      errorMessage = 'سابقه فعالیت محلی نمایش داده نشد.';
     } finally {
       if (_userId == userId) {
         isLoading = false;
         notifyListeners();
       }
     }
+  }
+
+  /// Called by CentralSyncService only, never by page entry or lifecycle.
+  Future<void> syncGrowthBackup({required bool force}) async {
+    final userId = _userId;
+    if (userId == null) return;
+    await _migrateGuestDailyGoal(userId);
+    await locator<EngagementRepository>().syncPendingForCurrentUser(force: force);
+    if (_userId != userId) return;
+    await _syncPendingDailyGoal(userId, force: force);
+    if (_userId != userId) return;
+    await _loadLocalActivity();
+    dailyGoal = _readLocalDailyGoal(userId);
+    notifyListeners();
   }
 
   Future<bool> updateDailyGoal(int value) async {
@@ -391,29 +378,17 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _migrateGuestDailyGoal(String userId) async {
     if (_storage.getInt(_dailyGoalLocalKey(userId)) != null) return;
     final guestGoal = _storage.getInt(_dailyGoalLocalKey(null));
-    if (guestGoal == null || guestGoal == ActivityStats.defaultDailyGoal) return;
-    try {
-      final profile = await _client
-          .from('profiles')
-          .select('daily_goal')
-          .eq('id', userId)
-          .maybeSingle();
-      if (_userId != userId) return;
-      final remoteGoal = (profile?['daily_goal'] as num?)?.toInt() ??
-          ActivityStats.defaultDailyGoal;
-      if (remoteGoal != ActivityStats.defaultDailyGoal) {
-        await _storage.remove(_dailyGoalLocalKey(null));
-        return;
-      }
-      await _storage.setInt(_dailyGoalLocalKey(userId), guestGoal);
-      await _storage.setBool(_dailyGoalPendingKey(userId), true);
-      dailyGoal = guestGoal;
-    } catch (_) {
-      // Keep the guest value locally until the account can be checked online.
-    }
+    if (guestGoal == null) return;
+    await _storage.setInt(_dailyGoalLocalKey(userId), guestGoal);
+    await _storage.setBool(_dailyGoalPendingKey(userId), true);
+    await _storage.remove(_dailyGoalLocalKey(null));
+    dailyGoal = guestGoal;
   }
 
-  Future<void> _syncPendingDailyGoal(String userId) async {
+  Future<void> _syncPendingDailyGoal(
+    String userId, {
+    required bool force,
+  }) async {
     final database = locator<MitaDatabase>();
     const interval = Duration(days: 7);
     final lastRaw = await database.readSyncValue(_dailyGoalLastSyncKey(userId));
@@ -424,7 +399,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     // A missing local value must be restored immediately. Otherwise sync the
     // setting in either direction on the seven-day cadence.
-    if (localGoal != null && lastSync != null &&
+    if (!force && localGoal != null && lastSync != null &&
         now.difference(lastSync) < interval) return;
 
     if (pending && localGoal != null) {
