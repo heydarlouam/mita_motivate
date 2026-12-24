@@ -114,13 +114,14 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     final userId = _userId;
     if (value < 1 || value > 20) return false;
 
+    if (userId != null) {
+      // Persist the dirty marker first so a crash cannot lose the queued update.
+      await _storage.setBool(_dailyGoalPendingKey(userId), true);
+    }
     dailyGoal = value;
     await _storage.setInt(_dailyGoalLocalKey(userId), value);
     notifyListeners();
     if (userId == null) return true;
-
-    // Keep the setting local-first. The profile's manual sync sends it to cloud.
-    await _storage.setBool(_dailyGoalPendingKey(userId), true);
     return true;
   }
 
@@ -366,8 +367,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_storage.getInt(_dailyGoalLocalKey(userId)) != null) return;
     final guestGoal = _storage.getInt(_dailyGoalLocalKey(null));
     if (guestGoal == null) return;
-    await _storage.setInt(_dailyGoalLocalKey(userId), guestGoal);
     await _storage.setBool(_dailyGoalPendingKey(userId), true);
+    await _storage.setInt(_dailyGoalLocalKey(userId), guestGoal);
     await _storage.remove(_dailyGoalLocalKey(null));
     dailyGoal = guestGoal;
   }
