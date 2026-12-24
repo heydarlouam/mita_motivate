@@ -113,14 +113,29 @@ String encodeList<T>(List<T> list, Map<String, dynamic> Function(T) toMap) =>
     jsonEncode(list.map(toMap).toList(growable: false));
 
 List<T> decodeList<T>(
-    String? raw,
-    T Function(Map<String, dynamic>) fromMap,
-    ) {
+  String? raw,
+  T Function(Map<String, dynamic>) fromMap,
+) {
   if (raw == null || raw.trim().isEmpty) return const [];
-  final data = jsonDecode(raw);
-  if (data is! List) return const [];
-  return data
-      .whereType<Map>()
-      .map((m) => fromMap(m.cast<String, dynamic>()))
-      .toList(growable: false);
+  try {
+    final data = jsonDecode(raw);
+    if (data is! List) return const [];
+
+    // A single damaged legacy row must not prevent every other reminder
+    // configuration from loading or hold the app at startup.
+    final decoded = <T>[];
+    for (final value in data) {
+      if (value is! Map) continue;
+      try {
+        decoded.add(fromMap(Map<String, dynamic>.from(value)));
+      } catch (_) {
+        // Ignore only the malformed row; valid sibling rows remain available.
+      }
+    }
+    return decoded.toList(growable: false);
+  } on FormatException {
+    return const [];
+  } catch (_) {
+    return const [];
+  }
 }
