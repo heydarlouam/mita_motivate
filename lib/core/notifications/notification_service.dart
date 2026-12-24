@@ -307,7 +307,7 @@ class NotificationService {
     await _refreshLocalTimezone();
 
     const androidInit = AndroidInitializationSettings('ic_notification');
-    const iosInit = DarwinInitializationSettings(
+    final iosInit = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
@@ -337,7 +337,7 @@ class NotificationService {
         ),
       ],
     );
-    const initSettings = InitializationSettings(
+    final initSettings = InitializationSettings(
       android: androidInit,
       iOS: iosInit,
     );
