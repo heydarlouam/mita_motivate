@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:mita_motivate/core/storage/app_storage.dart';
@@ -232,6 +231,7 @@ class EngagementRepository {
       );
     } catch (_) {
       // Keep all unconfirmed rows pending. The next eligible sync retries them.
+      rethrow;
     }
   }
 
