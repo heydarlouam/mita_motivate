@@ -259,6 +259,13 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     }());
   }
 
+  /// Opens Android's exact-alarm special-access screen when needed.
+  /// The app lifecycle handler re-checks access and rebuilds local alarms
+  /// after the user returns from Settings.
+  Future<bool> requestExactAlarmPermission() {
+    return _notif.requestExactAlarmPermission();
+  }
+
   // متد جدید برای reschedule از بیرون
   Future<void> reschedule() async {
     print('🔔 NotificationsProvider.reschedule() called');
