@@ -154,6 +154,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
           rules: localRules,
         );
         debugPrint('[MITA_SYNC][NOTIFICATIONS] upload completed');
+        await _reschedule(allowCloudFallback: true);
       } else {
         debugPrint('[MITA_SYNC][NOTIFICATIONS] restoring cloud snapshot to local storage');
         await _local.importSnapshot(
@@ -162,7 +163,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         );
         configs = _local.loadConfigs();
         rules = _local.loadRules();
-        await _reschedule();
+        await _reschedule(allowCloudFallback: true);
         notifyListeners();
         debugPrint(
           '[MITA_SYNC][NOTIFICATIONS] restore completed; '
@@ -210,36 +211,72 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _reschedule();
   }
 
-  Future<void> _reschedule() async {
-    print('🔄 Rescheduling all notifications...');
-    print('📋 Rules count: ${rules.length}');
+  Future<void> _reschedule({bool allowCloudFallback = false}) async {
+    debugPrint('[MITA_REMINDER][PROVIDER] reschedule requested; '
+        'allowCloudFallback=$allowCloudFallback, '
+        'configs=${configs.length}, rules=${rules.length}, '
+        'motivationCache=${_mp?.getCacheSize() ?? 0}');
 
     final enabledRules = rules.where((rule) => rule.enabled).toList(growable: false);
-    debugPrint(
-      '[MITA_REMINDER][PROVIDER] reschedule requested; '
-      'configs=${configs.length}, rules=${rules.length}, '
-      'enabledRules=${enabledRules.length}, '
-      'motivationCache=${_mp?.getCacheSize() ?? 0}',
-    );
+    final unresolved = enabledRules.where((rule) =>
+        _mp?.getItemById(rule.itemId) == null &&
+        _local.loadItemText(rule.itemId) == null).toList(growable: false);
 
-    // The screen catalog is lazy-loaded and may not contain every scheduled
-    // item. Resolve missing items from their repositories instead of skipping
-    // them after cancelAll() has removed the previous OS schedules.
+    // Never perform catalog requests during app boot, lifecycle callbacks or
+    // notification-settings interactions. If legacy rules have no local copy,
+    // keep the OS schedules already installed until the user runs Central Sync.
+    if (!allowCloudFallback && unresolved.isNotEmpty) {
+      debugPrint(
+        '[MITA_REMINDER][PROVIDER] local reschedule skipped; '
+        'missingLocalText=${unresolved.length}; existing OS alarms preserved',
+      );
+      return;
+    }
+
     final resolved = <String, Future<({String title, String body})?>>{};
-
     await _notif.rescheduleAll(
       configs: configs,
       rules: rules,
       resolveItemText: (itemId) => resolved.putIfAbsent(itemId, () async {
+        final cachedItem = _mp?.getItemById(itemId);
+        if (cachedItem != null) {
+          await _local.saveItemText(
+            itemId,
+            title: cachedItem.title,
+            body: cachedItem.content,
+          );
+          return (title: cachedItem.title, body: cachedItem.content);
+        }
+
+        final localText = _local.loadItemText(itemId);
+        if (localText != null) {
+          return (
+            title: localText['title'] ?? '',
+            body: localText['body'] ?? '',
+          );
+        }
+
+        if (!allowCloudFallback) return null;
+
+        // This is the only permitted legacy-content fallback: it runs while
+        // the user explicitly executes Central Sync, never on page entry.
         final itemText = await resolveNotificationItemText(
-          cachedItem: _mp?.getItemById(itemId),
+          cachedItem: null,
           loadQuote: () => _quoteRepo.getQuoteById(itemId),
           loadMusic: () => _musicRepo.getMusicByIdForNotification(itemId),
           loadMantra: () => _mantraRepo.getMantraById(itemId),
         );
+        if (itemText != null) {
+          await _local.saveItemText(
+            itemId,
+            title: itemText.title,
+            body: itemText.body,
+          );
+        }
         debugPrint(
           '[MITA_REMINDER][PROVIDER] item resolution; '
-          'itemId=$itemId, found=${itemText != null}',
+          'itemId=$itemId, found=${itemText != null}, '
+          'source=central_sync_fallback',
         );
         return itemText;
       }),
@@ -247,28 +284,28 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
   // ---------- Config CRUD ----------
   Future<void> addConfig(NotificationConfig c) async {
+    await _saveAndSyncNotifications();
     configs = [...configs, c];
     await _local.saveConfigs(configs);
-    await _saveAndSyncNotifications();
     await _reschedule();
     notifyListeners();
   }
 
   Future<void> updateConfig(NotificationConfig c) async {
+    await _saveAndSyncNotifications();
     configs = configs.map((x) => x.id == c.id ? c : x).toList(growable: false);
     await _local.saveConfigs(configs);
-    await _saveAndSyncNotifications();
     await _reschedule();
     notifyListeners();
   }
 
   Future<void> deleteConfig(String configId) async {
+    await _saveAndSyncNotifications();
     configs = configs.where((c) => c.id != configId).toList(growable: false);
     rules = rules.where((r) => r.configId != configId).toList(growable: false);
 
     await _local.saveConfigs(configs);
     await _local.saveRules(rules);
-    await _saveAndSyncNotifications();
 
     await _reschedule();
     notifyListeners();
@@ -307,6 +344,15 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     // notification permission has since been removed.
     if (enabled && !await _notif.isPermissionGranted()) return;
 
+    await _saveAndSyncNotifications();
+    final cachedItem = _mp?.getItemById(itemId);
+    if (cachedItem != null) {
+      await _local.saveItemText(
+        itemId,
+        title: cachedItem.title,
+        body: cachedItem.content,
+      );
+    }
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
     final wasEnabled = idx >= 0 && rules[idx].enabled;
     final nextRule = ScheduledItemRule(
@@ -320,7 +366,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (idx >= 0) ...rules.skip(idx + 1),
     ];
     await _local.saveRules(rules);
-    await _saveAndSyncNotifications();
     if (enabled && !wasEnabled) {
       await locator<EngagementRepository>().record(
         itemId: itemId,
@@ -344,6 +389,15 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     required String itemId,
     required String configId,
   }) async {
+    await _saveAndSyncNotifications();
+    final cachedItem = _mp?.getItemById(itemId);
+    if (cachedItem != null) {
+      await _local.saveItemText(
+        itemId,
+        title: cachedItem.title,
+        body: cachedItem.content,
+      );
+    }
     final idx = rules.indexWhere((r) => r.itemId == itemId && r.configId == configId);
     final wasEnabled = idx >= 0 && rules[idx].enabled;
     final nextEnabled = !wasEnabled;
@@ -360,7 +414,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     await _local.saveRules(rules);
-    await _saveAndSyncNotifications();
     if (nextEnabled) {
       await locator<EngagementRepository>().record(
         itemId: itemId,
