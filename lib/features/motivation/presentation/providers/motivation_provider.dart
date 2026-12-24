@@ -156,6 +156,15 @@ class MotivationProvider extends ChangeNotifier {
         recommendationItems = results
             .expand((group) => group)
             .toList(growable: false);
+        // Make the already-loaded recommendation catalog available to local
+        // reminder resolution too; this must not trigger another repository read.
+        for (final item in recommendationItems) {
+          _cacheItem(item);
+        }
+        debugPrint(
+          '[MITA_CATALOG][CACHE] recommendation items cached='+
+          recommendationItems.length.toString()+'; totalItemCache='+_itemCache.length.toString(),
+        );
       }
     } catch (_) {
       if (requestId == _recommendationRequestId) {
@@ -288,7 +297,16 @@ class MotivationProvider extends ChangeNotifier {
       return cached;
     }
 
-    // 2) اگر توی لیست فعلی items هست
+    // 2) Reuse the already-loaded recommendation catalog for reminders.
+    // This avoids per-item repository reads during app startup.
+    for (final x in recommendationItems) {
+      if (x.id == id) {
+        _cacheItem(x);
+        return x;
+      }
+    }
+
+    // 3) اگر توی لیست فعلی items هست
     for (final x in items) {
       if (x.id == id) {
         print('✅ Found in items list: ${x.title}');
