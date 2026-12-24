@@ -11,7 +11,7 @@ import 'package:mita_motivate/features/motivation/presentation/screens/engagemen
 import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
-enum _MyItemsFilter { all, opened, read, dismissed, audio, reminders }
+enum _MyItemsFilter { all, opened, read, dismissed, reminders }
 
 class _ItemGroup {
   const _ItemGroup({required this.itemId, required this.events, this.item});
@@ -117,7 +117,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     _MyItemsFilter.opened => event.eventType == 'item_opened' || event.eventType == 'notification_opened',
     _MyItemsFilter.read => event.eventType == 'notification_marked_read',
     _MyItemsFilter.dismissed => event.eventType == 'notification_dismissed',
-    _MyItemsFilter.audio => event.eventType == 'audio_started' || event.eventType == 'audio_completed',
     _MyItemsFilter.reminders => event.eventType == 'notification_scheduled',
   };
 
@@ -134,7 +133,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
             ((summary['notification_opened_count'] as num?)?.toInt() ?? 0) > 0,
         _MyItemsFilter.read => (summary['notification_marked_read_count'] as num?)?.toInt() != 0,
         _MyItemsFilter.dismissed => (summary['notification_dismissed_count'] as num?)?.toInt() != 0,
-        _MyItemsFilter.audio => false,
         _MyItemsFilter.reminders => (summary['notification_scheduled_count'] as num?)?.toInt() != 0,
       };
       if (!visibleForFilter) continue;
@@ -164,8 +162,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     'item_opened' => 'محتوا باز شد',
     'item_viewed' => 'مشاهده محتوا',
     'item_completed' => 'محتوا تکمیل شد',
-    'audio_started' => 'صوت پخش شد',
-    'audio_completed' => 'صوت کامل شد',
     'item_favorited' => 'به علاقه‌مندی اضافه شد',
     'item_unfavorited' => 'از علاقه‌مندی حذف شد',
     _ => 'تعامل ثبت شد',
@@ -233,7 +229,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
                   _filterChip('بازشده', _MyItemsFilter.opened),
                   _filterChip('خواندم', _MyItemsFilter.read),
                   _filterChip('بستن با دکمه', _MyItemsFilter.dismissed),
-                  _filterChip('صوتی', _MyItemsFilter.audio),
                   _filterChip('یادآوری‌ها', _MyItemsFilter.reminders),
                 ],
               ),
