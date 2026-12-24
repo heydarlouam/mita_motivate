@@ -18,7 +18,22 @@ class NotificationsLocalDataSource {
     _scope = nextScope;
     if (userId == null) return;
 
-    for (final key in [_kConfigs, _kRules, _kItemTexts]) {
+    // Item text is a local reminder cache. Merge it from every older scope
+    // instead of skipping migration when an account already has a partial cache.
+    final accountTexts = _decodeItemTexts(storage.getString(_key(_kItemTexts)));
+    final guestTexts = _decodeItemTexts(storage.getString('guest::$_kItemTexts'));
+    final legacyTexts = _decodeItemTexts(storage.getString(_kItemTexts));
+    final mergedTexts = <String, dynamic>{
+      ...legacyTexts,
+      ...guestTexts,
+      ...accountTexts,
+    };
+    if (mergedTexts.isNotEmpty) {
+      await storage.setString(_key(_kItemTexts), jsonEncode(mergedTexts));
+    }
+    if (legacyTexts.isNotEmpty) await storage.remove(_kItemTexts);
+
+    for (final key in [_kConfigs, _kRules]) {
       final scopedKey = _key(key);
       if (storage.getString(scopedKey) != null) continue;
 
@@ -33,6 +48,18 @@ class NotificationsLocalDataSource {
       if (legacyValue == null) continue;
       await storage.setString(scopedKey, legacyValue);
       await storage.remove(key);
+    }
+  }
+
+  Map<String, dynamic> _decodeItemTexts(String? raw) {
+    if (raw == null || raw.isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map
+          ? Map<String, dynamic>.from(decoded)
+          : <String, dynamic>{};
+    } catch (_) {
+      return <String, dynamic>{};
     }
   }
 
