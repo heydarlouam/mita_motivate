@@ -57,8 +57,12 @@ class CentralSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Explicit user action from the Account screen. Runs every sync domain.
-  Future<void> syncNow() => _run();
+  /// Explicit user action from Settings & Personalization. Runs every sync domain.
+  Future<void> syncNow() {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    debugPrint('[MITA_SYNC][CENTRAL] user requested sync; authenticated=${userId != null}');
+    return _run();
+  }
 
   /// Invoked only as part of the explicit profile synchronization.
   Future<void> _syncNotificationsOnly() async {
@@ -79,10 +83,14 @@ class CentralSyncService extends ChangeNotifier {
   }
 
   Future<void> _performNotificationsSync(SyncTask task) async {
+    debugPrint('[MITA_SYNC][NOTIFICATIONS] started');
     try {
       await task();
+      debugPrint('[MITA_SYNC][NOTIFICATIONS] completed');
       lastError = null;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SYNC][NOTIFICATIONS] FAILED: $error');
+      debugPrintStack(stackTrace: stackTrace);
       lastError = 'همگام‌سازی اعلان‌ها انجام نشد.';
       await _refreshPendingCount();
       notifyListeners();
@@ -113,10 +121,14 @@ class CentralSyncService extends ChangeNotifier {
     SyncTask task, {
     required bool rethrowOnFailure,
   }) async {
+    debugPrint('[MITA_SYNC][FAVORITES] started');
     try {
       await task();
+      debugPrint('[MITA_SYNC][FAVORITES] completed');
       lastError = null;
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SYNC][FAVORITES] FAILED: $error');
+      debugPrintStack(stackTrace: stackTrace);
       lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد.';
       if (rethrowOnFailure) {
         await _refreshPendingCount();
@@ -149,33 +161,47 @@ class CentralSyncService extends ChangeNotifier {
     notifyListeners();
 
     var failed = false;
-    Future<void> runTask(Future<void> Function()? task) async {
-      if (task == null) return;
+    final failedDomains = <String>[];
+    Future<void> runTask(String domain, Future<void> Function()? task) async {
+      if (task == null) {
+        debugPrint('[MITA_SYNC][$domain] skipped: no sync handler registered');
+        return;
+      }
+      debugPrint('[MITA_SYNC][$domain] started');
       try {
         await task();
-      } catch (_) {
+        debugPrint('[MITA_SYNC][$domain] completed');
+      } catch (error, stackTrace) {
         failed = true;
+        failedDomains.add(domain);
+        debugPrint('[MITA_SYNC][$domain] FAILED: $error');
+        debugPrintStack(stackTrace: stackTrace);
       }
     }
 
     try {
-      await runTask(_syncNotificationsOnly);
-      await runTask(() => _syncFavoritesOnly(rethrowOnFailure: true));
+      final userId = Supabase.instance.client.auth.currentUser?.id;
+      debugPrint('[MITA_SYNC][CENTRAL] run started; authenticated=${userId != null}');
+      await runTask('NOTIFICATIONS', _syncNotificationsOnly);
+      await runTask('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true));
       if (_growthSync != null) {
-        await runTask(_growthSync);
+        await runTask('GROWTH', _growthSync);
       } else {
-        await runTask(_engagementRepository.syncPendingForCurrentUser);
+        await runTask('GROWTH_AND_FOOTPRINT', _engagementRepository.syncPendingForCurrentUser);
       }
 
       if (failed) {
-        lastError = 'بخشی از اطلاعات همگام نشد؛ تغییرات محلی حفظ شده‌اند و در تلاش بعدی دوباره ارسال می‌شوند.';
+        lastError = 'همگام‌سازی این بخش‌ها ناموفق بود: ${failedDomains.join('، ')}. جزئیات در لاگ MITA_SYNC ثبت شده است.';
+        debugPrint('[MITA_SYNC][CENTRAL] finished with failures: ${failedDomains.join(', ')}');
       } else {
         final now = DateTime.now();
         lastSuccessfulSync = now;
         await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
+        debugPrint('[MITA_SYNC][CENTRAL] all domains completed successfully at ${now.toIso8601String()}');
       }
     } finally {
       await _refreshPendingCount();
+      debugPrint('[MITA_SYNC][CENTRAL] final state; pending=$pendingChangesCount, lastError=${lastError ?? 'none'}');
       isSyncing = false;
       notifyListeners();
     }
