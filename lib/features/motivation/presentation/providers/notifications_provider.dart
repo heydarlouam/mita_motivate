@@ -11,6 +11,7 @@ import "package:mita_motivate/features/motivation/data/repositories/mantra/mantr
 import "package:uuid/uuid.dart";
 import "../../../../core/notifications/notification_models.dart";
 import "../../../../core/notifications/notification_service.dart";
+import "../../../../core/notifications/notification_item_resolver.dart";
 import "../../../../core/settings/notifications_local_datasource.dart";
 import "../../../../core/sync/notification_preferences_sync_service.dart";
 import "../../../../core/storage/app_storage.dart";
@@ -177,29 +178,35 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     print('🔄 Rescheduling all notifications...');
     print('📋 Rules count: ${rules.length}');
 
-    // The catalog is now lazy-loaded. Do not cancel existing OS reminders
-    // while their item text is not in memory yet.
-    final hasEnabledRules = rules.any((rule) => rule.enabled);
-    if (hasEnabledRules && (_mp == null || _mp!.isCacheEmpty())) {
-      print('⏭️ Keeping existing reminders; catalog items have not been loaded yet.');
-      return;
-    }
+    final enabledRules = rules.where((rule) => rule.enabled).toList(growable: false);
+    debugPrint(
+      '[MITA_REMINDER][PROVIDER] reschedule requested; '
+      'configs=${configs.length}, rules=${rules.length}, '
+      'enabledRules=${enabledRules.length}, '
+      'motivationCache=${_mp?.getCacheSize() ?? 0}',
+    );
 
-    print('📦 MotivationProvider cache size: ${_mp?.getCacheSize() ?? 0}');
+    // The screen catalog is lazy-loaded and may not contain every scheduled
+    // item. Resolve missing items from their repositories instead of skipping
+    // them after cancelAll() has removed the previous OS schedules.
+    final resolved = <String, Future<({String title, String body})?>>{};
 
     await _notif.rescheduleAll(
       configs: configs,
       rules: rules,
-      resolveItemText: (itemId) async {
-        print('🔍 Resolving item: $itemId');
-        final item = _mp?.getItemById(itemId);
-        if (item == null) {
-          print('❌ Item not found: $itemId');
-          return null;
-        }
-        print('✅ Item found: ${item.title}');
-        return (title: item.title, body: item.content);
-      },
+      resolveItemText: (itemId) => resolved.putIfAbsent(itemId, () async {
+        final itemText = await resolveNotificationItemText(
+          cachedItem: _mp?.getItemById(itemId),
+          loadQuote: () => _quoteRepo.getQuoteById(itemId),
+          loadMusic: () => _musicRepo.getMusicById(itemId),
+          loadMantra: () => _mantraRepo.getMantraById(itemId),
+        );
+        debugPrint(
+          '[MITA_REMINDER][PROVIDER] item resolution; '
+          'itemId=$itemId, found=${itemText != null}',
+        );
+        return itemText;
+      }),
     );
   }
   // ---------- Config CRUD ----------
