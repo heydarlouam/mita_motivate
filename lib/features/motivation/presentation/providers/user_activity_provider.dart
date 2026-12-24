@@ -97,11 +97,11 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Called by CentralSyncService only, never by page entry or lifecycle.
-  Future<void> syncGrowthBackup({required bool force}) async {
+  Future<void> syncGrowthBackup() async {
     final userId = _userId;
     if (userId == null) return;
     await _migrateGuestDailyGoal(userId);
-    await locator<EngagementRepository>().syncPendingForCurrentUser(force: force);
+    await locator<EngagementRepository>().syncPendingForCurrentUser();
     if (_userId != userId) return;
     await _syncPendingDailyGoal(userId);
     if (_userId != userId) return;
