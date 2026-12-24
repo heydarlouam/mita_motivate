@@ -110,20 +110,32 @@ class CentralSyncService extends ChangeNotifier {
     lastError = null;
     notifyListeners();
 
+    var failed = false;
+    Future<void> runTask(Future<void> Function()? task) async {
+      if (task == null) return;
+      try {
+        await task();
+      } catch (_) {
+        failed = true;
+      }
+    }
+
     try {
-      await _notificationsSync?.call();
-      await _favoritesSync?.call();
+      await runTask(_notificationsSync?.call);
+      await runTask(_favoritesSync?.call);
       if (_growthSync != null) {
-        await _growthSync!(force: force);
+        await runTask(() => _growthSync!(force: force));
       } else {
-        await _engagementRepository.syncPendingForCurrentUser(force: force);
+        await runTask(() => _engagementRepository.syncPendingForCurrentUser(force: force));
       }
 
-      final now = DateTime.now();
-      lastSuccessfulSync = now;
-      await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
-    } catch (error) {
-      lastError = 'همگام‌سازی کامل نشد؛ اطلاعات محلی حفظ شده‌اند و می‌توان دوباره تلاش کرد.';
+      if (failed) {
+        lastError = 'بخشی از اطلاعات همگام نشد؛ تغییرات محلی حفظ شده‌اند و در تلاش بعدی دوباره ارسال می‌شوند.';
+      } else {
+        final now = DateTime.now();
+        lastSuccessfulSync = now;
+        await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
+      }
     } finally {
       await _refreshPendingCount();
       isSyncing = false;
