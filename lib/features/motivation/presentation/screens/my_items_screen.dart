@@ -37,6 +37,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
   String? _error;
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _itemsById = const {};
+  Map<String, Map<String, dynamic>> _cloudItemSummaries = const {};
 
   @override
   void initState() {
@@ -50,6 +51,8 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       final engagement = locator<EngagementRepository>();
       await engagement.syncPendingForCurrentUser();
       final events = await engagement.loadEventsForCurrentUser();
+      Map<String, Map<String, dynamic>> cloudSummaries = {};
+      try { cloudSummaries = await engagement.loadCloudItemSummaries(); } catch (_) {}
       final items = <ItemEntity>[];
       // The journal is local-first: catalog hydration is optional so guests
       // can still inspect their history while offline.
@@ -68,6 +71,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       setState(() {
         _events = events..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
         _itemsById = {for (final item in items) item.id: item};
+        _cloudItemSummaries = cloudSummaries;
         _loading = false;
       });
     } catch (_) {
@@ -92,6 +96,18 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final grouped = <String, List<EngagementEvent>>{};
     for (final event in _events.where(_matches)) {
       grouped.putIfAbsent(event.itemId, () => <EngagementEvent>[]).add(event);
+    }
+    for (final entry in _cloudItemSummaries.entries) {
+      grouped.putIfAbsent(entry.key, () {
+        final summary = entry.value;
+        final occurredAt = DateTime.tryParse(summary['last_activity_at']?.toString() ?? '') ?? DateTime.now();
+        return <EngagementEvent>[EngagementEvent(
+          id: 'cloud-summary-${entry.key}', itemId: entry.key, eventType: 'item_opened',
+          source: 'cloud_summary', ownerScope: 'cloud', occurredAt: occurredAt,
+          metadata: {'cloud_summary_only': true, 'item_title': summary['item_title']?.toString() ?? ''},
+          synced: true,
+        )];
+      });
     }
     final result = grouped.entries.map((entry) {
       entry.value.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
@@ -130,9 +146,22 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final groups = _groups;
-    final opens = _events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
-    final reads = _events.where((e) => e.eventType == 'notification_marked_read').length;
-    final dismissed = _events.where((e) => e.eventType == 'notification_dismissed').length;
+    int cloudTotal(String key) => _cloudItemSummaries.values.fold<int>(
+      0, (sum, row) => sum + ((row[key] as num?)?.toInt() ?? 0),
+    );
+    final hasCloudSummary = _cloudItemSummaries.isNotEmpty;
+    final opens = hasCloudSummary
+        ? cloudTotal('item_opened_count') + cloudTotal('notification_opened_count')
+        : _events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
+    final reads = hasCloudSummary
+        ? cloudTotal('notification_marked_read_count')
+        : _events.where((e) => e.eventType == 'notification_marked_read').length;
+    final dismissed = hasCloudSummary
+        ? cloudTotal('notification_dismissed_count')
+        : _events.where((e) => e.eventType == 'notification_dismissed').length;
+    final itemCount = hasCloudSummary
+        ? _cloudItemSummaries.length
+        : _events.map((e) => e.itemId).toSet().length;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -153,7 +182,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             children: [
-              _summaryCard(theme, opens, reads, dismissed),
+              _summaryCard(theme, itemCount, opens, reads, dismissed),
               const SizedBox(height: 16),
               Text('تاریخچه محتوا', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
@@ -197,7 +226,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     onSelected: (_) => setState(() => _filter = value),
   );
 
-  Widget _summaryCard(ThemeData theme, int opens, int reads, int dismissed) {
+  Widget _summaryCard(ThemeData theme, int itemCount, int opens, int reads, int dismissed) {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -207,7 +236,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5)),
         const SizedBox(height: 16),
         Row(children: [
-          _metric(theme, _events.map((e) => e.itemId).toSet().length.toString(), 'آیتم'),
+          _metric(theme, itemCount.toString(), 'آیتم'),
           _metric(theme, opens.toString(), 'بازشدن'),
           _metric(theme, reads.toString(), 'خواندم'),
           _metric(theme, dismissed.toString(), 'بستن با دکمه'),
@@ -233,12 +262,27 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     final storedTitle = group.events
         .map((event) => event.metadata['item_title']?.toString())
         .firstWhere((value) => value != null && value.isNotEmpty, orElse: () => null);
-    final counts = <String, int>{
-      'بازکردن': group.events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length,
-      'خواندم': group.count('notification_marked_read'),
-      'بستن با دکمه': group.count('notification_dismissed'),
+    final cloud = _cloudItemSummaries[group.itemId];
+    final counts = cloud == null ? <String, int>{
+      'بازکردن محتوا': group.count('item_opened'),
+      'مشاهده': group.count('item_viewed'),
+      'تکمیل': group.count('item_completed'),
+      'علاقه‌مندی': group.count('item_favorited'),
+      'حذف علاقه‌مندی': group.count('item_unfavorited'),
       'یادآوری': group.count('notification_scheduled'),
-      'صوت': group.events.where((e) => e.eventType == 'audio_started' || e.eventType == 'audio_completed').length,
+      'بازکردن اعلان': group.count('notification_opened'),
+      'بستن با دکمه': group.count('notification_dismissed'),
+      'خواندم': group.count('notification_marked_read'),
+    } : <String, int>{
+      'بازکردن محتوا': (cloud['item_opened_count'] as num?)?.toInt() ?? 0,
+      'مشاهده': (cloud['item_viewed_count'] as num?)?.toInt() ?? 0,
+      'تکمیل': (cloud['item_completed_count'] as num?)?.toInt() ?? 0,
+      'علاقه‌مندی': (cloud['item_favorited_count'] as num?)?.toInt() ?? 0,
+      'حذف علاقه‌مندی': (cloud['item_unfavorited_count'] as num?)?.toInt() ?? 0,
+      'یادآوری': (cloud['notification_scheduled_count'] as num?)?.toInt() ?? 0,
+      'بازکردن اعلان': (cloud['notification_opened_count'] as num?)?.toInt() ?? 0,
+      'بستن با دکمه': (cloud['notification_dismissed_count'] as num?)?.toInt() ?? 0,
+      'خواندم': (cloud['notification_marked_read_count'] as num?)?.toInt() ?? 0,
     }..removeWhere((_, value) => value == 0);
 
     final content = Row(
@@ -299,12 +343,13 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
             ),
           ),
           const SizedBox(height: 7),
-          Align(
+          if (group.events.any((event) => event.metadata['cloud_summary_only'] != true))
+            Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               onPressed: () => _showInteractionHistory(group),
               icon: const Icon(Icons.bar_chart_rounded, size: 19),
-              label: Text('نمودار و تاریخچه تعاملات (' + group.events.length.toString() + ')'),
+              label: Text('جزئیات رویدادهای این دستگاه (' + group.events.where((event) => event.metadata['cloud_summary_only'] != true).length.toString() + ')'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -329,7 +374,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       backgroundColor: Colors.transparent,
       builder: (context) => _ItemInteractionSheet(
         title: item?.title ?? storedTitle ?? 'تاریخچه تعاملات',
-        events: group.events,
+        events: group.events.where((event) => event.metadata['cloud_summary_only'] != true).toList(),
         eventLabel: _eventLabel,
         dateLabel: _dateLabel,
       ),
