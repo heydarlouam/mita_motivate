@@ -463,16 +463,20 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Guest playback cache remains device-only and is never sent to Supabase.
   Future<void> _migrateGuestPlayback(String userId) async {
     final guestValues = _readLocalPlayback(null);
-    if (guestValues.isEmpty) return;
-    final accountValues = _readLocalPlayback(userId);
-    for (final entry in guestValues.entries) {
-      accountValues.putIfAbsent(entry.key, () => entry.value);
+    if (guestValues.isNotEmpty) {
+      final accountValues = _readLocalPlayback(userId);
+      for (final entry in guestValues.entries) {
+        accountValues.putIfAbsent(entry.key, () => entry.value);
+      }
+      await _storage.setString(
+        _playbackLocalKey(userId),
+        jsonEncode(accountValues),
+      );
+      await _storage.remove(_playbackLocalKey(null));
     }
-    await _storage.setString(
-      _playbackLocalKey(userId),
-      jsonEncode(accountValues),
-    );
-    await _storage.remove(_playbackLocalKey(null));
+
+    // Retire legacy cloud-playback queue keys for every signed-in account,
+    // even when this device has no guest playback cache to migrate.
     await _storage.remove('activity_playback_sync_pending_v1::user_$userId');
     await _storage.remove('activity_playback_pending_items_v1::user_$userId');
   }
