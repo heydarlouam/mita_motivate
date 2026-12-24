@@ -117,7 +117,7 @@ class EngagementRepository {
     return loadLocalEvents(ownerScope: scope);
   }
 
-  /// Invoked only by CentralSyncService from the Account screen.
+  /// Invoked only by CentralSyncService from Personalization settings.
   Future<int> pendingSyncableEventCount() async {
     final scope = await currentOwnerScope();
     final events = await loadLocalEvents(ownerScope: scope);
