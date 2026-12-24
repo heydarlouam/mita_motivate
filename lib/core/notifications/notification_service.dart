@@ -304,10 +304,7 @@ class NotificationService {
     });
 
     tz.initializeTimeZones();
-
-    final tzInfo = await FlutterTimezone.getLocalTimezone();
-    final tzName = tzInfo.identifier;
-    tz.setLocalLocation(tz.getLocation(tzName));
+    await _refreshLocalTimezone();
 
     const androidInit = AndroidInitializationSettings('ic_notification');
     const iosInit = DarwinInitializationSettings(
@@ -575,12 +572,31 @@ class NotificationService {
     }
   }
 
+  /// Refreshes the IANA timezone from the device before rebuilding alarms.
+  /// This is also called after returning from Settings or a timezone change.
+  Future<void> _refreshLocalTimezone() async {
+    try {
+      final tzInfo = await FlutterTimezone.getLocalTimezone();
+      final location = tz.getLocation(tzInfo.identifier);
+      if (tz.local.name != location.name) {
+        tz.setLocalLocation(location);
+        debugPrint('[MITA_REMINDER][TIMEZONE] updated local timezone=${location.name}');
+      }
+    } catch (error, stackTrace) {
+      // Keep the last known valid timezone; a timezone lookup failure must
+      // never prevent the rest of the app from starting.
+      debugPrint('[MITA_REMINDER][TIMEZONE] refresh failed; keeping ${tz.local.name}: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   Future<void> rescheduleAll({
     required List<NotificationConfig> configs,
     required List<ScheduledItemRule> rules,
     required Future<({String title, String body})?> Function(String itemId) resolveItemText,
   }) async {
     await ensureInitialized();
+    await _refreshLocalTimezone();
 
     final granted = await isPermissionGranted();
     debugPrint(
@@ -593,15 +609,35 @@ class NotificationService {
       return;
     }
 
-    // Resolve every item before touching OS alarms. A temporary repository
-    // failure must never erase reminders that were already scheduled.
+    // Build the desired ID set from the persisted rules, not only from
+    // successfully resolved content. This protects an existing OS reminder
+    // when its item text is temporarily unavailable on this device.
+    final configById = <String, NotificationConfig>{
+      for (final config in configs) config.id: config,
+    };
+    final desiredIds = <int>{};
+    for (final rule in rules) {
+      if (!rule.enabled || rule.itemId.trim().isEmpty) continue;
+      final config = configById[rule.configId];
+      if (config == null || !config.enabled || config.id.trim().isEmpty) continue;
+      if (config.repeat == NotifyRepeat.daily) {
+        desiredIds.add(_notifId(rule.itemId, config.id));
+      } else {
+        for (final weekday in config.weekdays.toSet()) {
+          if (weekday >= DateTime.monday && weekday <= DateTime.sunday) {
+            desiredIds.add(_notifId('${rule.itemId}@$weekday', config.id));
+          }
+        }
+      }
+    }
+
+    // Resolve and schedule each valid reminder independently. A missing item
+    // or one failing repository read must not block unrelated reminders.
     final resolvedSchedules = <
         ({NotificationConfig config, String itemId, String title, String body})>[];
-
     for (final rule in rules) {
-      if (!rule.enabled) continue;
-
-      final config = configs.where((c) => c.id == rule.configId).cast<NotificationConfig?>().firstOrNull;
+      if (!rule.enabled || rule.itemId.trim().isEmpty) continue;
+      final config = configById[rule.configId];
       if (config == null || !config.enabled) {
         debugPrint(
           '[MITA_REMINDER][SCHEDULER] skipped rule: missing/disabled config; '
@@ -610,10 +646,22 @@ class NotificationService {
         continue;
       }
 
+      final validationError = notificationConfigValidationError(config);
+      if (validationError != null) {
+        debugPrint(
+          '[MITA_REMINDER][SCHEDULER] invalid config preserved existing alarms; '
+          'configId=${config.id}, reason=$validationError',
+        );
+        continue;
+      }
+
       try {
         final txt = await resolveItemText(rule.itemId);
         if (txt == null) {
-          debugPrint('[MITA_REMINDER][SCHEDULER] skipped rule: item not found; itemId=${rule.itemId}');
+          debugPrint(
+            '[MITA_REMINDER][SCHEDULER] unresolved item; existing alarm preserved; '
+            'itemId=${rule.itemId}',
+          );
           continue;
         }
         resolvedSchedules.add((
@@ -625,10 +673,10 @@ class NotificationService {
       } catch (error, stackTrace) {
         debugPrint(
           '[MITA_REMINDER][SCHEDULER] resolution failed; '
-          'keeping existing OS reminders. itemId=${rule.itemId}, error=$error',
+          'this reminder is preserved and other reminders continue. '
+          'itemId=${rule.itemId}, error=$error',
         );
         debugPrintStack(stackTrace: stackTrace);
-        return;
       }
     }
 
@@ -644,27 +692,36 @@ class NotificationService {
       'mode=$scheduleMode',
     );
 
-    final desiredIds = <int>{};
+    // Try every resolved reminder. If any OS registration fails, do not
+    // run stale cleanup: old alarms remain a recovery path for failed IDs.
+    var schedulingFailed = false;
     for (final schedule in resolvedSchedules) {
-      if (schedule.config.repeat == NotifyRepeat.daily) {
-        desiredIds.add(_notifId(schedule.itemId, schedule.config.id));
-      } else {
-        for (final weekday in schedule.config.weekdays) {
-          desiredIds.add(_notifId('${schedule.itemId}@$weekday', schedule.config.id));
-        }
+      try {
+        await _scheduleItem(
+          schedule.itemId,
+          schedule.config,
+          title: schedule.title,
+          body: schedule.body,
+          androidScheduleMode: scheduleMode,
+        );
+      } catch (error, stackTrace) {
+        schedulingFailed = true;
+        debugPrint(
+          '[MITA_REMINDER][SCHEDULER] registration failed; '
+          'continuing with other reminders and preserving old alarms. '
+          'itemId=${schedule.itemId}, configId=${schedule.config.id}, error=$error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
       }
     }
 
-    // Register the new set first. Keep existing alarms if any registration
-    // fails; remove only stale Mita reminders after all registrations succeed.
-    for (final schedule in resolvedSchedules) {
-      await _scheduleItem(
-        schedule.itemId,
-        schedule.config,
-        title: schedule.title,
-        body: schedule.body,
-        androidScheduleMode: scheduleMode,
+    if (schedulingFailed) {
+      final pending = await _plugin.pendingNotificationRequests();
+      debugPrint(
+        '[MITA_REMINDER][SCHEDULER] cleanup skipped after partial failure; '
+        'resolvedSchedules=${resolvedSchedules.length}, pendingOSNotifications=${pending.length}',
       );
+      return;
     }
 
     final pendingBeforeCleanup = await _plugin.pendingNotificationRequests();
@@ -699,6 +756,59 @@ class NotificationService {
       'pendingOSNotifications=${pending.length}, '
       'ids=${pending.map((entry) => entry.id).join(',')}',
     );
+  }
+
+  Future<void> _zonedScheduleWithExactFallback({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime scheduledDate,
+    required NotificationDetails notificationDetails,
+    required AndroidScheduleMode androidScheduleMode,
+    required DateTimeComponents matchDateTimeComponents,
+    required String payload,
+  }) async {
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: notificationDetails,
+        androidScheduleMode: androidScheduleMode,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
+    } on PlatformException catch (error, stackTrace) {
+      final message = (error.message ?? '').toLowerCase();
+      final exactPermissionFailure = error.code.toLowerCase().contains('exact') ||
+          message.contains('exact alarm') ||
+          message.contains('schedule exact alarms');
+      final permissionWasRevoked = _isAndroid &&
+          androidScheduleMode == AndroidScheduleMode.exactAllowWhileIdle &&
+          !await canScheduleExactAlarms();
+
+      if (!_isAndroid ||
+          androidScheduleMode != AndroidScheduleMode.exactAllowWhileIdle ||
+          (!exactPermissionFailure && !permissionWasRevoked)) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+
+      debugPrint(
+        '[MITA_REMINDER][EXACT_PERMISSION] exact scheduling rejected; '
+        'retrying inexact; id=$id, code=${error.code}',
+      );
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: matchDateTimeComponents,
+        payload: payload,
+      );
+    }
   }
 
   Future<void> _scheduleItem(
@@ -780,7 +890,7 @@ class NotificationService {
           '[MITA_REMINDER][SCHEDULE] daily; id=$id, itemId=$itemId, '
           'configId=${c.id}, at=${next.toIso8601String()}, tz=${tz.local.name}',
         );
-        await _plugin.zonedSchedule(
+        await _zonedScheduleWithExactFallback(
           id: id,
           title: rtlTitle,
           body: rtlBody,
@@ -810,7 +920,7 @@ class NotificationService {
           '[MITA_REMINDER][SCHEDULE] weekly; id=$wId, itemId=$itemId, '
           'configId=${c.id}, weekday=$wd, at=${next.toIso8601String()}, tz=${tz.local.name}',
         );
-        await _plugin.zonedSchedule(
+        await _zonedScheduleWithExactFallback(
           id: wId,
           title: rtlTitle,
           body: rtlBody,
@@ -834,11 +944,28 @@ class NotificationService {
   tz.TZDateTime _nextDaily(int hour, int minute) {
     final now = tz.TZDateTime.now(tz.local);
     var scheduled = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
-    if (!scheduled.isAfter(now)) scheduled = scheduled.add(const Duration(days: 1));
+    if (!scheduled.isAfter(now)) {
+      // Construct the next calendar date rather than adding 24 elapsed hours;
+      // this preserves the selected wall-clock time across DST boundaries.
+      scheduled = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + 1,
+        hour,
+        minute,
+      );
+    }
     return scheduled;
   }
 
   tz.TZDateTime _nextWeekly(int weekday1to7, int hour, int minute) {
+    if (weekday1to7 < DateTime.monday || weekday1to7 > DateTime.sunday) {
+      throw ArgumentError.value(weekday1to7, 'weekday1to7', 'Must be between 1 and 7');
+    }
+    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+      throw ArgumentError('Reminder time must be a valid 24-hour time.');
+    }
     final now = tz.TZDateTime.now(tz.local);
     var scheduled = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
 
