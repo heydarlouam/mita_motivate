@@ -477,7 +477,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     return operation;
   }
 
-  List<ScheduledItemRule>(String itemId) =>
+  List<ScheduledItemRule> rulesForItem(String itemId) =>
       rules.where((r) => r.itemId == itemId).toList(growable: false);
 
   Future<void> toggleScheduleItem({
