@@ -126,7 +126,7 @@ class EngagementRepository {
     ).length;
   }
 
-  Future<void> syncPendingForCurrentUser({bool force = false}) async {
+  Future<void> syncPendingForCurrentUser() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
 
