@@ -67,11 +67,11 @@ class CentralSyncService extends ChangeNotifier {
   Future<void> syncNow() => _run(force: true);
 
   /// Invoked only as part of the explicit profile synchronization.
-  Future<void> syncNotificationsOnly() async {
+  Future<void> _syncNotificationsOnly() async {
     final running = _notificationsInFlight;
     if (running != null) {
       await running;
-      return syncNotificationsOnly();
+      return _syncNotificationsOnly();
     }
     final task = _notificationsSync;
     if (task == null) return;
@@ -98,11 +98,11 @@ class CentralSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> syncFavoritesOnly({bool rethrowOnFailure = false}) async {
+  Future<void> _syncFavoritesOnly({bool rethrowOnFailure = false}) async {
     final running = _favoritesInFlight;
     if (running != null) {
       await running;
-      return syncFavoritesOnly(rethrowOnFailure: rethrowOnFailure);
+      return _syncFavoritesOnly(rethrowOnFailure: rethrowOnFailure);
     }
     final task = _favoritesSync;
     if (task == null) return;
@@ -171,8 +171,8 @@ class CentralSyncService extends ChangeNotifier {
     }
 
     try {
-      await runTask(syncNotificationsOnly);
-      await runTask(() => syncFavoritesOnly(rethrowOnFailure: true));
+      await runTask(_syncNotificationsOnly);
+      await runTask(() => _syncFavoritesOnly(rethrowOnFailure: true));
       if (_growthSync != null) {
         await runTask(() => _growthSync!(force: force));
       } else {
