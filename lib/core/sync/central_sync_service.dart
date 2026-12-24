@@ -220,9 +220,7 @@ class CentralSyncService extends ChangeNotifier {
     try {
       var count = 0;
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      final ownerScope = await _engagementRepository.currentOwnerScope();
-      final events = await _engagementRepository.loadLocalEvents(ownerScope: ownerScope);
-      count += events.where((event) => !event.synced).length;
+      count += await _engagementRepository.pendingSyncableEventCount();
 
       if (userId != null) {
         if (_storage.getBool('${StorageKeys.notificationsSyncPending}::user_$userId') ?? false) {
