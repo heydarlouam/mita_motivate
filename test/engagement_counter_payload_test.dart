@@ -3,6 +3,13 @@ import 'package:mita_motivate/core/engagement/engagement_counter_payload.dart';
 
 void main() {
   group('EngagementCounterPayload', () {
+    test('both app and notification opens count as content opens for growth', () {
+      expect(EngagementCounterPayload.isContentOpenEvent('item_opened'), isTrue);
+      expect(EngagementCounterPayload.isContentOpenEvent('notification_opened'), isTrue);
+      expect(EngagementCounterPayload.isContentOpenEvent('notification_dismissed'), isFalse);
+      expect(EngagementCounterPayload.isContentOpenEvent('notification_marked_read'), isFalse);
+    });
+
     test('fills every required aggregate counter when an old snapshot omits it', () {
       final normalized = EngagementCounterPayload.normalize({
         'item_opened_count': 3,
