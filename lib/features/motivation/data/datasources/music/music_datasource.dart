@@ -5,6 +5,7 @@ abstract class MusicDataSource {
   Future<List<MusicItemModel>> getAll();
   Future<List<MusicItemModel>> getForRecommendations();
   Future<MusicItemModel?> getById(String id);
+  Future<MusicItemModel?> getByIdForNotification(String id);
   Future<List<MusicItemModel>> getBySubcategoryId(String subcategoryId);
   Future<void> clearCache();
 }
@@ -102,6 +103,15 @@ class MusicDataSourceImpl implements MusicDataSource {
   @override
   Future<MusicItemModel?> getById(String id) async {
     final all = await getAll();
+    for (final item in all) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  @override
+  Future<MusicItemModel?> getByIdForNotification(String id) async {
+    final all = await _fetch(includeAudioAssets: false);
     for (final item in all) {
       if (item.id == id) return item;
     }
