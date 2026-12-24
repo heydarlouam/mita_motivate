@@ -311,6 +311,31 @@ class NotificationService {
       requestAlertPermission: false,
       requestBadgePermission: false,
       requestSoundPermission: false,
+      notificationCategories: <DarwinNotificationCategory>[
+        DarwinNotificationCategory(
+          'mita_reminders',
+          actions: <DarwinNotificationAction>[
+            DarwinNotificationAction.plain(
+              'dismiss_notification',
+              'بستن',
+              options: <DarwinNotificationActionOption>{
+                DarwinNotificationActionOption.destructive,
+              },
+            ),
+            DarwinNotificationAction.plain(
+              'open_item',
+              'باز کردن آیتم',
+              options: <DarwinNotificationActionOption>{
+                DarwinNotificationActionOption.foreground,
+              },
+            ),
+            DarwinNotificationAction.plain(
+              'mark_as_read',
+              'خواندم',
+            ),
+          ],
+        ),
+      ],
     );
     const initSettings = InitializationSettings(
       android: androidInit,
@@ -877,6 +902,7 @@ class NotificationService {
         ],
       ),
       iOS: const DarwinNotificationDetails(
+        categoryIdentifier: 'mita_reminders',
         presentAlert: true,
         presentBadge: true,
         presentSound: true,
