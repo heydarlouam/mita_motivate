@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -98,12 +97,18 @@ class EngagementRepository with WidgetsBindingObserver {
         notificationId: notificationId,
         metadata: metadata,
       );
-      await _mutate((events) {
-        events.add(event);
-        _pruneSyncedEvents(events);
+      final write = _writeQueue.then((_) async {
+        await _importLegacyPreferencesEvents();
+        await _database.upsertActivityEvent(event.toMap());
+        await _database.pruneSyncedActivityEvents(
+          ownerScope: ownerScope,
+          keepAtMost: _maxLocalEvents,
+        );
       });
+      _writeQueue = write.catchError((_) {});
+      await write;
 
-      // This call is cheap when the seven-day window has not elapsed.
+      // No network request is made unless the seven-day sync window elapsed.
       final userId = _userIdFromScope(ownerScope);
       if (userId != null && _client.auth.currentUser?.id == userId) {
         unawaited(syncPendingForCurrentUser());
@@ -155,8 +160,7 @@ class EngagementRepository with WidgetsBindingObserver {
   }
 
   Future<void> _syncIfDue(String userId) async {
-    final key = _lastSyncKey(userId);
-    final lastRaw = await _database.readSyncValue(key);
+    final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
     final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
     final now = DateTime.now().toUtc();
     if (lastSync != null && now.difference(lastSync) < _syncInterval) return;
@@ -171,11 +175,10 @@ class EngagementRepository with WidgetsBindingObserver {
     try {
       await _importLegacyPreferencesEvents();
       await _migrateGuestEvents(userId);
-
       if (_client.auth.currentUser?.id != userId) return;
 
-      // Restore only the remote changes created since the previous successful
-      // sync. A new device has no checkpoint and receives its recent history.
+      // Restore remote events from other devices. A new device has no
+      // checkpoint and receives the latest retained history.
       dynamic remoteQuery = _client
           .from('user_item_events')
           .select(
@@ -193,6 +196,7 @@ class EngagementRepository with WidgetsBindingObserver {
           .order('created_at', ascending: false)
           .limit(_maxLocalEvents);
 
+      final restored = <Map<String, dynamic>>[];
       for (final value in remoteRows as List) {
         if (value is! Map<String, dynamic>) continue;
         final relation = value['content_items'];
@@ -206,8 +210,7 @@ class EngagementRepository with WidgetsBindingObserver {
             metadata['legacy_item_id']?.toString();
         final eventId = value['client_event_id']?.toString();
         if (itemId == null || itemId.isEmpty || eventId == null) continue;
-
-        await _database.upsertActivityEvent({
+        restored.add({
           'id': eventId,
           'item_id': itemId,
           'event_type': value['event_type']?.toString() ?? '',
@@ -222,7 +225,7 @@ class EngagementRepository with WidgetsBindingObserver {
           'synced': true,
         });
       }
-
+      await _database.upsertActivityEvents(restored);
       if (_client.auth.currentUser?.id != userId) return;
 
       final pending = (await loadLocalEvents(ownerScope: scope))
@@ -305,18 +308,15 @@ class EngagementRepository with WidgetsBindingObserver {
   Future<void> _migrateGuestEvents(String userId) async {
     final guestId = _storage.getString(StorageKeys.engagementGuestId);
     if (guestId == null || guestId.isEmpty) return;
-    final guestScope = 'guest:$guestId';
-    final userScope = 'user:$userId';
-    await _mutate((events) {
-      for (var i = 0; i < events.length; i++) {
-        if (events[i].ownerScope == guestScope) {
-          events[i] = events[i].copyWith(
-            ownerScope: userScope,
-            synced: false,
-          );
-        }
-      }
+    final write = _writeQueue.then((_) async {
+      await _importLegacyPreferencesEvents();
+      await _database.moveActivityEvents(
+        fromOwnerScope: 'guest:$guestId',
+        toOwnerScope: 'user:$userId',
+      );
     });
+    _writeQueue = write.catchError((_) {});
+    await write;
   }
 
   Future<void> _importLegacyPreferencesEvents() async {
@@ -325,40 +325,15 @@ class EngagementRepository with WidgetsBindingObserver {
     if (raw == null || raw.isEmpty) return;
 
     final legacyEvents = EngagementEvent.decodeList(raw);
-    for (final event in legacyEvents) {
-      await _database.upsertActivityEvent(event.toMap());
-    }
+    await _database.upsertActivityEvents(
+      legacyEvents.map((event) => event.toMap()),
+    );
 
     // Do not remove a value that a background notification isolate changed
     // while the import was running. A later foreground pass will import it.
     await _storage.reload();
     if (_storage.getString(StorageKeys.engagementEvents) == raw) {
       await _storage.remove(StorageKeys.engagementEvents);
-    }
-  }
-
-  Future<void> _mutate(
-    void Function(List<EngagementEvent> events) mutation,
-  ) {
-    final next = _writeQueue.then((_) async {
-      await _importLegacyPreferencesEvents();
-      final events = (await _database.readActivityEvents())
-          .map(EngagementEvent.fromMap)
-          .toList(growable: true);
-      mutation(events);
-      await _database.replaceActivityEvents(
-        events.map((event) => event.toMap()).toList(growable: false),
-      );
-    });
-    _writeQueue = next.catchError((_) {});
-    return next;
-  }
-
-  static void _pruneSyncedEvents(List<EngagementEvent> events) {
-    while (events.length > _maxLocalEvents) {
-      final oldestSynced = events.indexWhere((event) => event.synced);
-      if (oldestSynced < 0) break;
-      events.removeAt(oldestSynced);
     }
   }
 
