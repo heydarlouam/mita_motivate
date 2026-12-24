@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:mita_motivate/core/engagement/engagement_event.dart';
+import 'package:mita_motivate/core/engagement/footprint_count_calculator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
@@ -177,14 +178,29 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
     );
     final hasCloudSummary = _cloudItemSummaries.isNotEmpty;
     final opens = hasCloudSummary
-        ? cloudTotal('item_opened_count') + cloudTotal('notification_opened_count') +
-            _events.where((e) => !e.synced && (e.eventType == 'item_opened' || e.eventType == 'notification_opened')).length
+        ? FootprintCountCalculator.total(
+            cloudCount: cloudTotal('item_opened_count'),
+            localEvents: _events,
+            eventType: 'item_opened',
+          ) + FootprintCountCalculator.total(
+            cloudCount: cloudTotal('notification_opened_count'),
+            localEvents: _events,
+            eventType: 'notification_opened',
+          )
         : _events.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
     final reads = hasCloudSummary
-        ? cloudTotal('notification_marked_read_count') + _events.where((e) => !e.synced && e.eventType == 'notification_marked_read').length
+        ? FootprintCountCalculator.total(
+            cloudCount: cloudTotal('notification_marked_read_count'),
+            localEvents: _events,
+            eventType: 'notification_marked_read',
+          )
         : _events.where((e) => e.eventType == 'notification_marked_read').length;
     final dismissed = hasCloudSummary
-        ? cloudTotal('notification_dismissed_count') + _events.where((e) => !e.synced && e.eventType == 'notification_dismissed').length
+        ? FootprintCountCalculator.total(
+            cloudCount: cloudTotal('notification_dismissed_count'),
+            localEvents: _events,
+            eventType: 'notification_dismissed',
+          )
         : _events.where((e) => e.eventType == 'notification_dismissed').length;
     final itemCount = hasCloudSummary
         ? <String>{..._cloudItemSummaries.keys, ..._events.where((e) => !e.synced).map((e) => e.itemId)}.length
@@ -302,18 +318,21 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
         'خواندم': group.count('notification_marked_read'),
       };
     } else {
-      int cloudCount(String key) => (cloud[key] as num?)?.toInt() ?? 0;
-      int pendingCount(String eventType) =>
-          group.events.where((event) => !event.synced && event.eventType == eventType).length;
+      int total(String key, String eventType) =>
+          FootprintCountCalculator.total(
+            cloudCount: (cloud[key] as num?)?.toInt() ?? 0,
+            localEvents: group.events,
+            eventType: eventType,
+          );
       counts = {
-        'بازکردن محتوا': cloudCount('item_opened_count') + pendingCount('item_opened'),
-        'تکمیل': cloudCount('item_completed_count') + pendingCount('item_completed'),
-        'علاقه‌مندی': cloudCount('item_favorited_count') + pendingCount('item_favorited'),
-        'حذف علاقه‌مندی': cloudCount('item_unfavorited_count') + pendingCount('item_unfavorited'),
-        'یادآوری': cloudCount('notification_scheduled_count') + pendingCount('notification_scheduled'),
-        'بازکردن اعلان': cloudCount('notification_opened_count') + pendingCount('notification_opened'),
-        'بستن با دکمه': cloudCount('notification_dismissed_count') + pendingCount('notification_dismissed'),
-        'خواندم': cloudCount('notification_marked_read_count') + pendingCount('notification_marked_read'),
+        'بازکردن محتوا': total('item_opened_count', 'item_opened'),
+        'تکمیل': total('item_completed_count', 'item_completed'),
+        'علاقه‌مندی': total('item_favorited_count', 'item_favorited'),
+        'حذف علاقه‌مندی': total('item_unfavorited_count', 'item_unfavorited'),
+        'یادآوری': total('notification_scheduled_count', 'notification_scheduled'),
+        'بازکردن اعلان': total('notification_opened_count', 'notification_opened'),
+        'بستن با دکمه': total('notification_dismissed_count', 'notification_dismissed'),
+        'خواندم': total('notification_marked_read_count', 'notification_marked_read'),
       };
     }
     counts.removeWhere((_, value) => value == 0);
