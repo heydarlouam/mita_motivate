@@ -157,7 +157,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     unawaited(() async {
       // Returning from Android Settings only rebuilds local OS schedules.
-      // Cloud synchronization is reserved for explicit refresh/edit actions.
+      // Cloud synchronization is reserved for the Account screen's Sync Now action.
       // Also handle guest users: exact-alarm access may have just been granted
       // in Android Settings, so rebuild the schedules on returning to Mita.
       await _reschedule();
