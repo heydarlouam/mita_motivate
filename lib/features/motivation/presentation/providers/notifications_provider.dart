@@ -90,7 +90,15 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> setUserScope(String? userId) {
     _scopeQueue = _scopeQueue.then((_) async {
       await _initFuture;
+      final hadAccountData = userId != null && _local.hasStoredDataForUser(userId);
+      final hadGuestData = userId != null && _local.hasGuestData();
       await _local.setScope(userId);
+      if (userId != null && !hadAccountData && hadGuestData) {
+        await _storage.setBool(
+          '${StorageKeys.notificationsSyncPending}::user_$userId',
+          true,
+        );
+      }
       await _loadScopedSchedules();
       // On cold start the catalog is loaded by SplashGate afterwards.
       if (_mp != null && !_mp!.isCacheEmpty()) {
