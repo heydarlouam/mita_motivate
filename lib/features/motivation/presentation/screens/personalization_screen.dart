@@ -175,8 +175,6 @@ class PersonalizationScreen extends StatelessWidget {
                   child: const _TypographySettingsContent(),
                 ),
               ),
-              const SizedBox(height: 22),
-              const _SyncSettingsCard(),
             ],
           ),
         ),
@@ -282,121 +280,6 @@ class _SyncSettingsCard extends StatelessWidget {
                         ? "همگام‌سازی اکنون"
                         : "برای همگام‌سازی وارد حساب شو",
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              "اعلان‌ها، علاقه‌مندی‌ها، ردپا و اطلاعات مسیر رشد فقط با اجرای همین دکمه همگام می‌شوند.",
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SyncSettingsCard extends StatefulWidget {
-  const _SyncSettingsCard();
-
-  @override
-  State<_SyncSettingsCard> createState() => _SyncSettingsCardState();
-}
-
-class _SyncSettingsCardState extends State<_SyncSettingsCard> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<CentralSyncService>().refreshStatus();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sync = context.watch<CentralSyncService>();
-    final theme = Theme.of(context);
-
-    return NeumorphicCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.sync_rounded),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    "همگام‌سازی اطلاعات",
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                if (sync.isSyncing)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              sync.lastSuccessfulSync == null
-                  ? "هنوز همگام‌سازی موفقی ثبت نشده است."
-                  : "آخرین همگام‌سازی موفق: ${sync.lastSuccessfulSync!.toLocal().toString().substring(0, 16)}",
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text("تغییرات در انتظار ارسال", style: theme.textTheme.bodySmall),
-                Text(
-                  sync.pendingChangesCount.toString(),
-                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              sync.isSyncing
-                  ? "وضعیت: در حال همگام‌سازی"
-                  : sync.lastError != null
-                      ? "وضعیت: نیازمند تلاش مجدد"
-                      : sync.pendingChangesCount > 0
-                          ? "وضعیت: تغییرات محلی در انتظار ارسال"
-                          : "وضعیت: همه تغییرات همگام شده‌اند",
-              style: theme.textTheme.bodySmall,
-            ),
-            if (sync.lastError != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                sync.lastError!,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ],
-            const SizedBox(height: 12),
-            NeumorphicActionButton(
-              onPressed: sync.isSyncing
-                  ? null
-                  : () async {
-                      debugPrint("[MITA_SYNC][UI] Sync Now tapped from Personalization");
-                      await sync.syncNow();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            sync.lastError == null
-                                ? "همگام‌سازی به پایان رسید."
-                                : sync.lastError!,
-                          ),
-                        ),
-                      );
-                    },
-              child: Text(sync.isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی اکنون"),
             ),
             const SizedBox(height: 6),
             Text(
