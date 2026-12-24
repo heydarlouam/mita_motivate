@@ -62,6 +62,27 @@ void main() {
     });
   });
 
+  test('guest reminder text fills gaps in an existing account cache', () async {
+    final storage = _MemoryStorage();
+    storage.values['user_user-1::notif_item_texts_v1'] =
+        '{"account-item":{"title":"Account title","body":"Account body"}}';
+    storage.values['guest::notif_item_texts_v1'] =
+        '{"guest-item":{"title":"Guest title","body":"Guest body"},'
+        '"account-item":{"title":"Guest overwrite","body":"Guest body"}}';
+
+    final source = NotificationsLocalDataSource(storage);
+    await source.setScope('user-1');
+
+    expect(source.loadItemText('guest-item'), {
+      'title': 'Guest title',
+      'body': 'Guest body',
+    });
+    expect(source.loadItemText('account-item'), {
+      'title': 'Account title',
+      'body': 'Account body',
+    });
+  });
+
   test('reminder item text migrates with guest notification scope', () async {
     final storage = _MemoryStorage();
     final source = NotificationsLocalDataSource(storage);
