@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:mita_motivate/core/engagement/engagement_event.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
@@ -23,15 +25,28 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   Map<String, ItemEntity> _items = const {};
   Map<String, dynamic>? _cloudReport;
   int _days = 30;
+  StreamSubscription<void>? _engagementSubscription;
+  int _loadRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    final engagement = locator<EngagementRepository>();
+    _engagementSubscription = engagement.changes.listen((_) {
+      if (mounted) _load(showLoading: false);
+    });
     _load();
   }
 
-  Future<void> _load() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  @override
+  void dispose() {
+    _engagementSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load({bool showLoading = true}) async {
+    final revision = ++_loadRevision;
+    if (mounted && showLoading) setState(() { _loading = true; _error = null; });
     try {
       final engagement = locator<EngagementRepository>();
       final events = (await engagement.loadEventsForCurrentUser())
@@ -43,7 +58,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
         ...motivation.cachedItems,
         ...motivation.recommendationItems,
       ];
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision) return;
       setState(() {
         _events = events;
         _items = {for (final item in items) item.id: item};
@@ -51,7 +66,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision) return;
       setState(() { _error = 'خواندن گزارش محلی انجام نشد.'; _loading = false; });
     }
   }
