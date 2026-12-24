@@ -7,7 +7,7 @@ import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 typedef SyncTask = Future<void> Function();
-typedef GrowthSyncTask = Future<void> Function({required bool force});
+typedef GrowthSyncTask = Future<void> Function();
 
 /// One orchestration point for all cross-device synchronization.
 ///
@@ -34,7 +34,6 @@ class CentralSyncService extends ChangeNotifier {
   GrowthSyncTask? _growthSync;
 
   Future<void>? _inFlight;
-  bool _inFlightForce = false;
   Future<void>? _notificationsInFlight;
   Future<void>? _favoritesInFlight;
   bool isSyncing = false;
@@ -60,7 +59,7 @@ class CentralSyncService extends ChangeNotifier {
   }
 
   /// Explicit user action from the Account screen. Runs every sync domain.
-  Future<void> syncNow() => _run(force: true);
+  Future<void> syncNow() => _run();
 
   /// Invoked only as part of the explicit profile synchronization.
   Future<void> _syncNotificationsOnly() async {
@@ -130,28 +129,22 @@ class CentralSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _run({required bool force}) async {
+  Future<void> _run() async {
     final running = _inFlight;
     if (running != null) {
-      final shouldUpgradeToForcedSync = force && !_inFlightForce;
       await running;
-      if (shouldUpgradeToForcedSync) await _run(force: true);
       return;
     }
 
     late final Future<void> tracked;
-    tracked = _execute(force: force).whenComplete(() {
-      if (identical(_inFlight, tracked)) {
-        _inFlight = null;
-        _inFlightForce = false;
-      }
+    tracked = _execute().whenComplete(() {
+      if (identical(_inFlight, tracked)) _inFlight = null;
     });
     _inFlight = tracked;
-    _inFlightForce = force;
     await tracked;
   }
 
-  Future<void> _execute({required bool force}) async {
+  Future<void> _execute() async {
     isSyncing = true;
     lastError = null;
     notifyListeners();
@@ -170,9 +163,9 @@ class CentralSyncService extends ChangeNotifier {
       await runTask(_syncNotificationsOnly);
       await runTask(() => _syncFavoritesOnly(rethrowOnFailure: true));
       if (_growthSync != null) {
-        await runTask(() => _growthSync!(force: force));
+        await runTask(_growthSync);
       } else {
-        await runTask(() => _engagementRepository.syncPendingForCurrentUser(force: force));
+        await runTask(_engagementRepository.syncPendingForCurrentUser);
       }
 
       if (failed) {
