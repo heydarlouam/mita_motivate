@@ -26,6 +26,7 @@ class _NotificationsOnboardingScreenState
   bool _busy = false;
   bool _finishing = false;
   bool? _exactAlarmGranted;
+  bool _waitingForExactAlarmSettings = false;
   bool get _hasAndroidPermissionSteps => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   bool get _hasExactAlarmStep => _hasAndroidPermissionSteps;
   bool get _hasBatteryStep => _hasAndroidPermissionSteps;
@@ -49,13 +50,23 @@ class _NotificationsOnboardingScreenState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshExactAlarmStatus();
+    if (state == AppLifecycleState.resumed) {
+      _refreshExactAlarmStatus(advanceWhenGranted: true);
+    }
   }
 
-  Future<void> _refreshExactAlarmStatus() async {
+  Future<void> _refreshExactAlarmStatus({bool advanceWhenGranted = false}) async {
     final granted = await context.read<NotificationService>().canScheduleExactAlarms();
     if (!mounted) return;
-    setState(() => _exactAlarmGranted = granted);
+    final shouldAdvance = advanceWhenGranted &&
+        _waitingForExactAlarmSettings &&
+        granted &&
+        _index == 2;
+    setState(() {
+      _exactAlarmGranted = granted;
+      if (shouldAdvance) _waitingForExactAlarmSettings = false;
+    });
+    if (shouldAdvance) await _goNext();
   }
 
   Future<void> _goNext() async {
@@ -97,12 +108,27 @@ class _NotificationsOnboardingScreenState
       await _goNext();
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _waitingForExactAlarmSettings = true;
+    });
     try {
       await context.read<NotificationService>().requestExactAlarmPermission();
-      // Android opens Settings; the actual grant is only known after resume.
-      await _refreshExactAlarmStatus();
+      // If access was already granted (or the platform does not require it),
+      // continue immediately. Otherwise wait for the Settings return callback.
+      final granted = await context.read<NotificationService>().canScheduleExactAlarms();
+      if (!mounted) return;
+      if (granted) {
+        setState(() {
+          _exactAlarmGranted = true;
+          _waitingForExactAlarmSettings = false;
+        });
+        await _goNext();
+      } else {
+        setState(() => _exactAlarmGranted = false);
+      }
     } catch (_) {
+      _waitingForExactAlarmSettings = false;
       // Exact scheduling is optional; inexact reminders remain available.
     } finally {
       if (mounted) setState(() => _busy = false);
