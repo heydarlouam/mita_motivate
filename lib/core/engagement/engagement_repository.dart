@@ -406,8 +406,8 @@ class EngagementRepository with WidgetsBindingObserver {
       );
       debugPrint(
         '[MITA_ENGAGEMENT][BACKGROUND] saved event; '
-        'type=$eventType, itemId=\${event.itemId}, ownerScope=\${event.ownerScope}, '
-        'eventId=\${event.id}, total=\${events.length}',
+        'type=$eventType, itemId=${event.itemId}, ownerScope=${event.ownerScope}, '
+        'eventId=${event.id}, total=${events.length}',
       );
     } catch (error, stackTrace) {
       debugPrint(
