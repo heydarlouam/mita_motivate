@@ -367,7 +367,11 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     children: [7, 30, 90].map((days) => ChoiceChip(
       label: Text(days.toString() + ' روز'),
       selected: _days == days,
-      onSelected: (_) => setState(() => _days = days),
+      onSelected: (_) {
+        if (_days == days) return;
+        setState(() => _days = days);
+        _load();
+      },
     )).toList(),
   );
 
