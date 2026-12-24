@@ -37,10 +37,8 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     try {
       final engagement = locator<EngagementRepository>();
       await engagement.syncPendingForCurrentUser();
+      final events = await engagement.loadEventsForCurrentUser();
       final cloudReport = await engagement.loadCloudReport(days: _days);
-      final events = cloudReport == null
-          ? await engagement.loadEventsForCurrentUser()
-          : <EngagementEvent>[];
       final items = <ItemEntity>[];
       // Keep the personal report available from the local event journal
       // even when the catalog endpoint is temporarily offline.
@@ -75,8 +73,10 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final start = now.subtract(Duration(days: _days));
     final recent = _events.where((event) => !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)).toList();
     final totals = Map<String, dynamic>.from(_cloudReport?['totals'] as Map? ?? const {});
+    final pendingRecent = recent.where((event) => !event.synced).toList(growable: false);
     int count(String key, String eventType) => _cloudReport != null
-        ? ((totals[key] as num?)?.toInt() ?? 0)
+        ? ((totals[key] as num?)?.toInt() ?? 0) +
+            pendingRecent.where((event) => event.eventType == eventType).length
         : recent.where((e) => e.eventType == eventType).length;
     final itemOpened = count('item_opened_count', 'item_opened');
     final itemViewed = count('item_viewed_count', 'item_viewed');
@@ -89,7 +89,13 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final notificationRead = count('notification_marked_read_count', 'notification_marked_read');
     final uniqueItems = _cloudReport == null
         ? recent.map((e) => e.itemId).toSet().length
-        : ((_cloudReport?['items'] as List?)?.length ?? 0);
+        : {
+            ...((_cloudReport?['items'] as List? ?? const [])
+                .whereType<Map>()
+                .map((item) => item['item_key']?.toString())
+                .whereType<String>()),
+            ...pendingRecent.map((event) => event.itemId),
+          }.length;
     final categoryCounts = <String, int>{};
     if (_cloudReport != null) {
       for (final topic in (_cloudReport?['topics'] as List? ?? const [])) {
@@ -97,6 +103,11 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
           final label = topic['title']?.toString() ?? topic['topic_id']?.toString();
           if (label != null) categoryCounts[label] = (topic['interaction_count'] as num?)?.toInt() ?? 0;
         }
+      }
+      for (final event in pendingRecent) {
+        final item = _items[event.itemId];
+        final topicId = item?.subcategoryId ?? item?.categoryId;
+        if (topicId != null) categoryCounts.update(topicId, (value) => value + 1, ifAbsent: () => 1);
       }
     } else {
       for (final event in recent) {
@@ -209,6 +220,15 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
         final total = columns.fold<int>(0, (sum, key) =>
           sum + ((row[key] as num?)?.toInt() ?? 0));
         counts[bucketIndex] += total;
+      }
+      for (final event in events.where((event) => !event.synced)) {
+        final local = event.occurredAt.toLocal();
+        final date = DateTime(local.year, local.month, local.day);
+        final dayIndex = date.difference(start).inDays;
+        final bucketIndex = dayIndex ~/ bucketDays;
+        if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets) {
+          counts[bucketIndex]++;
+        }
       }
     } else {
       for (final event in events) {
