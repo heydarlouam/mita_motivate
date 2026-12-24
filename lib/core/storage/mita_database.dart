@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:drift/native.dart';
 
 /// Cross-platform local database for Mita activity and sync state.
 ///
@@ -10,6 +11,8 @@ import 'package:drift_flutter/drift_flutter.dart';
 /// schema changes remain versioned through Drift's migration strategy.
 class MitaDatabase extends GeneratedDatabase {
   MitaDatabase() : super(driftDatabase(name: 'mita_local'));
+
+  MitaDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
   int get schemaVersion => 2;
