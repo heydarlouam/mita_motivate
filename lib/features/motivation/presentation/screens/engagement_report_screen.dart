@@ -71,7 +71,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final start = now.subtract(Duration(days: _days));
+    final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: _days - 1));
     final reportEvents = _events.where((event) =>
       event.eventType != 'audio_started' && event.eventType != 'audio_completed'
     ).toList(growable: false);
