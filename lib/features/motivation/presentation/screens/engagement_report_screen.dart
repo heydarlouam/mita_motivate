@@ -106,12 +106,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     }
     final topCategories = categoryCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final maxCategory = categoryCounts.values.fold<int>(0, (a, b) => a > b ? a : b);
-    final opened = itemOpened + notificationOpened;
-    final read = notificationRead;
-    final dismissed = notificationDismissed;
-    final audioCompleted = 0;
-    final positive = itemOpened + itemViewed + itemCompleted + itemFavorited +
-        itemUnfavorited + notificationScheduled + notificationOpened + notificationRead;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -197,14 +191,34 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final bucketDays = (_days / buckets).ceil();
     final start = DateTime(now.year, now.month, now.day).subtract(Duration(days: _days - 1));
     final counts = List<int>.filled(buckets, 0);
-    for (final event in events) {
-      final local = event.occurredAt.toLocal();
-      final date = DateTime(local.year, local.month, local.day);
-      final dayIndex = date.difference(start).inDays;
-      final bucketIndex = dayIndex ~/ bucketDays;
-      if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets &&
-          event.eventType != 'notification_dismissed') {
-        counts[bucketIndex]++;
+    if (_cloudReport != null) {
+      const columns = [
+        'item_opened_count', 'item_viewed_count', 'item_completed_count',
+        'item_favorited_count', 'item_unfavorited_count',
+        'notification_scheduled_count', 'notification_opened_count',
+        'notification_dismissed_count', 'notification_marked_read_count',
+      ];
+      for (final row in (_cloudReport?['daily'] as List? ?? const [])) {
+        if (row is! Map) continue;
+        final parsed = DateTime.tryParse(row['activity_date']?.toString() ?? '');
+        if (parsed == null) continue;
+        final date = DateTime(parsed.year, parsed.month, parsed.day);
+        final dayIndex = date.difference(start).inDays;
+        final bucketIndex = dayIndex ~/ bucketDays;
+        if (dayIndex < 0 || dayIndex >= _days || bucketIndex < 0 || bucketIndex >= buckets) continue;
+        final total = columns.fold<int>(0, (sum, key) =>
+          sum + ((row[key] as num?)?.toInt() ?? 0));
+        counts[bucketIndex] += total;
+      }
+    } else {
+      for (final event in events) {
+        final local = event.occurredAt.toLocal();
+        final date = DateTime(local.year, local.month, local.day);
+        final dayIndex = date.difference(start).inDays;
+        final bucketIndex = dayIndex ~/ bucketDays;
+        if (dayIndex >= 0 && dayIndex < _days && bucketIndex >= 0 && bucketIndex < buckets) {
+          counts[bucketIndex]++;
+        }
       }
     }
     final total = counts.fold<int>(0, (sum, value) => sum + value);
