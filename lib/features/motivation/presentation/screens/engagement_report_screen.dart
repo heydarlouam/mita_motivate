@@ -23,6 +23,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   String? _error;
   List<EngagementEvent> _events = const [];
   Map<String, ItemEntity> _items = const {};
+  Map<String, dynamic>? _cloudReport;
   int _days = 30;
 
   @override
@@ -36,7 +37,10 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     try {
       final engagement = locator<EngagementRepository>();
       await engagement.syncPendingForCurrentUser();
-      final events = await engagement.loadEventsForCurrentUser();
+      final cloudReport = await engagement.loadCloudReport(days: _days);
+      final events = cloudReport == null
+          ? await engagement.loadEventsForCurrentUser()
+          : <EngagementEvent>[];
       final items = <ItemEntity>[];
       // Keep the personal report available from the local event journal
       // even when the catalog endpoint is temporarily offline.
@@ -55,6 +59,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
       setState(() {
         _events = events;
         _items = {for (final item in items) item.id: item};
+        _cloudReport = cloudReport;
         _loading = false;
       });
     } catch (_) {
@@ -69,23 +74,44 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final now = DateTime.now();
     final start = now.subtract(Duration(days: _days));
     final recent = _events.where((event) => !event.occurredAt.isBefore(start) && !event.occurredAt.isAfter(now)).toList();
-    final opened = recent.where((e) => e.eventType == 'item_opened' || e.eventType == 'notification_opened').length;
-    final read = recent.where((e) => e.eventType == 'notification_marked_read').length;
-    final dismissed = recent.where((e) => e.eventType == 'notification_dismissed').length;
-    final audioStarted = recent.where((e) => e.eventType == 'audio_started').length;
-    final audioCompleted = recent.where((e) => e.eventType == 'audio_completed').length;
-    final favorites = recent.where((e) => e.eventType == 'item_favorited').length;
-    final reminders = recent.where((e) => e.eventType == 'notification_scheduled').length;
-    final uniqueItems = recent.map((e) => e.itemId).toSet().length;
-    final positive = opened + read + audioStarted + audioCompleted + favorites + reminders;
+    final totals = Map<String, dynamic>.from(_cloudReport?['totals'] as Map? ?? const {});
+    int count(String key, String eventType) => _cloudReport != null
+        ? ((totals[key] as num?)?.toInt() ?? 0)
+        : recent.where((e) => e.eventType == eventType).length;
+    final itemOpened = count('item_opened_count', 'item_opened');
+    final itemViewed = count('item_viewed_count', 'item_viewed');
+    final itemCompleted = count('item_completed_count', 'item_completed');
+    final itemFavorited = count('item_favorited_count', 'item_favorited');
+    final itemUnfavorited = count('item_unfavorited_count', 'item_unfavorited');
+    final notificationScheduled = count('notification_scheduled_count', 'notification_scheduled');
+    final notificationOpened = count('notification_opened_count', 'notification_opened');
+    final notificationDismissed = count('notification_dismissed_count', 'notification_dismissed');
+    final notificationRead = count('notification_marked_read_count', 'notification_marked_read');
+    final uniqueItems = _cloudReport == null
+        ? recent.map((e) => e.itemId).toSet().length
+        : ((_cloudReport?['items'] as List?)?.length ?? 0);
     final categoryCounts = <String, int>{};
-    for (final event in recent) {
-      if (event.eventType == 'notification_dismissed') continue;
-      final category = _items[event.itemId]?.categoryId;
-      if (category != null) categoryCounts.update(category, (v) => v + 1, ifAbsent: () => 1);
+    if (_cloudReport != null) {
+      for (final topic in (_cloudReport?['topics'] as List? ?? const [])) {
+        if (topic is Map) {
+          final label = topic['title']?.toString() ?? topic['topic_id']?.toString();
+          if (label != null) categoryCounts[label] = (topic['interaction_count'] as num?)?.toInt() ?? 0;
+        }
+      }
+    } else {
+      for (final event in recent) {
+        final category = _items[event.itemId]?.categoryId;
+        if (category != null) categoryCounts.update(category, (v) => v + 1, ifAbsent: () => 1);
+      }
     }
     final topCategories = categoryCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final maxCategory = categoryCounts.values.fold<int>(0, (a, b) => a > b ? a : b);
+    final opened = itemOpened + notificationOpened;
+    final read = notificationRead;
+    final dismissed = notificationDismissed;
+    final audioCompleted = 0;
+    final positive = itemOpened + itemViewed + itemCompleted + itemFavorited +
+        itemUnfavorited + notificationScheduled + notificationOpened + notificationRead;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -106,11 +132,11 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 const SizedBox(height: 12),
                 _rangeSelector(),
                 const SizedBox(height: 14),
-                _metricGrid(theme, uniqueItems, opened, read, dismissed, audioCompleted, favorites, reminders),
+                _metricGrid(theme, uniqueItems, itemOpened, itemViewed, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'خلاصه و مقایسه تعاملات'),
                 const SizedBox(height: 10),
-                _buildOverview(theme, opened, read, dismissed, audioStarted, audioCompleted, favorites, reminders, positive),
+                _buildOverview(theme, itemOpened, itemViewed, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'روند زمانی فعالیت'),
                 const SizedBox(height: 10),
@@ -118,7 +144,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'سهم و توزیع تعاملات'),
                 const SizedBox(height: 10),
-                _buildDistribution(theme, opened, read, dismissed, audioStarted, audioCompleted, favorites, reminders, topCategories, maxCategory),
+                _buildDistribution(theme, itemOpened, itemViewed, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead, topCategories, maxCategory),
                 const SizedBox(height: 14),
                 Text(
                   'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
@@ -140,18 +166,22 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   }
 
   Widget _buildOverview(
-    ThemeData theme, int opened, int read, int dismissed,
-    int audioStarted, int audioCompleted, int favorites, int reminders, int max,
+    ThemeData theme, int itemOpened, int itemViewed, int itemCompleted,
+    int itemFavorited, int itemUnfavorited, int notificationScheduled,
+    int notificationOpened, int notificationDismissed, int notificationRead,
   ) {
     final values = <(String, int)>[
-      ('بازکردن محتوا', opened),
-      ('خواندم', read),
-      ('بستن اعلان', dismissed),
-      ('شروع پخش صوت', audioStarted),
-      ('تکمیل صوت', audioCompleted),
-      ('افزودن به علاقه‌مندی', favorites),
-      ('فعال‌سازی یادآوری', reminders),
+      ('بازکردن محتوا', itemOpened),
+      ('مشاهده محتوا', itemViewed),
+      ('تکمیل محتوا', itemCompleted),
+      ('افزودن به علاقه‌مندی', itemFavorited),
+      ('حذف از علاقه‌مندی', itemUnfavorited),
+      ('فعال‌سازی یادآوری', notificationScheduled),
+      ('بازکردن از اعلان', notificationOpened),
+      ('بستن اعلان', notificationDismissed),
+      ('خواندم', notificationRead),
     ];
+    final max = values.fold<int>(0, (value, entry) => value > entry.$2 ? value : entry.$2);
     return _reportPanel(theme, Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -212,18 +242,21 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   }
 
   Widget _buildDistribution(
-    ThemeData theme, int opened, int read, int dismissed, int audioStarted,
-    int audioCompleted, int favorites, int reminders,
+    ThemeData theme, int itemOpened, int itemViewed, int itemCompleted,
+    int itemFavorited, int itemUnfavorited, int notificationScheduled,
+    int notificationOpened, int notificationDismissed, int notificationRead,
     List<MapEntry<String, int>> categories, int maxCategory,
   ) {
     final values = <(String, int, Color)>[
-      ('بازکردن محتوا', opened, const Color(0xFF4787D8)),
-      ('خواندم', read, const Color(0xFF28A879)),
-      ('بستن اعلان', dismissed, const Color(0xFF8993A5)),
-      ('شروع صوت', audioStarted, const Color(0xFF9B78D0)),
-      ('تکمیل صوت', audioCompleted, const Color(0xFFDB9A43)),
-      ('علاقه‌مندی', favorites, const Color(0xFFE27891)),
-      ('یادآوری', reminders, const Color(0xFF42A9B5)),
+      ('بازکردن محتوا', itemOpened, const Color(0xFF4787D8)),
+      ('مشاهده محتوا', itemViewed, const Color(0xFF28A879)),
+      ('تکمیل محتوا', itemCompleted, const Color(0xFF8993A5)),
+      ('علاقه‌مندی', itemFavorited, const Color(0xFFE27891)),
+      ('حذف علاقه‌مندی', itemUnfavorited, const Color(0xFF9B78D0)),
+      ('یادآوری', notificationScheduled, const Color(0xFF42A9B5)),
+      ('بازکردن اعلان', notificationOpened, const Color(0xFFDB9A43)),
+      ('بستن اعلان', notificationDismissed, const Color(0xFF8993A5)),
+      ('خواندم', notificationRead, const Color(0xFF28A879)),
     ].where((entry) => entry.$2 > 0).toList();
     final total = values.fold<int>(0, (sum, entry) => sum + entry.$2);
     return Column(
@@ -324,15 +357,22 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     return Card(child: Padding(padding: const EdgeInsets.all(16), child: text));
   }
 
-  Widget _metricGrid(ThemeData theme, int items, int opened, int read, int dismissed, int audio, int favorites, int reminders) {
+  Widget _metricGrid(
+    ThemeData theme, int items, int itemOpened, int itemViewed, int itemCompleted,
+    int itemFavorited, int itemUnfavorited, int notificationScheduled,
+    int notificationOpened, int notificationDismissed, int notificationRead,
+  ) {
     final values = [
       (items.toString(), 'آیتم یکتا'),
-      (opened.toString(), 'بازکردن'),
-      (read.toString(), 'خواندم'),
-      (dismissed.toString(), 'دکمه بستن اعلان'),
-      (audio.toString(), 'تکمیل صوت'),
-      (favorites.toString(), 'ذخیره علاقه‌مندی'),
-      (reminders.toString(), 'فعال‌سازی یادآوری'),
+      (itemOpened.toString(), 'بازکردن محتوا'),
+      (itemViewed.toString(), 'مشاهده محتوا'),
+      (itemCompleted.toString(), 'تکمیل محتوا'),
+      (itemFavorited.toString(), 'علاقه‌مندی'),
+      (itemUnfavorited.toString(), 'حذف علاقه‌مندی'),
+      (notificationScheduled.toString(), 'یادآوری'),
+      (notificationOpened.toString(), 'بازکردن اعلان'),
+      (notificationDismissed.toString(), 'بستن اعلان'),
+      (notificationRead.toString(), 'خواندم'),
     ];
     return GridView.builder(
       shrinkWrap: true,
