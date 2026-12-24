@@ -21,7 +21,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     _userId = _client.auth.currentUser?.id;
     WidgetsBinding.instance.addObserver(this);
     dailyGoal = _readLocalDailyGoal(_userId);
-    xpTotal = _readLocalXpTotal(_userId);
+    xpTotal = 0;
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       final nextUserId = _client.auth.currentUser?.id;
       if (nextUserId == _userId) return;
@@ -30,7 +30,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       playbackHistory = const [];
       contentViews = const [];
       dailyGoal = _readLocalDailyGoal(nextUserId);
-      xpTotal = _readLocalXpTotal(nextUserId);
+      xpTotal = 0;
       errorMessage = null;
       isLoading = false;
       notifyListeners();
@@ -107,14 +107,17 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       final remoteXp = (profile?['xp_total'] as num?)?.toInt();
       if (remoteXp != null) {
         xpTotal = remoteXp;
-        await _storage.setInt(_xpLocalKey(userId), remoteXp);
+        await locator<MitaDatabase>().writeSyncValue(
+          _xpLocalKey(userId),
+          remoteXp.toString(),
+        );
       } else {
-        xpTotal = _readLocalXpTotal(userId);
+        xpTotal = await _readLocalXpTotal(userId);
       }
     } catch (_) {
       await _loadLocalActivity();
       dailyGoal = _readLocalDailyGoal(userId);
-      xpTotal = _readLocalXpTotal(userId);
+      xpTotal = await _readLocalXpTotal(userId);
       errorMessage =
           'سابقه فعالیت محلی نمایش داده می‌شود و با اتصال دوباره همگام خواهد شد.';
     } finally {
@@ -313,7 +316,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       'last_played_at': entry.value['last_played_at'],
     }).toList(growable: false);
 
-    xpTotal = _readLocalXpTotal(_userId);
+    xpTotal = await _readLocalXpTotal(_userId);
     dailyGoal = _readLocalDailyGoal(_userId);
   }
 
@@ -336,8 +339,11 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         : ActivityStats.defaultDailyGoal;
   }
 
-  int _readLocalXpTotal(String? userId) =>
-      _storage.getInt(_xpLocalKey(userId)) ?? 0;
+  Future<int> _readLocalXpTotal(String? userId) async {
+    if (userId == null) return 0;
+    final value = await locator<MitaDatabase>().readSyncValue(_xpLocalKey(userId));
+    return int.tryParse(value ?? '') ?? 0;
+  }
 
   Map<String, Map<String, dynamic>> _readLocalPlayback(String? userId) {
     final raw = _storage.getString(_playbackLocalKey(userId));
