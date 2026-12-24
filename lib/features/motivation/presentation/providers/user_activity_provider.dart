@@ -333,13 +333,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       'last_played_at': entry.value['last_played_at'],
     }).toList(growable: false);
 
-    // One 10-XP award per distinct day/activity pair, matching the existing
-    // user_xp_awards uniqueness rule. Event counts do not multiply XP.
-    final awardedActivities = dailyProgress
-        .where((row) => ((row['count'] as num?)?.toInt() ?? 0) > 0)
-        .map((row) => '${row['progress_date']}::${row['activity_type']}')
-        .toSet();
-    xpTotal = awardedActivities.length * 10;
+    xpTotal = ActivityStats.xpFromRows(dailyProgress);
     dailyGoal = _readLocalDailyGoal(_userId);
   }
 
