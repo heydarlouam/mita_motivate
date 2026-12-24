@@ -634,7 +634,7 @@ class NotificationService {
 
     // Prefer exact alarms when Android special access is granted. Otherwise
     // retain functional reminders with the best available inexact mode.
-    final exactAllowed = !_isAndroid || await canScheduleExactAlarms();
+    final exactAllowed = _isAndroid && await canScheduleExactAlarms();
     final scheduleMode = exactAllowed
         ? AndroidScheduleMode.exactAllowWhileIdle
         : AndroidScheduleMode.inexactAllowWhileIdle;
