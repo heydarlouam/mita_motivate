@@ -58,4 +58,16 @@ void main() {
       expect(stats.goalReached, isTrue);
     });
   });
+  test('XP is awarded once per date and activity type', () {
+    final rows = [
+      {'progress_date': '2026-12-24', 'activity_type': 'quote_opened', 'count': 12},
+      {'progress_date': '2026-12-24', 'activity_type': 'quote_opened', 'count': 3},
+      {'progress_date': '2026-12-24', 'activity_type': 'audio_opened', 'count': 2},
+      {'progress_date': '2026-12-23', 'activity_type': 'quote_opened', 'count': 1},
+      {'progress_date': '2026-12-22', 'activity_type': 'mantra_opened', 'count': 0},
+    ];
+
+    expect(ActivityStats.xpFromRows(rows), 30);
+  });
+
 }
