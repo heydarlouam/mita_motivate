@@ -103,7 +103,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _migrateGuestDailyGoal(userId);
     await locator<EngagementRepository>().syncPendingForCurrentUser(force: force);
     if (_userId != userId) return;
-    await _syncPendingDailyGoal(userId, force: force);
+    await _syncPendingDailyGoal(userId);
     if (_userId != userId) return;
     await _loadLocalActivity();
     dailyGoal = _readLocalDailyGoal(userId);
@@ -384,20 +384,9 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     dailyGoal = guestGoal;
   }
 
-  Future<void> _syncPendingDailyGoal(
-    String userId, {
-    required bool force,
-  }) async {
-    final database = locator<MitaDatabase>();
-    const interval = Duration(days: 7);
-    final lastRaw = await database.readSyncValue(_dailyGoalLastSyncKey(userId));
-    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
-    final now = DateTime.now().toUtc();
+  Future<void> _syncPendingDailyGoal(String userId) async {
     final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
     final pending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
-
-    if (!force && localGoal != null && lastSync != null &&
-        now.difference(lastSync) < interval) return;
 
     if (pending && localGoal != null) {
       await _client
@@ -420,17 +409,10 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     if (_userId == userId) {
-      await database.writeSyncValue(
-        _dailyGoalLastSyncKey(userId),
-        now.toIso8601String(),
-      );
       await _storage.remove(_dailyGoalPendingKey(userId));
       await _storage.remove(_dailyGoalLocalKey(null));
     }
   }
-
-  String _dailyGoalLastSyncKey(String userId) =>
-      'growth_daily_goal_last_sync_v1::$userId';
 
   /// Guest playback cache remains device-only and is never sent to Supabase.
   Future<void> _migrateGuestPlayback(String userId) async {
