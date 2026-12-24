@@ -120,6 +120,14 @@ class EngagementRepository {
 
   /// Invoked only by CentralSyncService. Backups are seven-day gated unless
   /// the user explicitly requests a full sync.
+  Future<int> pendingSyncableEventCount() async {
+    final scope = await currentOwnerScope();
+    final events = await loadLocalEvents(ownerScope: scope);
+    return events.where((event) =>
+      !event.synced && _counterByEvent.containsKey(event.eventType)
+    ).length;
+  }
+
   Future<void> syncPendingForCurrentUser({bool force = false}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
