@@ -239,7 +239,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
             _ => 'content_opened',
           };
           viewKeys.add(
-            '\${event.itemId}::\${ActivityStats.dateKey(event.occurredAt.toLocal())}',
+            '${event.itemId}::${ActivityStats.dateKey(event.occurredAt.toLocal())}',
           );
           break;
         case 'audio_completed':
@@ -288,16 +288,16 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String _dailyGoalLocalKey(String? userId) =>
-      '\${StorageKeys.dailyGoal}::\${userId == null ? 'guest' : 'user_$userId'}';
+      '${StorageKeys.dailyGoal}::${userId == null ? 'guest' : 'user_$userId'}';
 
   String _dailyGoalPendingKey(String userId) =>
-      '\${StorageKeys.dailyGoalSyncPending}::user_$userId';
+      '${StorageKeys.dailyGoalSyncPending}::user_$userId';
 
   String _xpLocalKey(String? userId) =>
-      'activity_xp_total_v1::\${userId == null ? 'guest' : 'user_$userId'}';
+      'activity_xp_total_v1::${userId == null ? 'guest' : 'user_$userId'}';
 
   String _playbackLocalKey(String? userId) =>
-      '\${StorageKeys.playbackCache}::\${userId == null ? 'guest' : 'user_$userId'}';
+      '${StorageKeys.playbackCache}::${userId == null ? 'guest' : 'user_$userId'}';
 
   int _readLocalDailyGoal(String? userId) {
     final value = _storage.getInt(_dailyGoalLocalKey(userId));
