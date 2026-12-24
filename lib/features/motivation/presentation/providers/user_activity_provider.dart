@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
+import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/activity_stats.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
@@ -222,12 +223,38 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _loadLocalActivity() async {
     final repository = locator<EngagementRepository>();
+    final database = locator<MitaDatabase>();
     final scope = await repository.currentOwnerScope();
     final events = await repository.loadLocalEvents(ownerScope: scope);
-    final counts = <String, int>{};
-    final viewKeys = <String>{};
 
+    // Begin with the historical server snapshots stored locally.
+    final counts = <String, int>{};
+    final progressCache = await database.readDailyProgressCache(scope);
+    for (final row in progressCache) {
+      final date = row['progress_date']?.toString();
+      final activityType = row['activity_type']?.toString();
+      if (date == null || activityType == null) continue;
+      counts['$date::$activityType'] = (row['count'] as num?)?.toInt() ?? 0;
+    }
+
+    final viewKeys = <String>{};
+    final viewLastSeen = <String, String>{};
+    final viewCache = await database.readContentViewsCache(scope);
+    for (final row in viewCache) {
+      final itemId = row['item_id']?.toString();
+      final date = row['viewed_on']?.toString();
+      if (itemId == null || date == null) continue;
+      final key = '$itemId::$date';
+      viewKeys.add(key);
+      viewLastSeen[key] = row['last_viewed_at']?.toString() ?? '';
+    }
+
+    // Only pending local events are added to the server snapshot. Synced
+    // events are already reflected in the cached aggregates. Audio completion
+    // remains local-only by design and is included even after local handling.
     for (final event in events) {
+      if (event.synced && event.eventType != 'audio_completed') continue;
+
       String? activityType;
       switch (event.eventType) {
         case 'item_opened':
@@ -238,9 +265,11 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
             'meditation' => 'meditation_opened',
             _ => 'content_opened',
           };
-          viewKeys.add(
-            '${event.itemId}::${ActivityStats.dateKey(event.occurredAt.toLocal())}',
-          );
+          final viewedOn = event.metadata['activity_date']?.toString() ??
+              ActivityStats.dateKey(event.occurredAt.toLocal());
+          final viewKey = '${event.itemId}::$viewedOn';
+          viewKeys.add(viewKey);
+          viewLastSeen[viewKey] = event.occurredAt.toUtc().toIso8601String();
           break;
         case 'audio_completed':
           activityType = 'audio_completed';
@@ -272,6 +301,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       return <String, dynamic>{
         'item_id': parts.first,
         'viewed_on': parts.last,
+        'last_viewed_at': viewLastSeen[key],
       };
     }).toList(growable: false);
 
