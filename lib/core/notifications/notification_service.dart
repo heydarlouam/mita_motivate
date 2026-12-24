@@ -21,10 +21,13 @@ void notificationBackgroundActionHandler(NotificationResponse response) async {
     'payload=${response.payload}',
   );
 
+  // Only record background-only actions here. The "open_item" action
+  // launches the app (showsUserInterface=true); its single event is recorded
+  // by the foreground/launch-details handler. Recording it in both callbacks
+  // caused one button press to be counted twice.
   final eventType = switch (response.actionId) {
     'dismiss_notification' => 'notification_dismissed',
     'mark_as_read' => 'notification_marked_read',
-    'open_item' => 'notification_opened',
     _ => null,
   };
 
@@ -181,10 +184,13 @@ class NotificationService {
       }
       return;
     }
-    if (response.payload != null && response.payload!.isNotEmpty) {
-      await _recordNotificationEvent(response, 'notification_opened');
-    }
-    await _handleTap(response.payload);
+    // A tap on the notification body is intentionally inert. Opening an
+    // item is allowed only through the explicit "باز کردن آیتم" action.
+    debugPrint(
+      '[MITA_REMINDER][FOREGROUND] ignored notification body tap; '
+      'actionId=${response.actionId}',
+    );
+    return;
   }
 
   Future<void> _recordNotificationEvent(
@@ -379,9 +385,12 @@ class NotificationService {
       // Native media channel may not be available on non-Android platforms.
     }
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();
-    final launchPayload = launchDetails?.notificationResponse?.payload;
-    if (launchDetails?.didNotificationLaunchApp == true && launchPayload != null && launchPayload.isNotEmpty) {
-      await _handleNotificationResponse(launchDetails!.notificationResponse!);
+    final launchResponse = launchDetails?.notificationResponse;
+    // Only the explicit open action may navigate into an item. A body tap
+    // (actionId == null) must never open the content.
+    if (launchDetails?.didNotificationLaunchApp == true &&
+        launchResponse?.actionId == 'open_item') {
+      await _handleNotificationResponse(launchResponse!);
     }
   }
 
