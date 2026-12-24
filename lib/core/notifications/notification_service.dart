@@ -183,9 +183,9 @@ class NotificationService {
       }
       _lastOpenResponseKey = responseKey;
       _lastOpenResponseAt = now;
-      // ItemDetailSheet records the single item_opened event after the item
-      // has loaded. Do not also record notification_opened here: both event
-      // types represent the same user action in the footprint counter.
+      // ItemDetailSheet records exactly one open event after the item loads.
+      // The notification source is forwarded into that event so the footprint
+      // can distinguish notification opens from in-app opens without double counting.
       debugPrint(
         '[MITA_REMINDER][OPEN] pressed; payload=${response.payload}',
       );
