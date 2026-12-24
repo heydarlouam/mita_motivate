@@ -6,6 +6,7 @@
 
 | Version | File | Purpose | Status |
 |---|---|---|---|
+| 20261224130000 | `20261224130000_localize_personalization_keep_notification_sync.sql` | حذف تنظیمات شخصی‌سازی از Supabase و انتقال Sync اعلان‌ها به جدول مستقل | Applied |
 | 20261222002058 | `20261222002058_mita_foundation.sql` | Schema، Auth profile trigger، RLS، Storage و جداول اصلی | Applied |
 | 20261222002138 | `20261222002138_mita_catalog_seed_and_indexes.sql` | داده اولیه JSON، indexها و بهینه‌سازی policyها | Applied |
 | 20261222002257 | `20261222002257_fix_public_catalog_rls.sql` | جداسازی RLS مهمان و authenticated؛ بستن اجرای helper قدیمی | Applied |
