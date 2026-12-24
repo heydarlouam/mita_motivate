@@ -37,7 +37,7 @@ class EngagementRepository {
   Future<void> _writeQueue = Future<void>.value();
   Future<void>? _syncInFlight;
   Future<String>? _guestScopeFuture;
-  final StreamController<void> _changesController =
+  static final StreamController<void> _changesController =
       StreamController<void>.broadcast();
 
   /// Emits after a local event is written or the central sync refreshes caches.
@@ -106,6 +106,10 @@ class EngagementRepository {
       });
       _writeQueue = write.catchError((_) {});
       await write;
+      debugPrint(
+        '[MITA_FOOTPRINT][EVENT] stored locally; '
+        'id=${event.id}, type=${event.eventType}, itemId=${event.itemId}',
+      );
       if (!_changesController.isClosed) _changesController.add(null);
 
     } catch (_) {
@@ -751,6 +755,7 @@ class EngagementRepository {
         key,
         jsonEncode(events.map((entry) => entry.toMap()).toList()),
       );
+      if (!_changesController.isClosed) _changesController.add(null);
       debugPrint(
         '[MITA_ENGAGEMENT][BACKGROUND] saved event; '
         'type=$eventType, itemId=${event.itemId}, ownerScope=${event.ownerScope}, '
