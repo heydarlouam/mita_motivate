@@ -99,7 +99,6 @@ class PersonalizationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isAuthenticated = context.watch<AuthProvider>().isAuthenticated;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -187,8 +186,21 @@ class PersonalizationScreen extends StatelessWidget {
 }
 
 
-class _SyncSettingsCard extends StatelessWidget {
+class _SyncSettingsCard extends StatefulWidget {
   const _SyncSettingsCard();
+
+  @override
+  State<_SyncSettingsCard> createState() => _SyncSettingsCardState();
+}
+
+class _SyncSettingsCardState extends State<_SyncSettingsCard> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CentralSyncService>().refreshStatus();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
