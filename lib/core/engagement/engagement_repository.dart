@@ -1,11 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
@@ -13,20 +10,12 @@ import 'engagement_event.dart';
 
 /// Local-first event journal backed by Drift/SQLite.
 /// Aggregate cloud backup and cross-device reporting sync every seven days.
-class EngagementRepository with WidgetsBindingObserver {
+class EngagementRepository {
   EngagementRepository({
     required AppStorage storage,
     required MitaDatabase database,
   })  : _storage = storage,
-        _database = database {
-    WidgetsBinding.instance.addObserver(this);
-    _authSubscription = _client.auth.onAuthStateChange.listen((_) {
-      unawaited(syncPendingForCurrentUser());
-    });
-    if (_client.auth.currentUser != null) {
-      unawaited(syncPendingForCurrentUser());
-    }
-  }
+        _database = database;
 
   static const _uuid = Uuid();
   static const _syncInterval = Duration(days: 7);
@@ -34,7 +23,6 @@ class EngagementRepository with WidgetsBindingObserver {
   final AppStorage _storage;
   final MitaDatabase _database;
   final SupabaseClient _client = Supabase.instance.client;
-  late final StreamSubscription<AuthState> _authSubscription;
   Future<void> _writeQueue = Future<void>.value();
   Future<void>? _syncInFlight;
   Future<String>? _guestScopeFuture;
@@ -103,11 +91,6 @@ class EngagementRepository with WidgetsBindingObserver {
       _writeQueue = write.catchError((_) {});
       await write;
 
-      // No network request is made unless the seven-day sync window elapsed.
-      final userId = _userIdFromScope(ownerScope);
-      if (userId != null && _client.auth.currentUser?.id == userId) {
-        unawaited(syncPendingForCurrentUser());
-      }
     } catch (_) {
       // Event tracking must never block the originating user action.
     }
@@ -127,15 +110,15 @@ class EngagementRepository with WidgetsBindingObserver {
     return filtered;
   }
 
-  /// Returns this device's detailed local journal. Cloud reports are loaded
-  /// separately from aggregate-only tables; raw events are never downloaded.
+  /// Returns this device's detailed local journal without network access.
   Future<List<EngagementEvent>> loadEventsForCurrentUser() async {
-    await syncPendingForCurrentUser();
     final scope = await currentOwnerScope();
     return loadLocalEvents(ownerScope: scope);
   }
 
-  Future<void> syncPendingForCurrentUser() async {
+  /// Invoked only by CentralSyncService. Backups are seven-day gated unless
+  /// the user explicitly requests a full sync.
+  Future<void> syncPendingForCurrentUser({bool force = false}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
 
@@ -145,7 +128,7 @@ class EngagementRepository with WidgetsBindingObserver {
       return;
     }
 
-    final future = _syncIfDue(userId);
+    final future = _syncIfDue(userId, force: force);
     _syncInFlight = future;
     try {
       await future;
@@ -154,14 +137,14 @@ class EngagementRepository with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _syncIfDue(String userId) async {
+  Future<void> _syncIfDue(String userId, {required bool force}) async {
     final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
     final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
     final deviceId = await _deviceId();
     final snapshotKey = 'engagement_aggregate_snapshot_v1::$userId::$deviceId';
     final hasAggregateSnapshot = await _database.readSyncValue(snapshotKey) != null;
     final now = DateTime.now().toUtc();
-    if (hasAggregateSnapshot && lastSync != null &&
+    if (!force && hasAggregateSnapshot && lastSync != null &&
         now.difference(lastSync) < _syncInterval) return;
     await _syncScope(userId, lastSync: lastSync);
   }
@@ -479,48 +462,6 @@ class EngagementRepository with WidgetsBindingObserver {
     );
   }
 
-  Future<Map<String, dynamic>?> loadCloudReport({int days = 30}) async {
-    if (_client.auth.currentUser == null) return null;
-    final result = await _client.rpc(
-      'get_user_engagement_report',
-      params: {'p_days': days},
-    );
-    return result is Map ? Map<String, dynamic>.from(result) : null;
-  }
-
-  Future<Map<String, Map<String, dynamic>>> loadCloudItemSummaries() async {
-    if (_client.auth.currentUser == null) return {};
-    final rows = await _client.from('user_item_engagement_summary').select(
-      'item_key,item_title,content_type,category_id,subcategory_id,last_activity_at,'
-      'item_opened_count,item_viewed_count,item_completed_count,item_favorited_count,'
-      'item_unfavorited_count,notification_scheduled_count,notification_opened_count,'
-      'notification_dismissed_count,notification_marked_read_count',
-    );
-    final result = <String, Map<String, dynamic>>{};
-    for (final raw in rows as List) {
-      if (raw is! Map<String, dynamic>) continue;
-      final key = raw['item_key']?.toString();
-      if (key == null || key.isEmpty) continue;
-      final current = result.putIfAbsent(key, () => {
-        for (final column in _counterByEvent.values) column: 0,
-        'item_title': raw['item_title'],
-        'content_type': raw['content_type'],
-        'category_id': raw['category_id'],
-        'subcategory_id': raw['subcategory_id'],
-        'last_activity_at': raw['last_activity_at'],
-      });
-      for (final column in _counterByEvent.values) {
-        current[column] = ((current[column] as num?)?.toInt() ?? 0) +
-            ((raw[column] as num?)?.toInt() ?? 0);
-      }
-      final nextAt = raw['last_activity_at']?.toString() ?? '';
-      if (nextAt.compareTo(current['last_activity_at']?.toString() ?? '') > 0) {
-        current['last_activity_at'] = nextAt;
-      }
-    }
-    return result;
-  }
-
   Future<void> _migrateGuestEvents(String userId) async {
     final guestId = _storage.getString(StorageKeys.engagementGuestId);
     if (guestId == null || guestId.isEmpty) return;
@@ -556,76 +497,4 @@ class EngagementRepository with WidgetsBindingObserver {
   String _lastSyncKey(String userId) =>
       'engagement_last_successful_sync_v1::$userId';
 
-  String? _userIdFromScope(String scope) {
-    if (!scope.startsWith('user:')) return null;
-    final value = scope.substring('user:'.length);
-    return value.isEmpty ? null : value;
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(syncPendingForCurrentUser());
-    }
-  }
-
-  Future<void> dispose() async {
-    WidgetsBinding.instance.removeObserver(this);
-    await _authSubscription.cancel();
-  }
-
-  /// Background notification callbacks may run in a separate isolate.
-  /// They keep using the legacy SharedPreferences journal as a hand-off queue;
-  /// the foreground app imports those events into SQLite before reading or
-  /// syncing the journal.
-  static Future<void> recordBackgroundNotificationAction({
-    required String? payload,
-    required String eventType,
-    required int? notificationId,
-  }) async {
-    if (payload == null || payload.isEmpty) return;
-    try {
-      final decoded = jsonDecode(payload);
-      if (decoded is! Map) return;
-      final itemId = decoded['itemId']?.toString() ?? '';
-      final ownerScope = decoded['ownerScope']?.toString() ?? '';
-      if (itemId.isEmpty || ownerScope.isEmpty) return;
-
-      final preferences = await SharedPreferences.getInstance();
-      await preferences.reload();
-      const key = StorageKeys.engagementEvents;
-      final events = EngagementEvent.decodeList(preferences.getString(key));
-      final event = EngagementEvent(
-        id: _uuid.v4(),
-        itemId: itemId,
-        eventType: eventType,
-        source: 'notification',
-        ownerScope: ownerScope,
-        occurredAt: DateTime.now().toUtc(),
-        notificationId: notificationId?.toString(),
-        metadata: {
-          if (decoded['itemTitle'] != null)
-            'item_title': decoded['itemTitle'].toString(),
-          if (eventType == 'notification_dismissed')
-            'action': 'dismiss_button',
-        },
-      );
-      events.add(event);
-      await preferences.setString(
-        key,
-        jsonEncode(events.map((entry) => entry.toMap()).toList()),
-      );
-      debugPrint(
-        '[MITA_ENGAGEMENT][BACKGROUND] saved event; '
-        'type=$eventType, itemId=${event.itemId}, ownerScope=${event.ownerScope}, '
-        'eventId=${event.id}, total=${events.length}',
-      );
-    } catch (error, stackTrace) {
-      debugPrint(
-        '[MITA_ENGAGEMENT][BACKGROUND] save FAILED; '
-        'type=$eventType, notificationId=$notificationId, '
-        'error=$error, stackTrace=$stackTrace',
-      );
-    }
-  }
 }
