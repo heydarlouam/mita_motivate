@@ -34,7 +34,9 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       final engagement = locator<EngagementRepository>();
-      final events = await engagement.loadEventsForCurrentUser();
+      final events = (await engagement.loadEventsForCurrentUser())
+          .where((event) => event.eventType != 'item_viewed')
+          .toList(growable: true);
       final cloudReport = await engagement.loadCachedCloudReport(days: _days);
       final motivation = locator<MotivationProvider>();
       final items = <ItemEntity>[
@@ -71,7 +73,6 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
             pendingRecent.where((event) => event.eventType == eventType).length
         : recent.where((e) => e.eventType == eventType).length;
     final itemOpened = count('item_opened_count', 'item_opened');
-    final itemViewed = count('item_viewed_count', 'item_viewed');
     final itemCompleted = count('item_completed_count', 'item_completed');
     final itemFavorited = count('item_favorited_count', 'item_favorited');
     final itemUnfavorited = count('item_unfavorited_count', 'item_unfavorited');
@@ -129,11 +130,11 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 const SizedBox(height: 12),
                 _rangeSelector(),
                 const SizedBox(height: 14),
-                _metricGrid(theme, uniqueItems, itemOpened, itemViewed, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
+                _metricGrid(theme, uniqueItems, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'خلاصه و مقایسه تعاملات'),
                 const SizedBox(height: 10),
-                _buildOverview(theme, itemOpened, itemViewed, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
+                _buildOverview(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'روند زمانی فعالیت'),
                 const SizedBox(height: 10),
@@ -141,7 +142,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'سهم و توزیع تعاملات'),
                 const SizedBox(height: 10),
-                _buildDistribution(theme, itemOpened, itemViewed, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead, topCategories, maxCategory),
+                _buildDistribution(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead, topCategories, maxCategory),
                 const SizedBox(height: 14),
                 Text(
                   'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
@@ -163,13 +164,12 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   }
 
   Widget _buildOverview(
-    ThemeData theme, int itemOpened, int itemViewed, int itemCompleted,
+    ThemeData theme, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
     int notificationOpened, int notificationDismissed, int notificationRead,
   ) {
     final values = <(String, int)>[
       ('بازکردن محتوا', itemOpened),
-      ('مشاهده محتوا', itemViewed),
       ('تکمیل محتوا', itemCompleted),
       ('افزودن به علاقه‌مندی', itemFavorited),
       ('حذف از علاقه‌مندی', itemUnfavorited),
@@ -196,7 +196,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
     final counts = List<int>.filled(buckets, 0);
     if (_cloudReport != null) {
       const columns = [
-        'item_opened_count', 'item_viewed_count', 'item_completed_count',
+        'item_opened_count', 'item_completed_count',
         'item_favorited_count', 'item_unfavorited_count',
         'notification_scheduled_count', 'notification_opened_count',
         'notification_dismissed_count', 'notification_marked_read_count',
@@ -268,14 +268,13 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   }
 
   Widget _buildDistribution(
-    ThemeData theme, int itemOpened, int itemViewed, int itemCompleted,
+    ThemeData theme, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
     int notificationOpened, int notificationDismissed, int notificationRead,
     List<MapEntry<String, int>> categories, int maxCategory,
   ) {
     final values = <(String, int, Color)>[
       ('بازکردن محتوا', itemOpened, const Color(0xFF4787D8)),
-      ('مشاهده محتوا', itemViewed, const Color(0xFF28A879)),
       ('تکمیل محتوا', itemCompleted, const Color(0xFF8993A5)),
       ('علاقه‌مندی', itemFavorited, const Color(0xFFE27891)),
       ('حذف علاقه‌مندی', itemUnfavorited, const Color(0xFF9B78D0)),
@@ -388,14 +387,13 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> {
   }
 
   Widget _metricGrid(
-    ThemeData theme, int items, int itemOpened, int itemViewed, int itemCompleted,
+    ThemeData theme, int items, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
     int notificationOpened, int notificationDismissed, int notificationRead,
   ) {
     final values = [
       (items.toString(), 'آیتم یکتا'),
       (itemOpened.toString(), 'بازکردن محتوا'),
-      (itemViewed.toString(), 'مشاهده محتوا'),
       (itemCompleted.toString(), 'تکمیل محتوا'),
       (itemFavorited.toString(), 'علاقه‌مندی'),
       (itemUnfavorited.toString(), 'حذف علاقه‌مندی'),
