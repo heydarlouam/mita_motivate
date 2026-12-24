@@ -9,7 +9,7 @@ class NotificationsLocalDataSource {
   NotificationsLocalDataSource(this.storage);
 
   String _scope = "guest";
-  String _key(String key) => "${_scope}::${key}";
+  String _key(String key) => '$_scope::$key';
 
   /// Reminder schedules are isolated per guest/account on this device.
   Future<void> setScope(String? userId) async {
