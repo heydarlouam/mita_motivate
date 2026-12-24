@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
-import "package:mita_motivate/core/sync/central_sync_service.dart";
 import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
@@ -66,7 +65,6 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final sync = context.watch<CentralSyncService>();
     final neumorphic = Theme.of(context).extension<NeumorphicThemeData>();
 
     return Directionality(
@@ -116,97 +114,6 @@ class _AccountScreenState extends State<AccountScreen> {
                         subtitle: Text(auth.displayName),
                         trailing: const Icon(Icons.edit_outlined),
                         onTap: () => _editName(context, auth.displayName),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    NeumorphicCard(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(Icons.sync_rounded),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'همگام‌سازی اطلاعات',
-                                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                if (sync.isSyncing)
-                                  const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              sync.lastSuccessfulSync == null
-                                  ? 'هنوز همگام‌سازی موفقی ثبت نشده است.'
-                                  : 'آخرین همگام‌سازی موفق: ${sync.lastSuccessfulSync!.toLocal().toString().substring(0, 16)}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text('تغییرات در انتظار ارسال', style: Theme.of(context).textTheme.bodySmall),
-                                Text(
-                                  sync.pendingChangesCount.toString(),
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              sync.isSyncing
-                                  ? 'وضعیت: در حال همگام‌سازی'
-                                  : sync.lastError != null
-                                      ? 'وضعیت: نیازمند تلاش مجدد'
-                                      : sync.pendingChangesCount > 0
-                                          ? 'وضعیت: تغییرات محلی در انتظار ارسال'
-                                          : 'وضعیت: همه تغییرات همگام شده‌اند',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            if (sync.lastError != null) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                sync.lastError!,
-                                style: TextStyle(color: Theme.of(context).colorScheme.error),
-                              ),
-                            ],
-                            const SizedBox(height: 12),
-                            NeumorphicActionButton(
-                              onPressed: sync.isSyncing
-                                  ? null
-                                  : () async {
-                                      await sync.syncNow();
-                                      if (!context.mounted) return;
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            sync.lastError == null
-                                                ? 'همگام‌سازی به پایان رسید.'
-                                                : sync.lastError!,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                              child: Text(sync.isSyncing ? 'در حال همگام‌سازی...' : 'همگام‌سازی اکنون'),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'اعلان‌ها، علاقه‌مندی‌ها، ردپا و اطلاعات مسیر رشد فقط با اجرای همین دکمه همگام می‌شوند.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
