@@ -158,7 +158,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'خلاصه و مقایسه تعاملات'),
                 const SizedBox(height: 10),
-                _buildOverview(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationDismissed, notificationRead),
+                _buildOverview(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead),
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'روند زمانی فعالیت'),
                 const SizedBox(height: 10),
@@ -166,7 +166,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                 const SizedBox(height: 18),
                 _sectionTitle(theme, 'سهم و توزیع تعاملات'),
                 const SizedBox(height: 10),
-                _buildDistribution(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationDismissed, notificationRead, topCategories, maxCategory),
+                _buildDistribution(theme, itemOpened, itemCompleted, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead, topCategories, maxCategory),
                 const SizedBox(height: 14),
                 Text(
                   'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود و بازکردن محتوا نیز به‌تنهایی به معنی مطالعه کامل نیست.',
@@ -294,11 +294,12 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   Widget _buildDistribution(
     ThemeData theme, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
-    int notificationDismissed, int notificationRead,
+    int notificationOpened, int notificationDismissed, int notificationRead,
     List<MapEntry<String, int>> categories, int maxCategory,
   ) {
     final values = <(String, int, Color)>[
-      ('بازکردن محتوا', itemOpened, const Color(0xFF4787D8)),
+      ('بازکردن داخل برنامه', itemOpened, const Color(0xFF4787D8)),
+      ('بازشدن از اعلان', notificationOpened, const Color(0xFF6F9DDB)),
       ('تکمیل محتوا', itemCompleted, const Color(0xFF8993A5)),
       ('علاقه‌مندی', itemFavorited, const Color(0xFFE27891)),
       ('حذف علاقه‌مندی', itemUnfavorited, const Color(0xFF9B78D0)),
@@ -412,11 +413,12 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   Widget _metricGrid(
     ThemeData theme, int items, int itemOpened, int itemCompleted,
     int itemFavorited, int itemUnfavorited, int notificationScheduled,
-    int notificationDismissed, int notificationRead,
+    int notificationOpened, int notificationDismissed, int notificationRead,
   ) {
     final values = [
       (items.toString(), 'آیتم یکتا'),
-      (itemOpened.toString(), 'بازکردن محتوا'),
+      (itemOpened.toString(), 'بازکردن داخل برنامه'),
+      (notificationOpened.toString(), 'بازشدن از اعلان'),
       (itemCompleted.toString(), 'تکمیل محتوا'),
       (itemFavorited.toString(), 'علاقه‌مندی'),
       (itemUnfavorited.toString(), 'حذف علاقه‌مندی'),
