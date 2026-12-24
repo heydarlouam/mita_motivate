@@ -291,22 +291,9 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         'configs=${configs.length}, rules=${rules.length}, '
         'motivationCache=${_mp?.getCacheSize() ?? 0}');
 
-    final enabledRules = rules.where((rule) => rule.enabled).toList(growable: false);
-    final unresolved = enabledRules.where((rule) =>
-        _mp?.getItemById(rule.itemId) == null &&
-        _local.loadItemText(rule.itemId) == null).toList(growable: false);
-
-    // Never perform catalog requests during app boot, lifecycle callbacks or
-    // notification-settings interactions. If legacy rules have no local copy,
-    // keep the OS schedules already installed until the user runs Central Sync.
-    if (!allowCloudFallback && unresolved.isNotEmpty) {
-      debugPrint(
-        '[MITA_REMINDER][PROVIDER] local reschedule skipped; '
-        'missingLocalText=${unresolved.length}; existing OS alarms preserved',
-      );
-      return;
-    }
-
+    // Missing local text is handled per reminder by NotificationService.
+    // The corresponding OS IDs remain protected while unrelated reminders
+    // continue to be rebuilt; no catalog/network access is added here.
     final resolved = <String, Future<({String title, String body})?>>{};
     await _notif.rescheduleAll(
       configs: configs,
