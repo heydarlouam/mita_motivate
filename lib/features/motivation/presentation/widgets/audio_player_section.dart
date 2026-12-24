@@ -55,6 +55,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     widget.notificationService.setNowPlayingSeekHandler(
       (position) => _seek(position.inSeconds.toDouble()),
     );
+    // Initialize the native media engine only when the audio player is opened.
+    MediaKit.ensureInitialized();
     _player = Player();
     _positionSubscription = _player.stream.position.listen(_onPosition);
     _durationSubscription = _player.stream.duration.listen((duration) {
