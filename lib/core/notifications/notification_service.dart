@@ -166,7 +166,9 @@ class NotificationService {
 
     // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
-      await _recordNotificationEvent(response, 'notification_opened');
+      // ItemDetailSheet records the single item_opened event after the item
+      // has loaded. Do not also record notification_opened here: both event
+      // types represent the same user action in the footprint counter.
       debugPrint(
         '[MITA_REMINDER][OPEN] pressed; payload=${response.payload}',
       );
