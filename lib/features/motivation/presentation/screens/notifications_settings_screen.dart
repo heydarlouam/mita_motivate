@@ -93,13 +93,15 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
                   icon: const Icon(Icons.lock_open),
                   label: const Text("فعال‌سازی اعلان‌ها"),
                   onPressed: () async {
+                    final notificationsProvider = context.read<NotificationsProvider>();
+                    final messenger = ScaffoldMessenger.of(context);
                     final ok = await _ensureNotifPermission(context);
                     if (!mounted) return;
                     _refreshPermission();
                     if (!ok) return;
-                    await context.read<NotificationsProvider>().reschedule();
+                    await notificationsProvider.reschedule();
                     if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       const SnackBar(
                         content: Text("اعلان‌ها فعال شد ✅"),
                         duration: Duration(milliseconds: 900),
