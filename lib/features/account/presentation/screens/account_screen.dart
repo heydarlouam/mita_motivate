@@ -16,14 +16,6 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<CentralSyncService>().refreshStatus();
-    });
-  }
-
   Future<void> _editName(BuildContext context, String currentName) async {
     final controller = TextEditingController(text: currentName);
     final value = await showDialog<String>(
