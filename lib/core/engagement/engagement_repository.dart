@@ -296,6 +296,70 @@ class EngagementRepository with WidgetsBindingObserver {
         await _database.markActivityEventsSynced(audioOnly);
       }
 
+      // Persist the server's historical aggregates locally. The event journal
+      // does not contain every legacy action, so these snapshots prevent
+      // older progress and footprint history from disappearing.
+      final overlapStart = lastSync?.subtract(_syncInterval);
+      dynamic progressQuery = _client
+          .from('daily_progress')
+          .select('progress_date, activity_type, count, metadata, updated_at')
+          .eq('user_id', userId);
+      if (overlapStart != null) {
+        progressQuery = progressQuery.gte(
+          'updated_at',
+          overlapStart.toIso8601String(),
+        );
+      }
+      final progressRows = await progressQuery
+          .order('progress_date', ascending: false)
+          .limit(1200);
+      final progressCacheRows = <Map<String, dynamic>>[];
+      for (final row in progressRows as List) {
+        if (row is! Map<String, dynamic>) continue;
+        progressCacheRows.add({
+          'progress_date': row['progress_date']?.toString(),
+          'activity_type': row['activity_type']?.toString(),
+          'count': row['count'] ?? 0,
+          'metadata': row['metadata'] is Map
+              ? Map<String, dynamic>.from(row['metadata'] as Map)
+              : <String, dynamic>{},
+          'updated_at': row['updated_at']?.toString(),
+        });
+      }
+      await _database.upsertDailyProgressCache(scope, progressCacheRows);
+
+      dynamic viewsQuery = _client
+          .from('user_content_views')
+          .select(
+            'content_item_id, viewed_on, last_viewed_at, '
+            'content_items(legacy_key)',
+          )
+          .eq('user_id', userId);
+      if (overlapStart != null) {
+        viewsQuery = viewsQuery.gte(
+          'last_viewed_at',
+          overlapStart.toIso8601String(),
+        );
+      }
+      final viewRows = await viewsQuery
+          .order('last_viewed_at', ascending: false)
+          .limit(600);
+      final viewCacheRows = <Map<String, dynamic>>[];
+      for (final row in viewRows as List) {
+        if (row is! Map<String, dynamic>) continue;
+        final relation = row['content_items'];
+        final legacyKey = relation is Map
+            ? relation['legacy_key']?.toString()
+            : null;
+        if (legacyKey == null || legacyKey.isEmpty) continue;
+        viewCacheRows.add({
+          'item_id': legacyKey,
+          'viewed_on': row['viewed_on']?.toString(),
+          'last_viewed_at': row['last_viewed_at']?.toString(),
+        });
+      }
+      await _database.upsertContentViewsCache(scope, viewCacheRows);
+
       await _database.writeSyncValue(
         _lastSyncKey(userId),
         DateTime.now().toUtc().toIso8601String(),
