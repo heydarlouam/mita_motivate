@@ -326,7 +326,6 @@ class EngagementRepository {
 
   static const Map<String, String> _counterByEvent = {
     'item_opened': 'item_opened_count',
-    'item_viewed': 'item_viewed_count',
     'item_completed': 'item_completed_count',
     'item_favorited': 'item_favorited_count',
     'item_unfavorited': 'item_unfavorited_count',
@@ -375,9 +374,14 @@ class EngagementRepository {
     final changedItemDays = <String>{};
     final changedDays = <String>{};
     final changedTopics = <String>{};
-    final processedEventIds = <String>[];
 
     final events = await loadLocalEvents(ownerScope: scope);
+    // item_viewed was historically emitted alongside item_opened for the same
+    // tap. Retire those legacy duplicates after the aggregate sync succeeds.
+    final processedEventIds = events
+        .where((event) => !event.synced && event.eventType == 'item_viewed')
+        .map((event) => event.id)
+        .toList(growable: true);
     final pending = events.where((event) =>
       !event.synced && _counterByEvent.containsKey(event.eventType)
     ).toList(growable: false);
@@ -458,6 +462,12 @@ class EngagementRepository {
           ..._newCounterMap(),
           'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
         });
+        // Always replace IDs from a previous local snapshot with the
+        // validated catalog UUIDs. Older snapshots may contain category slugs
+        // such as "quotes" in UUID-typed columns.
+        item['content_item_id'] = contentId;
+        item['category_id'] = categoryId;
+        item['subcategory_id'] = subcategoryId;
         _incrementCounter(item, column);
         final itemAt = event.occurredAt.toUtc().toIso8601String();
         if (itemAt.compareTo(item['last_activity_at']?.toString() ?? '') > 0) {
