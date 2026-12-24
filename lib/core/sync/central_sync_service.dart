@@ -11,7 +11,7 @@ typedef GrowthSyncTask = Future<void> Function();
 
 /// One orchestration point for all cross-device synchronization.
 ///
-/// Screens read from local stores. Cloud synchronization is started only the explicit Sync Now action on the Account screen.
+/// Screens read from local stores. Cloud synchronization starts only from the Sync Now action in Personalization settings.
 class CentralSyncService extends ChangeNotifier {
   CentralSyncService({
     required AppStorage storage,
