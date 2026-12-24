@@ -162,8 +162,8 @@ class MotivationProvider extends ChangeNotifier {
           _cacheItem(item);
         }
         debugPrint(
-          '[MITA_CATALOG][CACHE] recommendation items cached='+
-          recommendationItems.length.toString()+'; totalItemCache='+_itemCache.length.toString(),
+          '[MITA_CATALOG][CACHE] recommendation items cached=${recommendationItems.length}; '
+          'totalItemCache=${_itemCache.length}',
         );
       }
     } catch (_) {
