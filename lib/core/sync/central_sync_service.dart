@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
-import 'package:mita_motivate/core/services/service_locator.dart';
 
 typedef SyncTask = Future<void> Function();
 typedef GrowthSyncTask = Future<void> Function({required bool force});
@@ -64,6 +63,18 @@ class CentralSyncService extends ChangeNotifier {
       await task();
     } catch (error) {
       lastError = 'همگام‌سازی اعلان‌ها انجام نشد.';
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> syncFavoritesOnly() async {
+    final task = _favoritesSync;
+    if (task == null) return;
+    try {
+      await task();
+    } catch (error) {
+      lastError = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد.';
       notifyListeners();
       rethrow;
     }
