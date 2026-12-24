@@ -40,6 +40,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _didInit = false;
   late final Future<void> _initFuture;
   Future<void> _scopeQueue = Future<void>.value();
+  Future<void> _rescheduleQueue = Future<void>.value();
   String? _activeUserScope;
   bool _scopeInitialized = false;
   bool _accountHadLocalDataBeforeScopeActivation = false;
@@ -246,10 +247,13 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     unawaited(() async {
-      // Returning from Android Settings only rebuilds local OS schedules.
-      // Cloud synchronization is reserved for the Settings & Personalization screen's Sync Now action.
-      // Also handle guest users: exact-alarm access may have just been granted
-      // in Android Settings, so rebuild the schedules on returning to Mita.
+      // Refresh special access after the user returns from Android Settings.
+      // This remains entirely local; no cloud synchronization is triggered.
+      final exactAllowed = await _notif.canScheduleExactAlarms();
+      debugPrint(
+        '[MITA_REMINDER][LIFECYCLE] app resumed; '
+        'exactAlarmAllowed=$exactAllowed',
+      );
       await _reschedule();
       notifyListeners();
     }());
@@ -261,8 +265,21 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _reschedule();
   }
 
-  Future<void> _reschedule({bool allowCloudFallback = false}) async {
-    debugPrint('[MITA_REMINDER][PROVIDER] reschedule requested; '
+  Future<void> _reschedule({bool allowCloudFallback = false}) {
+    // Multiple lifecycle/settings changes can arrive close together. Serialize
+    // them so an older snapshot cannot cancel alarms created by a newer one.
+    final operation = _rescheduleQueue.then(
+      (_) => _performReschedule(allowCloudFallback: allowCloudFallback),
+    );
+    _rescheduleQueue = operation.catchError((Object error, StackTrace stackTrace) {
+      debugPrint('[MITA_REMINDER][PROVIDER] queued reschedule failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    });
+    return operation;
+  }
+
+  Future<void> _performReschedule({required bool allowCloudFallback}) async {
+    debugPrint('[MITA_REMINDER][PROVIDER] reschedule started; '
         'allowCloudFallback=$allowCloudFallback, '
         'configs=${configs.length}, rules=${rules.length}, '
         'motivationCache=${_mp?.getCacheSize() ?? 0}');
