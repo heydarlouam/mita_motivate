@@ -77,6 +77,9 @@ void main() {
       'title': 'Guest title',
       'body': 'Guest body',
     });
+    // Guest data remains available until Central Sync succeeds.
+    expect(storage.getString('guest::notif_item_texts_v1'), isNotNull);
+    await source.clearGuestScope();
     expect(storage.getString('guest::notif_item_texts_v1'), isNull);
   });
 }
