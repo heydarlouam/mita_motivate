@@ -367,12 +367,18 @@ class EngagementRepository with WidgetsBindingObserver {
           'item_key': event.itemId,
           'activity_date': date,
           'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
+          'last_opened_at': event.eventType == 'item_opened'
+              ? event.occurredAt.toUtc().toIso8601String() : null,
           ..._newCounterMap(),
         });
         _incrementCounter(itemDay, column);
         final itemDayAt = event.occurredAt.toUtc().toIso8601String();
         if (itemDayAt.compareTo(itemDay['last_activity_at']?.toString() ?? '') > 0) {
           itemDay['last_activity_at'] = itemDayAt;
+        }
+        if (event.eventType == 'item_opened' &&
+            itemDayAt.compareTo(itemDay['last_opened_at']?.toString() ?? '') > 0) {
+          itemDay['last_opened_at'] = itemDayAt;
         }
         itemDaily[itemDayKey] = itemDay;
 
