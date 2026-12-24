@@ -124,8 +124,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  /// Records content opening in SQLite first. Cloud backup is scheduled by
-  /// EngagementRepository and does not run on every content open.
+  /// Records content opening in SQLite first. Aggregate backup is coordinated
+  /// by CentralSyncService during refresh or an explicit Sync Now action.
   Future<void> recordContentOpened(ItemEntity item) async {
     final now = DateTime.now();
     final activityDate = ActivityStats.dateKey(now);
