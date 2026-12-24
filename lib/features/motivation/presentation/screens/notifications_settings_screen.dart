@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
+import "package:mita_motivate/core/sync/central_sync_service.dart";
 import "package:provider/provider.dart";
 import "package:uuid/uuid.dart";
 import "../../data/models/item_entity.dart";
@@ -19,9 +20,13 @@ class NotificationsSettingsScreen extends StatelessWidget {
     child: Scaffold(
       appBar: AppBar(title: const Text("اعلان‌ها")),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: const [PermissionStatusBanner(), _NotificationsSettingsCard()],
+        child: RefreshIndicator(
+          onRefresh: () => context.read<CentralSyncService>().syncForRefresh(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: const [PermissionStatusBanner(), _NotificationsSettingsCard()],
+          ),
         ),
       ),
     ),
