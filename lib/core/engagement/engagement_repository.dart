@@ -12,7 +12,7 @@ import 'package:uuid/uuid.dart';
 import 'engagement_event.dart';
 
 /// Local-first event journal backed by Drift/SQLite.
-/// Cloud backup and cross-device restore run at most once every seven days.
+/// Aggregate cloud backup and cross-device reporting sync every seven days.
 class EngagementRepository with WidgetsBindingObserver {
   EngagementRepository({
     required AppStorage storage,
