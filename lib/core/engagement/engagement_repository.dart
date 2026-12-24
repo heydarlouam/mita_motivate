@@ -212,10 +212,33 @@ class EngagementRepository with WidgetsBindingObserver {
 
   Future<void> _syncScope(String userId) async {
     final scope = 'user:$userId';
-    final pending = (await loadLocalEvents(ownerScope: scope))
+    final unsynced = (await loadLocalEvents(ownerScope: scope))
         .where((event) => !event.synced)
         .toList(growable: false);
-    if (pending.isEmpty || _client.auth.currentUser?.id != userId) return;
+    if (unsynced.isEmpty || _client.auth.currentUser?.id != userId) return;
+
+    // Audio playback telemetry is device-local and must never be uploaded.
+    final localOnlyAudioIds = unsynced
+        .where((event) =>
+            event.eventType == 'audio_started' ||
+            event.eventType == 'audio_completed')
+        .map((event) => event.id)
+        .toSet();
+    if (localOnlyAudioIds.isNotEmpty) {
+      await _mutate((events) {
+        for (var i = 0; i < events.length; i++) {
+          if (localOnlyAudioIds.contains(events[i].id)) {
+            events[i] = events[i].copyWith(synced: true);
+          }
+        }
+      });
+    }
+    final pending = unsynced
+        .where((event) =>
+            event.eventType != 'audio_started' &&
+            event.eventType != 'audio_completed')
+        .toList(growable: false);
+    if (pending.isEmpty) return;
 
     try {
       final legacyKeys = pending.map((event) => event.itemId).toSet().toList();
