@@ -96,6 +96,8 @@ class NotificationService {
   bool _initialized = false;
   Future<void>? _initialization;
   String? _pendingItemId;
+  String? _lastOpenResponseKey;
+  DateTime? _lastOpenResponseAt;
   Future<void> Function()? _nowPlayingActionHandler;
   bool _pendingNowPlayingAction = false;
 
@@ -166,6 +168,20 @@ class NotificationService {
 
     // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
+      final responseKey = '${response.id ?? 'no-id'}|${response.payload ?? ''}';
+      final now = DateTime.now();
+      final previousAt = _lastOpenResponseAt;
+      if (_lastOpenResponseKey == responseKey &&
+          previousAt != null &&
+          now.difference(previousAt) < const Duration(seconds: 5)) {
+        debugPrint(
+          '[MITA_REMINDER][OPEN] duplicate response ignored; '
+          'notificationId=${response.id}',
+        );
+        return;
+      }
+      _lastOpenResponseKey = responseKey;
+      _lastOpenResponseAt = now;
       // ItemDetailSheet records the single item_opened event after the item
       // has loaded. Do not also record notification_opened here: both event
       // types represent the same user action in the footprint counter.
