@@ -148,11 +148,8 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (userId == null) return;
     final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
     await _storage.setBool(pendingKey, true);
-    try {
-      await locator<CentralSyncService>().syncNotificationsOnly();
-    } catch (_) {
-      // Keep the pending marker; CentralSyncService retries on refresh.
-    }
+    // Cloud synchronization is deferred until the user presses Sync Now
+    // on the Account screen. Keep this pending marker for that central run.
   }
 
   @override
