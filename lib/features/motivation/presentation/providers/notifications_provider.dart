@@ -110,7 +110,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     return _scopeQueue;
   }
 
-  /// Cloud sync is called only by CentralSyncService or after a local edit.
+  /// Cloud sync is invoked only by CentralSyncService from the Account screen.
   Future<void> syncWithCloud() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) return;
