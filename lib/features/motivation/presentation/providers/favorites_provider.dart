@@ -126,8 +126,7 @@ class FavoritesProvider extends ChangeNotifier {
         }
       }
 
-      debugPrint('[MITA_SYNC][FAVORITES] fetching cloud favorites');
-      debugPrint('[MITA_SYNC][FAVORITES] reading cloud favorites...');
+      debugPrint('[MITA_SYNC][FAVORITES] fetching cloud favorites...');
       final favoriteRows = await _client
           .from('favorites')
           .select('content_item_id')
@@ -166,7 +165,7 @@ class FavoritesProvider extends ChangeNotifier {
     } catch (e, stackTrace) {
       debugPrint('[MITA_SYNC][FAVORITES] FAILED: $e');
       debugPrintStack(stackTrace: stackTrace);
-      error = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد. بعداً دوباره تلاش کنید.';
+      error = 'همگام‌سازی علاقه‌مندی‌ها انجام نشد: $e';
       rethrow;
     } finally {
       _syncingAccount = false;
