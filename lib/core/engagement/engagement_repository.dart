@@ -3,19 +3,23 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-
+import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/storage/app_storage.dart';
+import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'engagement_event.dart';
 
-/// Local-first event journal. Guest events remain on-device until an account
-/// signs in; account events are synced idempotently to Supabase.
+/// Local-first event journal backed by Drift/SQLite.
+/// Cloud backup and cross-device restore run at most once every seven days.
 class EngagementRepository with WidgetsBindingObserver {
-  EngagementRepository({required AppStorage storage})
-      : _storage = storage {
+  EngagementRepository({
+    required AppStorage storage,
+    required MitaDatabase database,
+  })  : _storage = storage,
+        _database = database {
     WidgetsBinding.instance.addObserver(this);
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       unawaited(syncPendingForCurrentUser());
@@ -27,11 +31,14 @@ class EngagementRepository with WidgetsBindingObserver {
 
   static const _uuid = Uuid();
   static const _maxLocalEvents = 2000;
+  static const _syncInterval = Duration(days: 7);
 
   final AppStorage _storage;
+  final MitaDatabase _database;
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
   Future<void> _writeQueue = Future<void>.value();
+  Future<void>? _syncInFlight;
   Future<String>? _guestScopeFuture;
 
   Future<String> currentOwnerScope() async {
@@ -71,8 +78,6 @@ class EngagementRepository with WidgetsBindingObserver {
     }
   }
 
-  /// Records against the identity that owned a scheduled notification. This
-  /// prevents an old notification from being attributed to a different account.
   Future<void> recordForScope({
     required String ownerScope,
     required String itemId,
@@ -82,32 +87,29 @@ class EngagementRepository with WidgetsBindingObserver {
     Map<String, dynamic> metadata = const <String, dynamic>{},
   }) async {
     if (itemId.isEmpty || ownerScope.isEmpty || eventType.isEmpty) return;
-
     try {
-    final event = EngagementEvent(
-      id: _uuid.v4(),
-      itemId: itemId,
-      eventType: eventType,
-      source: source,
-      ownerScope: ownerScope,
-      occurredAt: DateTime.now().toUtc(),
-      notificationId: notificationId,
-      metadata: metadata,
-    );
+      final event = EngagementEvent(
+        id: _uuid.v4(),
+        itemId: itemId,
+        eventType: eventType,
+        source: source,
+        ownerScope: ownerScope,
+        occurredAt: DateTime.now().toUtc(),
+        notificationId: notificationId,
+        metadata: metadata,
+      );
+      await _mutate((events) {
+        events.add(event);
+        _pruneSyncedEvents(events);
+      });
 
-    await _mutate((events) {
-      events.add(event);
-      _pruneSyncedEvents(events);
-    });
-
-    final userId = _userIdFromScope(ownerScope);
-    if (userId != null && _client.auth.currentUser?.id == userId) {
-      // Persist locally first; network synchronization must not delay a tap,
-      // notification action, favorite change or audio control.
-      unawaited(_syncScope(userId));
-    }
+      // This call is cheap when the seven-day window has not elapsed.
+      final userId = _userIdFromScope(ownerScope);
+      if (userId != null && _client.auth.currentUser?.id == userId) {
+        unawaited(syncPendingForCurrentUser());
+      }
     } catch (_) {
-      // Local persistence is best-effort; the originating interaction wins.
+      // Event tracking must never block the originating user action.
     }
   }
 
@@ -115,41 +117,83 @@ class EngagementRepository with WidgetsBindingObserver {
     String? ownerScope,
   }) async {
     await _writeQueue;
-    await _storage.reload();
-    final events = _readEvents();
-    if (ownerScope == null) return events;
-    return events.where((event) => event.ownerScope == ownerScope).toList();
+    await _importLegacyPreferencesEvents();
+    final rows = await _database.readActivityEvents();
+    final events = rows.map(EngagementEvent.fromMap).toList(growable: true);
+    final filtered = ownerScope == null
+        ? events
+        : events.where((event) => event.ownerScope == ownerScope).toList();
+    filtered.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+    return filtered;
   }
 
-  /// Loads the active identity's full history from local storage and, for
-  /// signed-in users, merges events synced from every device.
+  /// Returns the local journal. A due sync first backs it up and restores
+  /// remote events from other devices into this device's SQLite database.
   Future<List<EngagementEvent>> loadEventsForCurrentUser() async {
+    await syncPendingForCurrentUser();
     final scope = await currentOwnerScope();
+    return loadLocalEvents(ownerScope: scope);
+  }
+
+  Future<void> syncPendingForCurrentUser() async {
     final userId = _client.auth.currentUser?.id;
-    if (userId == null) {
-      final local = await loadLocalEvents(ownerScope: scope);
-      local.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-      return local;
+    if (userId == null) return;
+
+    final running = _syncInFlight;
+    if (running != null) {
+      await running;
+      return;
     }
 
-    // Background notification actions are first persisted locally. Flush
-    // those pending events when the user opens either engagement screen.
-    await _syncScope(userId);
-    final local = await loadLocalEvents(ownerScope: scope);
-
+    final future = _syncIfDue(userId);
+    _syncInFlight = future;
     try {
-      final rows = await _client
-          .from('user_item_events')
-          .select('client_event_id, event_type, source, notification_id, occurred_at, metadata, content_items(legacy_key)')
-          .eq('user_id', userId)
-          .order('occurred_at', ascending: false)
-          .limit(2000);
-      if (_client.auth.currentUser?.id != userId) return const [];
+      await future;
+    } finally {
+      if (identical(_syncInFlight, future)) _syncInFlight = null;
+    }
+  }
 
-      final merged = <String, EngagementEvent>{
-        for (final event in local) event.id: event,
-      };
-      for (final value in rows as List) {
+  Future<void> _syncIfDue(String userId) async {
+    final key = _lastSyncKey(userId);
+    final lastRaw = await _database.readSyncValue(key);
+    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
+    final now = DateTime.now().toUtc();
+    if (lastSync != null && now.difference(lastSync) < _syncInterval) return;
+    await _syncScope(userId, lastSync: lastSync);
+  }
+
+  Future<void> _syncScope(
+    String userId, {
+    required DateTime? lastSync,
+  }) async {
+    final scope = 'user:$userId';
+    try {
+      await _importLegacyPreferencesEvents();
+      await _migrateGuestEvents(userId);
+
+      if (_client.auth.currentUser?.id != userId) return;
+
+      // Restore only the remote changes created since the previous successful
+      // sync. A new device has no checkpoint and receives its recent history.
+      dynamic remoteQuery = _client
+          .from('user_item_events')
+          .select(
+            'client_event_id, event_type, source, notification_id, '
+            'occurred_at, created_at, metadata, content_items(legacy_key)',
+          )
+          .eq('user_id', userId);
+      if (lastSync != null) {
+        remoteQuery = remoteQuery.gte(
+          'created_at',
+          lastSync.toIso8601String(),
+        );
+      }
+      final remoteRows = await remoteQuery
+          .order('created_at', ascending: false)
+          .limit(_maxLocalEvents);
+
+      for (final value in remoteRows as List) {
         if (value is! Map<String, dynamic>) continue;
         final relation = value['content_items'];
         final rawMetadata = value['metadata'];
@@ -162,178 +206,169 @@ class EngagementRepository with WidgetsBindingObserver {
             metadata['legacy_item_id']?.toString();
         final eventId = value['client_event_id']?.toString();
         if (itemId == null || itemId.isEmpty || eventId == null) continue;
-        merged[eventId] = EngagementEvent(
-          id: eventId,
-          itemId: itemId,
-          eventType: value['event_type']?.toString() ?? '',
-          source: value['source']?.toString() ?? 'app',
-          ownerScope: scope,
-          occurredAt: DateTime.tryParse(
+
+        await _database.upsertActivityEvent({
+          'id': eventId,
+          'item_id': itemId,
+          'event_type': value['event_type']?.toString() ?? '',
+          'source': value['source']?.toString() ?? 'app',
+          'owner_scope': scope,
+          'occurred_at': DateTime.tryParse(
                 value['occurred_at']?.toString() ?? '',
-              )?.toUtc() ??
-              DateTime.now().toUtc(),
-          notificationId: value['notification_id']?.toString(),
-          metadata: metadata,
-          synced: true,
-        );
-      }
-      final result = merged.values.toList()
-        ..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-      return result;
-    } catch (_) {
-      local.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-      return local;
-    }
-  }
-
-  Future<void> syncPendingForCurrentUser() async {
-    try {
-      final userId = _client.auth.currentUser?.id;
-      if (userId == null) return;
-
-      final guestId = _storage.getString(StorageKeys.engagementGuestId);
-      if (guestId != null && guestId.isNotEmpty) {
-        final guestScope = 'guest:$guestId';
-        final userScope = 'user:$userId';
-        await _mutate((events) {
-          for (var i = 0; i < events.length; i++) {
-            if (events[i].ownerScope == guestScope) {
-              events[i] = events[i].copyWith(ownerScope: userScope, synced: false);
-            }
-          }
+              )?.toUtc().toIso8601String() ??
+              DateTime.now().toUtc().toIso8601String(),
+          'notification_id': value['notification_id']?.toString(),
+          'metadata': metadata,
+          'synced': true,
         });
       }
 
-      await _syncScope(userId);
-    } catch (_) {
-      // Retry on the next auth event, screen refresh or event write.
-    }
-  }
-
-  Future<void> _syncScope(String userId) async {
-    final scope = 'user:$userId';
-    final unsynced = (await loadLocalEvents(ownerScope: scope))
-        .where((event) => !event.synced)
-        .toList(growable: false);
-    if (unsynced.isEmpty || _client.auth.currentUser?.id != userId) return;
-
-    // Audio playback telemetry is device-local and must never be uploaded.
-    final localOnlyAudioIds = unsynced
-        .where((event) =>
-            event.eventType == 'audio_started' ||
-            event.eventType == 'audio_completed')
-        .map((event) => event.id)
-        .toSet();
-    if (localOnlyAudioIds.isNotEmpty) {
-      await _mutate((events) {
-        for (var i = 0; i < events.length; i++) {
-          if (localOnlyAudioIds.contains(events[i].id)) {
-            events[i] = events[i].copyWith(synced: true);
-          }
-        }
-      });
-    }
-    final pending = unsynced
-        .where((event) =>
-            event.eventType != 'audio_started' &&
-            event.eventType != 'audio_completed')
-        .toList(growable: false);
-    if (pending.isEmpty) return;
-
-    try {
-      final legacyKeys = pending.map((event) => event.itemId).toSet().toList();
-      final contentRows = await _client
-          .from('content_items')
-          .select('id, legacy_key')
-          .inFilter('legacy_key', legacyKeys);
       if (_client.auth.currentUser?.id != userId) return;
 
-      final contentIds = <String, String>{};
-      for (final row in contentRows as List) {
-        if (row is Map<String, dynamic>) {
-          final key = row['legacy_key']?.toString();
-          final id = row['id']?.toString();
-          if (key != null && id != null) contentIds[key] = id;
-        }
-      }
+      final pending = (await loadLocalEvents(ownerScope: scope))
+          .where((event) =>
+              !event.synced &&
+              event.eventType != 'audio_started' &&
+              event.eventType != 'audio_completed')
+          .toList(growable: false);
 
-      final syncedEventIds = <String>[];
-      for (final event in pending) {
-        final contentId = contentIds[event.itemId];
-        if (contentId == null) continue;
+      if (pending.isNotEmpty) {
+        final legacyKeys = pending.map((event) => event.itemId).toSet().toList();
+        final contentRows = await _client
+            .from('content_items')
+            .select('id, legacy_key')
+            .inFilter('legacy_key', legacyKeys);
         if (_client.auth.currentUser?.id != userId) return;
 
-        final row = {
-          'client_event_id': event.id,
-          'user_id': userId,
-          'content_item_id': contentId,
-          'event_type': event.eventType,
-          'source': event.source,
-          'notification_id': event.notificationId,
-          'occurred_at': event.occurredAt.toIso8601String(),
-          'metadata': {
-            ...event.metadata,
-            'legacy_item_id': event.itemId,
-          },
-        };
-
-        try {
-          // INSERT-only keeps the event journal immutable. A duplicate UUID
-          // means a previous retry already committed this exact event.
-          await _client.from('user_item_events').insert(row);
-          syncedEventIds.add(event.id);
-        } on PostgrestException catch (error) {
-          if (error.code == '23505') {
-            syncedEventIds.add(event.id);
-            continue;
+        final contentIds = <String, String>{};
+        for (final row in contentRows as List) {
+          if (row is Map<String, dynamic>) {
+            final key = row['legacy_key']?.toString();
+            final id = row['id']?.toString();
+            if (key != null && id != null) contentIds[key] = id;
           }
-          rethrow;
+        }
+
+        final rows = <Map<String, dynamic>>[];
+        final syncedIds = <String>[];
+        for (final event in pending) {
+          final contentId = contentIds[event.itemId];
+          if (contentId == null) continue;
+          rows.add({
+            'client_event_id': event.id,
+            'user_id': userId,
+            'content_item_id': contentId,
+            'event_type': event.eventType,
+            'source': event.source,
+            'notification_id': event.notificationId,
+            'occurred_at': event.occurredAt.toIso8601String(),
+            'metadata': {
+              ...event.metadata,
+              'legacy_item_id': event.itemId,
+            },
+          });
+          syncedIds.add(event.id);
+        }
+
+        if (rows.isNotEmpty) {
+          if (_client.auth.currentUser?.id != userId) return;
+          await _client.from('user_item_events').upsert(
+                rows,
+                onConflict: 'client_event_id',
+                ignoreDuplicates: true,
+              );
+          await _database.markActivityEventsSynced(syncedIds);
         }
       }
 
-      if (syncedEventIds.isEmpty) return;
-      await _mutate((events) {
-        for (var i = 0; i < events.length; i++) {
-          if (syncedEventIds.contains(events[i].id)) {
-            events[i] = events[i].copyWith(synced: true);
-          }
-        }
-      });
-    } catch (_) {
-      // Event tracking is best-effort and must never block the user action.
-      // Pending local events are retained and retried on the next auth change
-      // or event write.
-    }
-  }
+      // Audio playback telemetry remains device-local and is never uploaded.
+      final audioOnly = (await loadLocalEvents(ownerScope: scope))
+          .where((event) =>
+              !event.synced &&
+              (event.eventType == 'audio_started' ||
+                  event.eventType == 'audio_completed'))
+          .map((event) => event.id)
+          .toList(growable: false);
+      if (audioOnly.isNotEmpty) {
+        await _database.markActivityEventsSynced(audioOnly);
+      }
 
-  static void _pruneSyncedEvents(List<EngagementEvent> events) {
-    while (events.length > _maxLocalEvents) {
-      final oldestSynced = events.indexWhere((event) => event.synced);
-      if (oldestSynced < 0) break; // Never discard events waiting for upload.
-      events.removeAt(oldestSynced);
-    }
-  }
-
-  List<EngagementEvent> _readEvents() => EngagementEvent.decodeList(
-        _storage.getString(StorageKeys.engagementEvents),
+      await _database.writeSyncValue(
+        _lastSyncKey(userId),
+        DateTime.now().toUtc().toIso8601String(),
       );
+    } catch (_) {
+      // Keep all unconfirmed rows pending. The next eligible sync retries them.
+    }
+  }
+
+  Future<void> _migrateGuestEvents(String userId) async {
+    final guestId = _storage.getString(StorageKeys.engagementGuestId);
+    if (guestId == null || guestId.isEmpty) return;
+    final guestScope = 'guest:$guestId';
+    final userScope = 'user:$userId';
+    await _mutate((events) {
+      for (var i = 0; i < events.length; i++) {
+        if (events[i].ownerScope == guestScope) {
+          events[i] = events[i].copyWith(
+            ownerScope: userScope,
+            synced: false,
+          );
+        }
+      }
+    });
+  }
+
+  Future<void> _importLegacyPreferencesEvents() async {
+    await _storage.reload();
+    final raw = _storage.getString(StorageKeys.engagementEvents);
+    if (raw == null || raw.isEmpty) return;
+
+    final legacyEvents = EngagementEvent.decodeList(raw);
+    for (final event in legacyEvents) {
+      await _database.upsertActivityEvent(event.toMap());
+    }
+
+    // Do not remove a value that a background notification isolate changed
+    // while the import was running. A later foreground pass will import it.
+    await _storage.reload();
+    if (_storage.getString(StorageKeys.engagementEvents) == raw) {
+      await _storage.remove(StorageKeys.engagementEvents);
+    }
+  }
 
   Future<void> _mutate(
     void Function(List<EngagementEvent> events) mutation,
   ) {
     final next = _writeQueue.then((_) async {
-      // Background notification actions write through SharedPreferencesAsync
-      // from a separate isolate. Reload before appending to avoid stale cache.
-      await _storage.reload();
-      final events = _readEvents();
+      await _importLegacyPreferencesEvents();
+      final events = (await _database.readActivityEvents())
+          .map(EngagementEvent.fromMap)
+          .toList(growable: true);
       mutation(events);
-      await _storage.setString(
-        StorageKeys.engagementEvents,
-        jsonEncode(events.map((event) => event.toMap()).toList()),
+      await _database.replaceActivityEvents(
+        events.map((event) => event.toMap()).toList(growable: false),
       );
     });
     _writeQueue = next.catchError((_) {});
     return next;
+  }
+
+  static void _pruneSyncedEvents(List<EngagementEvent> events) {
+    while (events.length > _maxLocalEvents) {
+      final oldestSynced = events.indexWhere((event) => event.synced);
+      if (oldestSynced < 0) break;
+      events.removeAt(oldestSynced);
+    }
+  }
+
+  String _lastSyncKey(String userId) =>
+      'engagement_last_successful_sync_v1::$userId';
+
+  String? _userIdFromScope(String scope) {
+    if (!scope.startsWith('user:')) return null;
+    final value = scope.substring('user:'.length);
+    return value.isEmpty ? null : value;
   }
 
   @override
@@ -348,14 +383,10 @@ class EngagementRepository with WidgetsBindingObserver {
     await _authSubscription.cancel();
   }
 
-  String? _userIdFromScope(String scope) {
-    if (!scope.startsWith('user:')) return null;
-    final value = scope.substring('user:'.length);
-    return value.isEmpty ? null : value;
-  }
-
-  /// Used by the notification background isolate. It writes to the same
-  /// versioned local journal; server sync happens when the app resumes.
+  /// Background notification callbacks may run in a separate isolate.
+  /// They keep using the legacy SharedPreferences journal as a hand-off queue;
+  /// the foreground app imports those events into SQLite before reading or
+  /// syncing the journal.
   static Future<void> recordBackgroundNotificationAction({
     required String? payload,
     required String eventType,
@@ -369,12 +400,8 @@ class EngagementRepository with WidgetsBindingObserver {
       final ownerScope = decoded['ownerScope']?.toString() ?? '';
       if (itemId.isEmpty || ownerScope.isEmpty) return;
 
-      // Use the same legacy SharedPreferences backend as SharedPrefsStorage.
-      // SharedPreferencesAsync defaults to Android DataStore, which is a
-      // different store and makes background events invisible to the app.
       final preferences = await SharedPreferences.getInstance();
       await preferences.reload();
-
       const key = StorageKeys.engagementEvents;
       final events = EngagementEvent.decodeList(preferences.getString(key));
       final event = EngagementEvent(
@@ -386,8 +413,10 @@ class EngagementRepository with WidgetsBindingObserver {
         occurredAt: DateTime.now().toUtc(),
         notificationId: notificationId?.toString(),
         metadata: {
-          if (decoded['itemTitle'] != null) 'item_title': decoded['itemTitle'].toString(),
-          if (eventType == 'notification_dismissed') 'action': 'dismiss_button',
+          if (decoded['itemTitle'] != null)
+            'item_title': decoded['itemTitle'].toString(),
+          if (eventType == 'notification_dismissed')
+            'action': 'dismiss_button',
         },
       );
       events.add(event);
@@ -396,14 +425,14 @@ class EngagementRepository with WidgetsBindingObserver {
         if (oldestSynced < 0) break;
         events.removeAt(oldestSynced);
       }
-      final saved = await preferences.setString(
+      await preferences.setString(
         key,
-        jsonEncode(events.map((event) => event.toMap()).toList()),
+        jsonEncode(events.map((entry) => entry.toMap()).toList()),
       );
       debugPrint(
         '[MITA_ENGAGEMENT][BACKGROUND] saved event; '
-        'type=$eventType, itemId=$itemId, ownerScope=$ownerScope, '
-        'eventId=${event.id}, saved=$saved, total=${events.length}',
+        'type=$eventType, itemId=\${event.itemId}, ownerScope=\${event.ownerScope}, '
+        'eventId=\${event.id}, total=\${events.length}',
       );
     } catch (error, stackTrace) {
       debugPrint(
