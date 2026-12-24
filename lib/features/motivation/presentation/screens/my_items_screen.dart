@@ -53,6 +53,34 @@ class _MyItemsScreenState extends State<MyItemsScreen> {
       final events = await engagement.loadEventsForCurrentUser();
       Map<String, Map<String, dynamic>> cloudSummaries = {};
       try { cloudSummaries = await engagement.loadCloudItemSummaries(); } catch (_) {}
+      const counterByEvent = <String, String>{
+        'item_opened': 'item_opened_count',
+        'item_viewed': 'item_viewed_count',
+        'item_completed': 'item_completed_count',
+        'item_favorited': 'item_favorited_count',
+        'item_unfavorited': 'item_unfavorited_count',
+        'notification_scheduled': 'notification_scheduled_count',
+        'notification_opened': 'notification_opened_count',
+        'notification_dismissed': 'notification_dismissed_count',
+        'notification_marked_read': 'notification_marked_read_count',
+      };
+      for (final event in events.where((event) => !event.synced)) {
+        final column = counterByEvent[event.eventType];
+        if (column == null) continue;
+        final summary = cloudSummaries.putIfAbsent(event.itemId, () => {
+          for (final field in counterByEvent.values) field: 0,
+          'item_title': event.metadata['item_title'],
+          'category_id': event.metadata['category_id'],
+          'subcategory_id': event.metadata['subcategory_id'],
+          'last_activity_at': event.occurredAt.toUtc().toIso8601String(),
+        });
+        summary[column] = ((summary[column] as num?)?.toInt() ?? 0) + 1;
+        if (event.occurredAt.toUtc().toIso8601String().compareTo(
+          summary['last_activity_at']?.toString() ?? '',
+        ) > 0) {
+          summary['last_activity_at'] = event.occurredAt.toUtc().toIso8601String();
+        }
+      }
       final items = <ItemEntity>[];
       // The journal is local-first: catalog hydration is optional so guests
       // can still inspect their history while offline.
