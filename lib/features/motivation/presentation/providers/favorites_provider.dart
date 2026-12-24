@@ -58,12 +58,12 @@ class FavoritesProvider extends ChangeNotifier {
   Future<void> _loadLocalFavoritesForCurrentAccount() async {
     final user = _client.auth.currentUser;
     final accountCacheKey = user == null ? null : _favoritesCacheKey(user.id);
-    final cachedAccountIds = accountCacheKey == null
-        ? null
-        : _storage.getString(accountCacheKey);
-    final ids = cachedAccountIds != null
-        ? _storage.getStringList(accountCacheKey!)
-        : await _local.loadIds();
+    final List<String> ids;
+    if (accountCacheKey == null || _storage.getString(accountCacheKey) == null) {
+      ids = await _local.loadIds();
+    } else {
+      ids = _storage.getStringList(accountCacheKey);
+    }
     _ids
       ..clear()
       ..addAll(ids);
