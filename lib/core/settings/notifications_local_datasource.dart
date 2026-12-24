@@ -1,4 +1,6 @@
 
+import 'dart:convert';
+
 import 'package:mita_motivate/core/notifications/notification_models.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 
@@ -16,7 +18,7 @@ class NotificationsLocalDataSource {
     _scope = nextScope;
     if (userId == null) return;
 
-    for (final key in [_kConfigs, _kRules]) {
+    for (final key in [_kConfigs, _kRules, _kItemTexts]) {
       final scopedKey = _key(key);
       if (storage.getString(scopedKey) != null) continue;
 
@@ -45,11 +47,51 @@ class NotificationsLocalDataSource {
   Future<void> clearGuestScope() async {
     await storage.remove('guest::$_kConfigs');
     await storage.remove('guest::$_kRules');
+    await storage.remove('guest::$_kItemTexts');
   }
 
   static const _kConfigs = "notif_configs_v1";
   static const _kRules = "notif_rules_v1";
+  static const _kItemTexts = "notif_item_texts_v1";
   static const _kOnboardingSeen = "notif_onboarding_seen_v1";
+
+  /// Cached reminder copy is device-local and is never uploaded to Supabase.
+  Map<String, String>? loadItemText(String itemId) {
+    final raw = storage.getString(_key(_kItemTexts));
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final value = decoded[itemId];
+      if (value is! Map) return null;
+      final title = value['title']?.toString() ?? '';
+      final body = value['body']?.toString() ?? '';
+      if (title.isEmpty && body.isEmpty) return null;
+      return {'title': title, 'body': body};
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveItemText(
+    String itemId, {
+    required String title,
+    required String body,
+  }) async {
+    if (itemId.isEmpty) return;
+    final values = <String, dynamic>{};
+    final raw = storage.getString(_key(_kItemTexts));
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          values.addAll(Map<String, dynamic>.from(decoded));
+        }
+      } catch (_) {}
+    }
+    values[itemId] = {'title': title, 'body': body};
+    await storage.setString(_key(_kItemTexts), jsonEncode(values));
+  }
 
   // ---- Onboarding flag ----
   bool loadOnboardingSeen() => storage.getBool(_key(_kOnboardingSeen)) ?? false;
