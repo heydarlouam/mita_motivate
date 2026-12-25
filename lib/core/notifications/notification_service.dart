@@ -1129,10 +1129,10 @@ class NotificationService {
     return scheduled;
   }
   Future<void> _handleTap(String? payload) async {
-    print('🔨 _handleTap called with payload: $payload'); // ✅ این خط رو اضافه کن
+    debugPrint('🔨 _handleTap called with payload: $payload'); // ✅ این خط رو اضافه کن
 
     if (payload == null || payload.isEmpty) {
-      print('❌ Payload is null or empty');
+      debugPrint('❌ Payload is null or empty');
       return;
     }
 
