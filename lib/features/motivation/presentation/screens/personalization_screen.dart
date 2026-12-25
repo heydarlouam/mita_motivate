@@ -748,7 +748,7 @@ class _ColorPaletteSettingsCard extends StatelessWidget {
                         width: 2.5,
                       ),
                     ),
-                    child: s.sectionColor(section.$1).value == color.value
+                    child: s.sectionColor(section.$1).toARGB32() == color.toARGB32()
                         ? Icon(Icons.check,
                             size: 16,
                             color: color.computeLuminance() > 0.55
