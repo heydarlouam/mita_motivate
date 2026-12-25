@@ -342,14 +342,14 @@ class MotivationProvider extends ChangeNotifier {
   }
 
   ItemEntity? getItemById(String id) {
-    print('🔍 getItemById called for: $id'); // دیباگ
-    print('🔍 _itemCache size: ${_itemCache.length}');
-    print('🔍 items list size: ${items.length}');
+    debugPrint('🔍 getItemById called for: $id'); // دیباگ
+    debugPrint('🔍 _itemCache size: ${_itemCache.length}');
+    debugPrint('🔍 items list size: ${items.length}');
 
     // 1) اول کش سریع
     final cached = _itemCache[id];
     if (cached != null) {
-      print('✅ Found in cache: ${cached.title}');
+      debugPrint('✅ Found in cache: ${cached.title}');
       return cached;
     }
 
@@ -365,7 +365,7 @@ class MotivationProvider extends ChangeNotifier {
     // 3) اگر توی لیست فعلی items هست
     for (final x in items) {
       if (x.id == id) {
-        print('✅ Found in items list: ${x.title}');
+        debugPrint('✅ Found in items list: ${x.title}');
         return x;
       }
     }
@@ -373,11 +373,11 @@ class MotivationProvider extends ChangeNotifier {
     // 3) اگر همین الان selectedItem همونه
     final sel = selectedItem;
     if (sel != null && sel.id == id) {
-      print('✅ Found as selectedItem: ${sel.title}');
+      debugPrint('✅ Found as selectedItem: ${sel.title}');
       return sel;
     }
 
-    print('❌ Item NOT found: $id');
+    debugPrint('❌ Item NOT found: $id');
     return null;
   }
 
