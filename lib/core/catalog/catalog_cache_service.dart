@@ -1,0 +1,382 @@
+import 'dart:async';
+
+import 'package:mita_motivate/core/storage/mita_database.dart';
+import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
+import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/subcategory_model.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Public catalog data is read from Supabase and cached only on this device.
+/// No catalog cache entry or refresh timestamp is ever sent to Supabase.
+class CatalogCacheService {
+  CatalogCacheService({
+    required MitaDatabase database,
+    SupabaseClient? client,
+  })  : _database = database,
+        _client = client ?? Supabase.instance.client;
+
+  final MitaDatabase _database;
+  final SupabaseClient _client;
+
+  static const Duration refreshInterval = Duration(minutes: 10);
+  static const String _categoryScope = 'categories';
+  final Map<String, Future<List<Map<String, dynamic>>>> _inFlight = {};
+
+  String get visibilityScope {
+    final userId = _client.auth.currentUser?.id;
+    return userId == null ? 'anon' : 'user:$userId';
+  }
+
+  String _subcategoryScope(String categoryId) =>
+      'subcategories:$categoryId';
+
+  String _itemsScope(String categoryId, String subcategoryId) =>
+      'items:$visibilityScope:$categoryId:$subcategoryId';
+
+  Future<bool> needsRefresh(String scopeKey) async {
+    final lastFetch =
+        await _database.readCatalogLastSuccessfulFetch(scopeKey);
+    if (lastFetch == null) return true;
+    return DateTime.now().toUtc().difference(lastFetch.toUtc()) >=
+        refreshInterval;
+  }
+
+  Future<List<CategoryModel>> getCachedCategories() async {
+    final rows = await _database.readCatalogEntries(
+      entityType: 'category',
+      scopeKey: _categoryScope,
+    );
+    return rows.map(_categoryFromPayload).toList(growable: false);
+  }
+
+  Future<List<CategoryModel>> refreshCategories() async {
+    final rows = await _client
+        .from('categories')
+        .select('slug, title, icon_key, display_order, updated_at')
+        .eq('is_published', true)
+        .order('display_order');
+
+    final entries = (rows as List).map((value) {
+      final row = Map<String, dynamic>.from(value as Map);
+      final slug = row['slug'].toString();
+      final category = CategoryModel(
+        id: slug,
+        title: row['title']?.toString() ?? slug,
+        icon: row['icon_key']?.toString() ?? 'self_improvement',
+        type: categoryTypeFromId(slug),
+        dataFile: '$slug.json',
+      );
+      return _entry(
+        id: slug,
+        order: row['display_order'],
+        updatedAt: row['updated_at'],
+        payload: category.toJson(),
+      );
+    }).toList(growable: false);
+
+    await _database.replaceCatalogCacheScope(
+      entityType: 'category',
+      scopeKey: _categoryScope,
+      entries: entries,
+      fetchedAt: DateTime.now(),
+    );
+    return entries
+        .map((entry) => _categoryFromPayload(
+              Map<String, dynamic>.from(entry['payload'] as Map),
+            ))
+        .toList(growable: false);
+  }
+
+  Future<List<SubcategoryModel>> getCachedSubcategories(
+    String categoryId,
+  ) async {
+    final rows = await _database.readCatalogEntries(
+      entityType: 'subcategory',
+      scopeKey: _subcategoryScope(categoryId),
+    );
+    return rows.map(_subcategoryFromPayload).toList(growable: false);
+  }
+
+  Future<List<SubcategoryModel>> refreshSubcategories(
+    String categoryId,
+  ) async {
+    final scope = _subcategoryScope(categoryId);
+    final entries = await _refreshScope(
+      entityType: 'subcategory',
+      scopeKey: scope,
+      loader: () async {
+        final rows = await _client
+            .from('subcategories')
+            .select(
+              'slug, title, icon_key, display_order, updated_at, categories!inner(slug)',
+            )
+            .eq('is_published', true)
+            .eq('categories.is_published', true)
+            .eq('categories.slug', categoryId)
+            .order('display_order');
+
+        return (rows as List).map((value) {
+          final row = Map<String, dynamic>.from(value as Map);
+          final relation = row['categories'];
+          final category = relation is List
+              ? Map<String, dynamic>.from(relation.first as Map)
+              : Map<String, dynamic>.from(relation as Map);
+          final subcategory = SubcategoryModel(
+            id: row['slug'].toString(),
+            title: row['title']?.toString() ?? '',
+            categoryId: category['slug'].toString(),
+            iconKey: row['icon_key']?.toString(),
+          );
+          return _entry(
+            id: subcategory.id,
+            order: row['display_order'],
+            updatedAt: row['updated_at'],
+            payload: subcategory.toJson(),
+          );
+        }).toList(growable: false);
+      },
+    );
+
+    return entries.map((entry) {
+      return _subcategoryFromPayload(
+        Map<String, dynamic>.from(entry['payload'] as Map),
+      );
+    }).toList(growable: false);
+  }
+
+  Future<List<ItemEntity>> getCachedItems(
+    String categoryId,
+    String subcategoryId,
+  ) async {
+    final rows = await _database.readCatalogEntries(
+      entityType: 'item',
+      scopeKey: _itemsScope(categoryId, subcategoryId),
+    );
+    return rows.map(_itemFromPayload).toList(growable: false);
+  }
+
+  Future<List<ItemEntity>> refreshItems(
+    String categoryId,
+    String subcategoryId,
+  ) async {
+    final scope = _itemsScope(categoryId, subcategoryId);
+    final entries = await _refreshScope(
+      entityType: 'item',
+      scopeKey: scope,
+      loader: () async {
+        final contentType = switch (categoryId) {
+          'quotes' => 'quote',
+          'mantra' => 'mantra',
+          'music' => 'audio',
+          _ => null,
+        };
+        if (contentType == null) return <Map<String, dynamic>>[];
+
+        final selection = contentType == 'audio'
+            ? 'legacy_key, id, title, body, description, icon_key, metadata, '
+                'display_order, updated_at, categories!inner(slug), '
+                'subcategories!inner(slug), '
+                'audio_assets(bucket_id, object_path, duration_seconds)'
+            : 'legacy_key, id, title, body, description, icon_key, metadata, '
+                'display_order, updated_at, categories!inner(slug), '
+                'subcategories!inner(slug)';
+
+        final rows = await _client
+            .from('content_items')
+            .select(selection)
+            .eq('content_type', contentType)
+            .eq('is_published', true)
+            .eq('categories.slug', categoryId)
+            .eq('subcategories.slug', subcategoryId)
+            .order('display_order');
+
+        return (rows as List).map((value) {
+          final row = Map<String, dynamic>.from(value as Map);
+          final categoryRelation = row['categories'];
+          final subcategoryRelation = row['subcategories'];
+          final category = categoryRelation is List
+              ? Map<String, dynamic>.from(categoryRelation.first as Map)
+              : Map<String, dynamic>.from(categoryRelation as Map);
+          final subcategory = subcategoryRelation is List
+              ? Map<String, dynamic>.from(subcategoryRelation.first as Map)
+              : Map<String, dynamic>.from(subcategoryRelation as Map);
+          final metadata = row['metadata'] is Map
+              ? Map<String, dynamic>.from(row['metadata'] as Map)
+              : <String, dynamic>{};
+
+          Map<String, dynamic>? audioAsset;
+          final rawAssets = row['audio_assets'];
+          if (rawAssets is List && rawAssets.isNotEmpty) {
+            audioAsset = Map<String, dynamic>.from(rawAssets.first as Map);
+          } else if (rawAssets is Map) {
+            audioAsset = Map<String, dynamic>.from(rawAssets);
+          }
+
+          final itemId = (row['legacy_key'] ?? row['id']).toString();
+          final payload = <String, dynamic>{
+            'id': itemId,
+            'title': row['title']?.toString() ?? '',
+            'content': (row['body'] ?? row['description'] ?? '').toString(),
+            'categoryId': category['slug'].toString(),
+            'subcategoryId': subcategory['slug'].toString(),
+            'iconKey': row['icon_key']?.toString(),
+            'contentType': contentType,
+            'durationSec': (audioAsset?['duration_seconds'] as num?)?.toInt() ??
+                (metadata['duration_seconds'] as num?)?.toInt(),
+            'audioBucketId': audioAsset?['bucket_id']?.toString() ??
+                (audioAsset == null ? null : 'private-audio'),
+            'audioObjectPath': audioAsset?['object_path']?.toString(),
+          };
+          return _entry(
+            id: itemId,
+            order: row['display_order'],
+            updatedAt: row['updated_at'],
+            payload: payload,
+          );
+        }).toList(growable: false);
+      },
+    );
+
+    return entries.map((entry) {
+      return _itemFromPayload(
+        Map<String, dynamic>.from(entry['payload'] as Map),
+      );
+    }).toList(growable: false);
+  }
+
+  /// Returns only the content already cached for the current RLS visibility
+  /// scope. This is the recommendation engine's complete local data source.
+  Future<List<ItemEntity>> getAllCachedItems() async {
+    final rows = await _database.readAllCatalogEntries(
+      entityType: 'item',
+      scopePrefix: 'items:$visibilityScope:',
+    );
+    return rows.map(_itemFromPayload).toList(growable: false);
+  }
+
+  Future<ItemEntity?> getCachedItemById(String id) async {
+    final items = await getAllCachedItems();
+    for (final item in items) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  /// Signed URLs are intentionally not persisted: they expire. Resolve one
+  /// only when the user opens an audio item for playback.
+  Future<MusicItemModel> resolveAudioSource(MusicItemModel item) async {
+    final path = item.audioObjectPath;
+    if (path == null || path.isEmpty) return item;
+    try {
+      final source = await _client.storage
+          .from(item.audioBucketId ?? 'private-audio')
+          .createSignedUrl(path, 21600);
+      return MusicItemModel(
+        id: item.id,
+        title: item.title,
+        content: item.content,
+        categoryId: item.categoryId,
+        subcategoryId: item.subcategoryId,
+        iconKey: item.iconKey,
+        durationSec: item.durationSec,
+        source: source,
+        audioBucketId: item.audioBucketId,
+        audioObjectPath: item.audioObjectPath,
+      );
+    } catch (_) {
+      return item;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _refreshScope({
+    required String entityType,
+    required String scopeKey,
+    required Future<List<Map<String, dynamic>>> Function() loader,
+  }) async {
+    final active = _inFlight[scopeKey];
+    if (active != null) return active;
+
+    final request = () async {
+      final entries = await loader();
+      await _database.replaceCatalogCacheScope(
+        entityType: entityType,
+        scopeKey: scopeKey,
+        entries: entries,
+        fetchedAt: DateTime.now(),
+      );
+      return entries;
+    }();
+
+    _inFlight[scopeKey] = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_inFlight[scopeKey], request)) {
+        _inFlight.remove(scopeKey);
+      }
+    }
+  }
+
+  Map<String, dynamic> _entry({
+    required String id,
+    required dynamic order,
+    required dynamic updatedAt,
+    required Map<String, dynamic> payload,
+  }) =>
+      {
+        'entity_id': id,
+        'display_order': (order as num?)?.toInt() ?? 0,
+        'server_updated_at': updatedAt?.toString(),
+        'payload': payload,
+      };
+
+  CategoryModel _categoryFromPayload(Map<String, dynamic> json) =>
+      CategoryModel.fromJson(json);
+
+  SubcategoryModel _subcategoryFromPayload(Map<String, dynamic> json) =>
+      SubcategoryModel.fromJsonV2(json);
+
+  ItemEntity _itemFromPayload(Map<String, dynamic> json) {
+    final id = json['id']?.toString() ?? '';
+    final title = json['title']?.toString() ?? '';
+    final content = json['content']?.toString() ?? '';
+    final categoryId = json['categoryId']?.toString() ?? '';
+    final subcategoryId = json['subcategoryId']?.toString() ?? '';
+    final iconKey = json['iconKey']?.toString();
+    switch (json['contentType']?.toString()) {
+      case 'audio':
+        return MusicItemModel(
+          id: id,
+          title: title,
+          content: content,
+          categoryId: categoryId,
+          subcategoryId: subcategoryId,
+          iconKey: iconKey,
+          durationSec: (json['durationSec'] as num?)?.toInt(),
+          audioBucketId: json['audioBucketId']?.toString(),
+          audioObjectPath: json['audioObjectPath']?.toString(),
+        );
+      case 'mantra':
+        return MantraItemModel(
+          id: id,
+          title: title,
+          content: content,
+          categoryId: categoryId,
+          subcategoryId: subcategoryId,
+          iconKey: iconKey,
+        );
+      default:
+        return QuoteItemModel(
+          id: id,
+          title: title,
+          content: content,
+          categoryId: categoryId,
+          subcategoryId: subcategoryId,
+          iconKey: iconKey,
+        );
+    }
+  }
+}
