@@ -6,7 +6,6 @@ class EngagementCounterPayload {
   static const List<String> columns = [
     'item_opened_count',
     'item_viewed_count',
-    'item_completed_count',
     'item_favorited_count',
     'item_unfavorited_count',
     'notification_scheduled_count',
