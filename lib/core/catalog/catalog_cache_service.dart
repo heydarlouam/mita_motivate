@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 import 'package:mita_motivate/core/audio/local_audio_cache_service.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
@@ -313,7 +314,8 @@ class CatalogCacheService {
       debugPrint('[MITA_AUDIO][SOURCE] stream URL ready; item=${item.id}');
       return _copyMusicWithSource(item, streamingUrl);
     } catch (error, stackTrace) {
-      debugPrint('[MITA_AUDIO][SOURCE] signed URL failed for ${item.id}: $error');
+      debugPrint('[MITA_AUDIO][SOURCE] signed URL request failed');
+      MitaErrorReporter.report('audio_signed_url', stackTrace);
       debugPrintStack(stackTrace: stackTrace);
       return item;
     }
@@ -358,6 +360,10 @@ class CatalogCacheService {
     _inFlight[scopeKey] = request;
     try {
       return await request;
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_CATALOG] refresh failed for $entityType');
+      MitaErrorReporter.report('catalog_refresh_$entityType', stackTrace);
+      rethrow;
     } finally {
       if (identical(_inFlight[scopeKey], request)) {
         _inFlight.remove(scopeKey);
