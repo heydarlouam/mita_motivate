@@ -7,6 +7,9 @@ class SubcategoryModel {
   final String? sku;
   final String? priceDisplay;
   final String? currency;
+  final String? description;
+  final int displayOrder;
+  final bool isPublished;
 
   const SubcategoryModel({
     required this.id,
@@ -17,6 +20,9 @@ class SubcategoryModel {
     this.sku,
     this.priceDisplay,
     this.currency,
+    this.description,
+    this.displayOrder = 0,
+    this.isPublished = true,
   });
 
   bool get isPaid => accessLevel == 'paid';
@@ -34,6 +40,12 @@ class SubcategoryModel {
       sku: json['sku']?.toString(),
       priceDisplay: json['price_display']?.toString(),
       currency: json['currency']?.toString(),
+      description: json['description']?.toString(),
+      displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+      isPublished: json['isPublished'] as bool? ?? true,
+      description: json['description']?.toString(),
+      displayOrder: (json['display_order'] as num?)?.toInt() ?? 0,
+      isPublished: json['is_published'] as bool? ?? true,
     );
   }
 
@@ -59,5 +71,8 @@ class SubcategoryModel {
         'sku': sku,
         'priceDisplay': priceDisplay,
         'currency': currency,
+        'description': description,
+        'displayOrder': displayOrder,
+        'isPublished': isPublished,
       };
 }
