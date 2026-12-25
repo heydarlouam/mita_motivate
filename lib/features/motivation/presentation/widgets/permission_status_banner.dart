@@ -1,4 +1,5 @@
 import "package:flutter/foundation.dart";
+import "package:mita_motivate/core/monitoring/mita_error_reporter.dart";
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
