@@ -78,7 +78,7 @@ class CatalogCacheService {
       loader: () async {
         final rows = await _client
             .from('categories')
-            .select('slug, title, icon_key, display_order, updated_at')
+            .select('slug, title, description, icon_key, display_order, is_published, updated_at')
             .eq('is_published', true)
             .order('display_order');
 
@@ -91,6 +91,9 @@ class CatalogCacheService {
             icon: row['icon_key']?.toString() ?? 'self_improvement',
             type: categoryTypeFromId(slug),
             dataFile: '$slug.json',
+            description: row['description']?.toString(),
+            displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
+            isPublished: row['is_published'] as bool? ?? true,
           );
           return _entry(
             id: slug,
@@ -129,8 +132,8 @@ class CatalogCacheService {
         final rows = await _client
             .from('subcategories')
             .select(
-              'slug, title, icon_key, access_level, sku, price_display, currency, '
-              'display_order, updated_at, categories!inner(slug)',
+              'slug, title, description, icon_key, access_level, sku, price_display, currency, '
+              'display_order, is_published, updated_at, categories!inner(slug)',
             )
             .eq('is_published', true)
             .eq('categories.is_published', true)
@@ -152,6 +155,9 @@ class CatalogCacheService {
             sku: row['sku']?.toString(),
             priceDisplay: row['price_display']?.toString(),
             currency: row['currency']?.toString(),
+            description: row['description']?.toString(),
+            displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
+            isPublished: row['is_published'] as bool? ?? true,
           );
           return _entry(
             id: subcategory.id,
@@ -199,11 +205,11 @@ class CatalogCacheService {
         if (contentType == null) return <Map<String, dynamic>>[];
 
         final selection = contentType == 'audio'
-            ? 'legacy_key, id, title, body, description, icon_key, '
+            ? 'legacy_key, id, title, body, description, icon_key, language, access_level, '
                 'display_order, updated_at, categories!inner(slug), '
                 'subcategories!inner(slug), '
                 'audio_assets(bucket_id, object_path, duration_seconds)'
-            : 'legacy_key, id, title, body, description, icon_key, '
+            : 'legacy_key, id, title, body, description, icon_key, language, access_level, '
                 'display_order, updated_at, categories!inner(slug), '
                 'subcategories!inner(slug)';
 
@@ -252,6 +258,8 @@ class CatalogCacheService {
             'categoryId': category['slug'].toString(),
             'subcategoryId': subcategory['slug'].toString(),
             'iconKey': row['icon_key']?.toString(),
+            'language': row['language']?.toString() ?? 'fa',
+            'accessLevel': row['access_level']?.toString() ?? 'free',
             'contentType': contentType,
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
@@ -331,7 +339,7 @@ class CatalogCacheService {
     if (missing.isEmpty) return found.values.toList(growable: false);
 
     final rows = await _client.from('content_items').select(
-      'legacy_key, id, content_type, title, body, description, icon_key, '
+      'legacy_key, id, content_type, title, body, description, icon_key, language, access_level, '
       'categories!inner(slug), subcategories!inner(slug), '
       'audio_assets(bucket_id, object_path, duration_seconds)',
     ).inFilter('legacy_key', missing).eq('is_published', true);
@@ -374,6 +382,8 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
+          language: row['language']?.toString() ?? 'fa',
+          accessLevel: row['access_level']?.toString() ?? 'free',
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
           audioBucketId: asset['bucket_id']?.toString() ?? 'private-audio',
           audioObjectPath: asset['object_path']?.toString(),
@@ -382,6 +392,10 @@ class CatalogCacheService {
         item = MantraItemModel(
           id: key, title: title, content: body, categoryId: categoryId,
           subcategoryId: subcategoryId, iconKey: iconKey,
+          language: row['language']?.toString() ?? 'fa',
+          accessLevel: row['access_level']?.toString() ?? 'free',
+          language: row['language']?.toString() ?? 'fa',
+          accessLevel: row['access_level']?.toString() ?? 'free',
         );
       } else {
         item = QuoteItemModel(
@@ -529,6 +543,8 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
+          language: json['language']?.toString() ?? 'fa',
+          accessLevel: json['accessLevel']?.toString() ?? 'free',
           durationSec: (json['durationSec'] as num?)?.toInt(),
           audioBucketId: json['audioBucketId']?.toString(),
           audioObjectPath: json['audioObjectPath']?.toString(),
@@ -541,6 +557,8 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
+          language: json['language']?.toString() ?? 'fa',
+          accessLevel: json['accessLevel']?.toString() ?? 'free',
         );
       default:
         return QuoteItemModel(
@@ -550,6 +568,8 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
+          language: json['language']?.toString() ?? 'fa',
+          accessLevel: json['accessLevel']?.toString() ?? 'free',
         );
     }
   }
