@@ -602,11 +602,11 @@ class EngagementRepository {
       ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final dailyRows = changedDays.map((key) => daily[key]!).map((value) => <String, dynamic>{
-      'user_id': userId, 'device_id': deviceId,
+      'user_id': userId,
       ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final topicRows = changedTopics.map((key) => topics[key]!).map((value) => <String, dynamic>{
-      'user_id': userId, 'device_id': deviceId,
+      'user_id': userId,
       ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
 
