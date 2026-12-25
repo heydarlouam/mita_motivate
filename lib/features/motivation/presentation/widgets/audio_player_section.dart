@@ -100,30 +100,36 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   }
 
   Future<void> _prepare() async {
-    var source = widget.item.source;
-    if ((source == null || source.isEmpty) &&
-        widget.item.audioObjectPath?.isNotEmpty == true) {
-      debugPrint('[MITA_AUDIO][PLAYER] resolving source; item=${widget.item.id}');
-      final resolved = await locator<CatalogCacheService>()
-          .resolveAudioSource(widget.item);
-      source = resolved.source;
-    }
-    if (source == null || source.isEmpty) {
-      if (mounted) {
+    try {
+      var source = widget.item.source;
+      if ((source == null || source.isEmpty) &&
+          widget.item.audioObjectPath?.isNotEmpty == true) {
+        debugPrint(
+          '[MITA_AUDIO][PLAYER] resolving source; item=${widget.item.id}',
+        );
+        final resolved = await locator<CatalogCacheService>()
+            .resolveAudioSource(widget.item);
+        source = resolved.source;
+      }
+      if (!mounted) return;
+      if (source == null || source.isEmpty) {
         setState(() {
           _loading = false;
           _error = 'فایل صوتی برای این محتوا در دسترس نیست.';
         });
+        return;
       }
-      return;
-    }
 
-    try {
-      debugPrint('[MITA_AUDIO][PLAYER] open start; item=${widget.item.id}; '
-          'source=${source.startsWith('http') ? 'stream' : 'local'}');
+      final sourceKind = source.startsWith('http') ? 'stream' : 'local';
+      debugPrint(
+        '[MITA_AUDIO][PLAYER] open start; item=${widget.item.id}; '
+        'source=$sourceKind',
+      );
       await _player.open(Media(source), play: false);
-      debugPrint('[MITA_AUDIO][PLAYER] ready; item=${widget.item.id}; '
-          'duration=${_player.state.duration.inSeconds}s');
+      debugPrint(
+        '[MITA_AUDIO][PLAYER] ready; item=${widget.item.id}; '
+        'duration=${_player.state.duration.inSeconds}s',
+      );
       final stateDuration = _player.state.duration;
       final duration = stateDuration > Duration.zero
           ? stateDuration
@@ -134,7 +140,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         legacyContentId: widget.item.id,
       );
       final wasCompleted = progress?['completed'] == true;
-      final savedSeconds = (progress?['position_seconds'] as num?)?.toInt() ?? 0;
+      final savedSeconds =
+          (progress?['position_seconds'] as num?)?.toInt() ?? 0;
       final maxSavedSeconds = duration?.inSeconds;
       final resumeSeconds = maxSavedSeconds == null
           ? savedSeconds
@@ -142,10 +149,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       final restoredPosition = wasCompleted
           ? Duration.zero
           : Duration(seconds: resumeSeconds);
-      // Keep the database position separately from the native player's
-      // position stream. Some Android devices emit position=0 while the
-      // media is still initializing, which can otherwise erase the resume
-      // point before the user presses Play.
+      // Preserve the saved local position until the user starts playback.
       _resumePosition = restoredPosition;
       _resumeAppliedOnPlay = false;
       if (restoredPosition > Duration.zero) {
@@ -158,7 +162,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         _completed = wasCompleted;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[MITA_AUDIO][PLAYER] prepare failed; item=${widget.item.id}: $error',
+      );
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       setState(() {
         _loading = false;
