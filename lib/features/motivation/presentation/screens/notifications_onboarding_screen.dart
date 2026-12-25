@@ -116,6 +116,7 @@ class _NotificationsOnboardingScreenState
     });
     try {
       await context.read<NotificationService>().requestExactAlarmPermission();
+      if (!mounted) return;
       // If access was already granted (or the platform does not require it),
       // continue immediately. Otherwise wait for the Settings return callback.
       final granted = await context.read<NotificationService>().canScheduleExactAlarms();
