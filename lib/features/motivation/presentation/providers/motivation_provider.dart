@@ -172,7 +172,10 @@ class MotivationProvider extends ChangeNotifier {
       categories = cached;
       notifyListeners();
 
-      if (cached.isEmpty || forceRefresh) {
+      final shouldRefresh = cached.isEmpty ||
+          forceRefresh ||
+          await _catalogCache.categoriesNeedRefresh();
+      if (shouldRefresh) {
         try {
           final refreshed = await _catalogCache.refreshCategories();
           if (requestId != _categoriesRequestId) return;
