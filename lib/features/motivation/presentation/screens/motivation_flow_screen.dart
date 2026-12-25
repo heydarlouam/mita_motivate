@@ -226,7 +226,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     final cs = theme.colorScheme;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 28),
       children: [
         Material(
           color: cs.surfaceContainerHighest.withOpacity(0.58),
@@ -355,7 +355,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         : _subcategoryDetails(selected.id);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 30),
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 30),
       children: [
         // Return one level up: items -> selected subcategory list.
         Material(
