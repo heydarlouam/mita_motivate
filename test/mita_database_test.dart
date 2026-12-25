@@ -130,6 +130,18 @@ void main() {
     expect(anonymousRows.map((row) => row['id']), contains('quote-1'));
     expect(anonymousRows.map((row) => row['id']), isNot(contains('paid-1')));
 
+    await database.clearAccountData('user-1');
+    final accountRowsAfterLogout = await database.readCatalogEntries(
+      entityType: 'item',
+      scopeKey: 'items:user:user-1:quotes:calm',
+    );
+    final anonymousRowsAfterLogout = await database.readAllCatalogEntries(
+      entityType: 'item',
+      scopePrefix: 'items:anon:',
+    );
+    expect(accountRowsAfterLogout, isEmpty);
+    expect(anonymousRowsAfterLogout.map((row) => row['id']), contains('quote-1'));
+
   });
 
   test('stores sync checkpoints independently by account', () async {
