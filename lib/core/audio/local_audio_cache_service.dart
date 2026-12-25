@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,9 +18,7 @@ class LocalAudioCacheService {
     required String bucketId,
     required String objectPath,
   }) async {
-    final cacheKey = base64Url.encode(
-      utf8.encode('$bucketId/$objectPath'),
-    ).replaceAll('=', '');
+    final cacheKey = sha256.convert(utf8.encode('$bucketId/$objectPath')).toString();
     final extension = _safeExtension(objectPath);
     final directory = await getApplicationSupportDirectory();
     final audioDirectory = Directory('${directory.path}/audio_cache');
