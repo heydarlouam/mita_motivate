@@ -8,6 +8,7 @@ import 'package:mita_motivate/core/engagement/engagement_counter_payload.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:uuid/uuid.dart';
 
 import 'engagement_event.dart';
@@ -193,11 +194,26 @@ class EngagementRepository {
       // consume these snapshots locally and never call report RPCs themselves.
       syncStage = 'download engagement reports';
       debugPrint('[MITA_SYNC][FOOTPRINT] downloading aggregate reports (7/30/90 days)');
+      var reportTimezone = 'UTC';
+      try {
+        final timezoneInfo = await FlutterTimezone.getLocalTimezone();
+        reportTimezone = timezoneInfo.identifier;
+      } catch (error) {
+        debugPrint(
+          '[MITA_SYNC][FOOTPRINT] device timezone unavailable; using UTC: $error',
+        );
+      }
+      debugPrint(
+        '[MITA_SYNC][FOOTPRINT] report timezone=$reportTimezone',
+      );
       for (final days in const [7, 30, 90]) {
-        debugPrint('[MITA_SYNC][FOOTPRINT] requesting engagement report; days=$days');
+        debugPrint(
+          '[MITA_SYNC][FOOTPRINT] requesting engagement report; '
+          'days=$days, timezone=$reportTimezone',
+        );
         final report = await _client.rpc(
           'get_user_engagement_report',
-          params: {'p_days': days},
+          params: {'p_days': days, 'p_timezone': reportTimezone},
         );
         if (report is Map) {
           await _database.writeSyncValue(
