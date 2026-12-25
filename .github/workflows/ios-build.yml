@@ -1,0 +1,65 @@
+name: iOS Release Build (Unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - solid
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build iOS app (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout solid branch
+        uses: actions/checkout@v4
+        with:
+          ref: solid
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.38.10'
+          channel: stable
+          cache: true
+
+      - name: Show toolchain
+        run: |
+          flutter --version
+          xcodebuild -version
+          pod --version
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Install CocoaPods dependencies
+        run: |
+          cd ios
+          pod install --repo-update
+
+      - name: Build iOS release without code signing
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned Runner.app
+        run: |
+          test -d build/ios/iphoneos/Runner.app
+          ditto -c -k --sequesterRsrc --keepParent build/ios/iphoneos/Runner.app Mita-iOS-Unsigned-App.zip
+
+      - name: Upload unsigned iOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: mita-ios-unsigned-${{ github.run_number }}
+          path: Mita-iOS-Unsigned-App.zip
+          if-no-files-found: error
+          retention-days: 14
