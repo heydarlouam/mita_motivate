@@ -100,15 +100,26 @@ class FavoritesProvider extends ChangeNotifier {
       await _syncPendingFavoriteOps(user.id);
       debugPrint('[MITA_SYNC][FAVORITES] pending operations replayed');
 
-      // Merge guest favorites into the signed-in account once.
+      // Merge guest favorites into the signed-in account once. Keep any
+      // guest IDs that cannot yet be mapped so an incomplete catalog lookup
+      // never silently destroys local favorites.
       final guestIds = await _local.loadIds();
+      final matchedGuestIds = <String>{};
       if (guestIds.isNotEmpty) {
         final contentRows = await _client
             .from('content_items')
             .select('id, legacy_key')
             .inFilter('legacy_key', guestIds);
-        final rows = (contentRows as List)
+        final mappedRows = (contentRows as List)
             .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
+        for (final row in mappedRows) {
+          final legacyKey = row['legacy_key']?.toString();
+          if (legacyKey != null && guestIds.contains(legacyKey)) {
+            matchedGuestIds.add(legacyKey);
+          }
+        }
+        final rows = mappedRows
             .map((row) => {
                   'user_id': user.id,
                   'content_item_id': row['id'],
@@ -150,12 +161,20 @@ class FavoritesProvider extends ChangeNotifier {
         ..clear()
         ..addAll(nextIds);
       await _storage.setStringList(accountCacheKey, _ids.toList());
+      await _mergeGuestItemSnapshots(user.id, matchedGuestIds);
       await _hydrateMissing();
 
-      // Guest favorites are now safely merged into this account. Clear the
-      // device-only staging area so a later account on this device cannot inherit them.
-      if (guestIds.isNotEmpty) {
+      // Remove only the guest rows that were confirmed as mapped and merged.
+      // Unmatched rows and their snapshots remain local for a later retry.
+      final unmatchedGuestIds = guestIds
+          .where((id) => !matchedGuestIds.contains(id))
+          .toList(growable: false);
+      if (unmatchedGuestIds.isEmpty) {
         await _local.clear();
+        await _storage.remove(_itemSnapshotsKey(null));
+      } else {
+        await _local.saveIds(unmatchedGuestIds);
+        await _retainGuestItemSnapshots(unmatchedGuestIds.toSet());
       }
     } catch (e, stackTrace) {
       debugPrint('[MITA_SYNC][FAVORITES] FAILED: $e');
@@ -424,6 +443,69 @@ class FavoritesProvider extends ChangeNotifier {
       });
     }
     await _storage.setString(_itemSnapshotsKey(userId), jsonEncode(snapshots));
+  }
+
+  Future<void> _mergeGuestItemSnapshots(
+    String userId,
+    Set<String> mergedGuestIds,
+  ) async {
+    if (mergedGuestIds.isEmpty) return;
+    final guestRaw = _storage.getString(_itemSnapshotsKey(null));
+    if (guestRaw == null || guestRaw.isEmpty) return;
+
+    try {
+      final accountSnapshots = <String, Map<String, dynamic>>{};
+      final accountRaw = _storage.getString(_itemSnapshotsKey(userId));
+      if (accountRaw != null && accountRaw.isNotEmpty) {
+        final decodedAccount = jsonDecode(accountRaw);
+        if (decodedAccount is List) {
+          for (final value in decodedAccount.whereType<Map>()) {
+            final row = Map<String, dynamic>.from(value);
+            final id = row['id']?.toString();
+            if (id != null && id.isNotEmpty) accountSnapshots[id] = row;
+          }
+        }
+      }
+
+      final decodedGuest = jsonDecode(guestRaw);
+      if (decodedGuest is! List) return;
+      for (final value in decodedGuest.whereType<Map>()) {
+        final row = Map<String, dynamic>.from(value);
+        final id = row['id']?.toString();
+        if (id != null && mergedGuestIds.contains(id)) {
+          // Existing account snapshots take precedence over guest snapshots.
+          accountSnapshots.putIfAbsent(id, () => row);
+        }
+      }
+      await _storage.setString(
+        _itemSnapshotsKey(userId),
+        jsonEncode(accountSnapshots.values.toList()),
+      );
+    } catch (error) {
+      debugPrint('[MITA_SYNC][FAVORITES] guest snapshot merge failed: $error');
+      rethrow;
+    }
+  }
+
+  Future<void> _retainGuestItemSnapshots(Set<String> remainingGuestIds) async {
+    final key = _itemSnapshotsKey(null);
+    final raw = _storage.getString(key);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final remaining = decoded.whereType<Map>().where((value) {
+        return remainingGuestIds.contains(value['id']?.toString());
+      }).toList(growable: false);
+      if (remaining.isEmpty) {
+        await _storage.remove(key);
+      } else {
+        await _storage.setString(key, jsonEncode(remaining));
+      }
+    } catch (error) {
+      debugPrint('[MITA_SYNC][FAVORITES] guest snapshot filtering failed: $error');
+      rethrow;
+    }
   }
 
   Future<void> _hydrateMissing() async {
