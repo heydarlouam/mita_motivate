@@ -53,6 +53,15 @@ void main() {
           ),
         );
         await setupLocator();
+
+        // Send one explicit test event only when SENTRY_TEST=true is supplied.
+        // This avoids generating test issues during normal app launches.
+        if (const bool.fromEnvironment("SENTRY_TEST", defaultValue: false)) {
+          await Sentry.captureException(
+            Exception("GlitchTip integration test event"),
+          );
+        }
+
         runApp(const MyApp());
       }, (error, stack) {
         debugPrint("Uncaught startup error: $error\\n$stack");
