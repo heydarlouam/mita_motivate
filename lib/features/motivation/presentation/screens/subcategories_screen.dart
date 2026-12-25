@@ -4,7 +4,6 @@ import "package:mita_motivate/features/motivation/data/models/category_model.dar
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
-import "../widgets/circle_chip.dart";
 import "../widgets/motion_entrance.dart";
 import "items_screen.dart";
 
@@ -111,7 +110,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
         ),
         itemBuilder: (context, index) {
           final box = boxes[index];
-          final accent = theme.extension<NeumorphicThemeData>()?.accent ?? colors.primary;
+          final accent = colors.primary;
           return MotionEntrance(
             delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
             child: NeumorphicSurface(
