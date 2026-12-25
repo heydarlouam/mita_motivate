@@ -301,13 +301,16 @@ class CatalogCacheService {
       objectPath: path,
     );
     if (cachedPath != null) {
+      debugPrint('[MITA_AUDIO][CACHE] hit; item=${item.id}');
       return _copyMusicWithSource(item, cachedPath);
     }
 
+    debugPrint('[MITA_AUDIO][CACHE] miss; item=${item.id}; requesting stream URL');
     try {
       final streamingUrl = await _client.storage
           .from(bucketId)
           .createSignedUrl(path, 21600);
+      debugPrint('[MITA_AUDIO][SOURCE] stream URL ready; item=${item.id}');
       return _copyMusicWithSource(item, streamingUrl);
     } catch (error, stackTrace) {
       debugPrint('[MITA_AUDIO][SOURCE] signed URL failed for ${item.id}: $error');
