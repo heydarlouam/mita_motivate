@@ -40,6 +40,10 @@ class FavoritesProvider extends ChangeNotifier {
 
   bool isFavorite(String itemId) => _ids.contains(itemId);
 
+  /// Reloads the active local namespace after an account transition.
+  Future<void> refreshLocalForCurrentAccount() =>
+      _loadLocalFavoritesForCurrentAccount();
+
   List<ItemEntity> get items => _ids
       .map((id) => _cache[id])
       .whereType<ItemEntity>()
