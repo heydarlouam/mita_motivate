@@ -51,6 +51,9 @@ class CatalogCacheService {
   Future<bool> itemsNeedRefresh(String categoryId, String subcategoryId) =>
       needsRefresh(_itemsScope(categoryId, subcategoryId));
 
+  Future<bool> hasSnapshot(String scopeKey) =>
+      _database.hasCatalogSnapshot(scopeKey);
+
   Future<bool> needsRefresh(String scopeKey) async {
     final lastFetch =
         await _database.readCatalogLastSuccessfulFetch(scopeKey);
