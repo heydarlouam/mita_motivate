@@ -31,7 +31,19 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     final fav = context.watch<FavoritesProvider>();
-    final all = fav.items;
+    final motivation = context.watch<MotivationProvider>();
+
+    // Reuse catalog items already loaded in memory; never trigger a repository
+    // lookup from the Favorites screen.
+    final itemsById = <String, ItemEntity>{
+      for (final item in fav.items) item.id: item,
+    };
+    for (final item in motivation.cachedItems) {
+      if (fav.isFavorite(item.id)) {
+        itemsById.putIfAbsent(item.id, () => item);
+      }
+    }
+    final all = itemsById.values.toList(growable: false);
     final filtered = _applyFilter(all);
 
     return Directionality(
