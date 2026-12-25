@@ -241,28 +241,73 @@ class _SyncSettingsCardState extends State<_SyncSettingsCard> {
                   : "آخرین همگام‌سازی موفق: ${sync.lastSuccessfulSync!.toLocal().toString().substring(0, 16)}",
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text("تغییرات در انتظار ارسال", style: theme.textTheme.bodySmall),
-                Text(
-                  sync.pendingChangesCount.toString(),
-                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
-                ),
-              ],
+            const SizedBox(height: 12),
+            _SyncStatusRow(
+              label: "رویدادهای ردپا در انتظار پشتیبان‌گیری",
+              value: sync.pendingEngagementEventsCount.toString(),
             ),
-            const SizedBox(height: 4),
+            _SyncStatusRow(
+              label: "تغییرات علاقه‌مندی در انتظار ارسال",
+              value: sync.pendingFavoritesCount.toString(),
+            ),
+            _SyncStatusRow(
+              label: "وضعیت پشتیبان‌گیری اعلان‌ها",
+              value: sync.notificationsSyncPending
+                  ? "در انتظار پشتیبان‌گیری"
+                  : "همگام‌شده",
+              valueColor: sync.notificationsSyncPending
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.primary,
+            ),
+            const Divider(height: 20),
+            _SyncStatusRow(
+              label: "مجموع تغییرات در انتظار",
+              value: sync.pendingChangesCount.toString(),
+              valueColor: sync.pendingChangesCount > 0
+                  ? theme.colorScheme.error
+                  : theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 6),
             Text(
               sync.isSyncing
                   ? "وضعیت: در حال همگام‌سازی"
                   : sync.lastError != null
                       ? "وضعیت: نیازمند تلاش مجدد"
                       : sync.pendingChangesCount > 0
-                          ? "وضعیت: تغییرات محلی در انتظار ارسال"
-                          : "وضعیت: همه تغییرات همگام شده‌اند",
+                          ? "وضعیت: اطلاعات محلی هنوز پشتیبان‌گیری نشده‌اند"
+                          : "وضعیت: همه تغییرات قابل همگام‌سازی، پشتیبان‌گیری شده‌اند",
               style: theme.textTheme.bodySmall,
             ),
+            if (sync.hasUnbackedUpData) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer.withOpacity(0.55),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      color: theme.colorScheme.error,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        "هشدار: بخشی از اطلاعات این دستگاه هنوز در فضای پشتیبان ذخیره نشده است. تا زمان همگام‌سازی دستی، این اطلاعات فقط روی همین دستگاه قرار دارند.",
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onErrorContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             if (sync.lastError != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -303,6 +348,41 @@ class _SyncSettingsCardState extends State<_SyncSettingsCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SyncStatusRow extends StatelessWidget {
+  const _SyncStatusRow({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: Text(label, style: style)),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            textAlign: TextAlign.left,
+            style: style?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: valueColor,
+            ),
+          ),
+        ],
       ),
     );
   }
