@@ -289,7 +289,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: const Column(
+                          child: Column(
                             children: [
                               Icon(Icons.devices_other_outlined, size: 34),
                               SizedBox(height: 8),
