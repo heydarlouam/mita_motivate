@@ -28,8 +28,6 @@ dependencies:
   flutter_neumorphism_ui: ^1.0.2
   drift: ^2.36.0
   drift_flutter: ^0.3.1
-  firebase_core: ^4.3.0
-  firebase_crashlytics: ^5.0.6
 
 dev_dependencies:
   flutter_test:
