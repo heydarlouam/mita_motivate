@@ -36,6 +36,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
+    final centralSync = context.read<CentralSyncService>();
 
     final success = _isRegister
         ? await auth.signUp(
@@ -52,7 +53,6 @@ class _AuthScreenState extends State<AuthScreen> {
     if (success && auth.isAuthenticated) {
       // Login and completed registration are explicit lifecycle events. Run
       // the existing central sync pipeline without changing its domains.
-      final centralSync = context.read<CentralSyncService>();
       try {
         syncSucceeded = await centralSync.syncNow();
       } catch (_) {
