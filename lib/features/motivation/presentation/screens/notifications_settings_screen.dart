@@ -79,67 +79,71 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              Text(
-                "کانفیگ‌های زمان‌بندی رو اینجا می‌سازی/ویرایش می‌کنی. بعدش توی جزئیات هر آیتم، انتخابشون می‌کنی.",
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withOpacity(0.75),
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (!granted) ...[
-                NeumorphicIconActionButton(
-                  icon: const Icon(Icons.lock_open),
-                  label: const Text("فعال‌سازی اعلان‌ها"),
-                  onPressed: () async {
-                    final notificationsProvider = context.read<NotificationsProvider>();
-                    final messenger = ScaffoldMessenger.of(context);
-                    final ok = await _ensureNotifPermission(context);
-                    if (!mounted) return;
-                    _refreshPermission();
-                    if (!ok) return;
-                    await notificationsProvider.reschedule();
-                    if (!mounted) return;
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text("اعلان‌ها فعال شد ✅"),
-                        duration: Duration(milliseconds: 900),
-                        behavior: SnackBarBehavior.floating,
-                        margin: EdgeInsets.all(12),
+            NeumorphicCard(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      "کانفیگ‌های زمان‌بندی رو اینجا می‌سازی/ویرایش می‌کنی. بعدش آیتم‌های موردنظرت رو داخل خود هر اعلان انتخاب می‌کنی.",
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.75),
                       ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  "می‌توانی زمان‌بندی‌ها را تنظیم کنی؛ برای تحویل اعلان‌ها باید مجوز نمایش فعال باشد.",
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 12),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: NeumorphicIconActionButton(
+                    ),
+                    if (!granted) ...[
+                      const SizedBox(height: 12),
+                      NeumorphicIconActionButton(
+                        icon: const Icon(Icons.lock_open),
+                        label: const Text("فعال‌سازی اعلان‌ها"),
+                        onPressed: () async {
+                          final notificationsProvider = context.read<NotificationsProvider>();
+                          final messenger = ScaffoldMessenger.of(context);
+                          final ok = await _ensureNotifPermission(context);
+                          if (!mounted) return;
+                          _refreshPermission();
+                          if (!ok) return;
+                          await notificationsProvider.reschedule();
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text("اعلان‌ها فعال شد ✅"),
+                              duration: Duration(milliseconds: 900),
+                              behavior: SnackBarBehavior.floating,
+                              margin: EdgeInsets.all(12),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        "می‌توانی زمان‌بندی‌ها را تنظیم کنی؛ برای تحویل اعلان‌ها باید مجوز نمایش فعال باشد.",
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    NeumorphicIconActionButton(
                       icon: const Icon(Icons.add_alarm),
                       label: const Text("ساخت کانفیگ"),
                       onPressed: () async {
-                        final created =
-                            await _showConfigEditor(context, initial: null);
+                        final created = await _showConfigEditor(context, initial: null);
                         if (created == null || !mounted) return;
-                        await context
-                            .read<NotificationsProvider>()
-                            .addConfig(created);
+                        await context.read<NotificationsProvider>().addConfig(created);
                       },
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              if (np.configs.isEmpty) ...[
-                const Text("هنوز کانفیگی ساخته نشده."),
-              ] else ...[
-                ...np.configs.map((c) => _ConfigTile(config: c)),
-              ],
+            ),
+            const SizedBox(height: 14),
+            if (np.configs.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text("هنوز کانفیگی ساخته نشده."),
+              )
+            else
+              ...np.configs.map((c) => _ConfigTile(config: c)),
           ],
         );
       },
@@ -164,15 +168,13 @@ class _ConfigTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          NeumorphicCard(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-              child: Column(
-                children: [
+      child: NeumorphicCard(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Row(
               children: [
                 Expanded(
@@ -232,21 +234,8 @@ class _ConfigTile extends StatelessWidget {
                 ),
               ],
             ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          NeumorphicCard(
-            margin: EdgeInsets.zero,
-            radius: 16,
-            depth: 4,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
+                const Divider(height: 22),
+                Row(
                     children: [
                       Icon(Icons.tune_rounded, color: cs.primary, size: 20),
                       const SizedBox(width: 8),
@@ -275,10 +264,8 @@ class _ConfigTile extends StatelessWidget {
                     onPressed: () => _showNotificationItems(context, config),
                   ),
                 ],
-              ),
-            ),
-          ),
-        ],
+  ),
+        ),
       ),
     );
   }
