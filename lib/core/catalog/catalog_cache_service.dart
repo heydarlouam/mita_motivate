@@ -151,7 +151,7 @@ class CatalogCacheService {
             title: row['title']?.toString() ?? '',
             categoryId: category['slug'].toString(),
             iconKey: row['icon_key']?.toString(),
-            accessLevel: row['access_level']?.toString() ?? 'free',
+            description: row['description']?.toString(),
             sku: row['sku']?.toString(),
             priceDisplay: row['price_display']?.toString(),
             currency: row['currency']?.toString(),
@@ -202,10 +202,9 @@ class CatalogCacheService {
           'music' => 'audio',
           _ => null,
         };
-        if (contentType == null) return <Map<String, dynamic>>[];
 
         final selection = contentType == 'audio'
-            ? 'legacy_key, id, title, body, description, icon_key, language, access_level, '
+            ? 'legacy_key, id, content_type, title, body, description, icon_key, language, '
                 'display_order, updated_at, categories!inner(slug), '
                 'subcategories!inner(slug), '
                 'audio_assets(bucket_id, object_path, duration_seconds)'
@@ -219,7 +218,6 @@ class CatalogCacheService {
           final page = await _client
               .from('content_items')
               .select(selection)
-              .eq('content_type', contentType)
               .eq('is_published', true)
               .eq('categories.slug', categoryId)
               .eq('subcategories.slug', subcategoryId)
@@ -259,7 +257,8 @@ class CatalogCacheService {
             'subcategoryId': subcategory['slug'].toString(),
             'iconKey': row['icon_key']?.toString(),
             'language': row['language']?.toString() ?? 'fa',
-            'accessLevel': row['access_level']?.toString() ?? 'free',
+            'description': row['description']?.toString(),
+            'accessLevel': 'free',
             'contentType': contentType,
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
@@ -339,7 +338,7 @@ class CatalogCacheService {
     if (missing.isEmpty) return found.values.toList(growable: false);
 
     final rows = await _client.from('content_items').select(
-      'legacy_key, id, content_type, title, body, description, icon_key, language, access_level, '
+      'legacy_key, id, content_type, title, body, description, icon_key, language, '
       'categories!inner(slug), subcategories!inner(slug), '
       'audio_assets(bucket_id, object_path, duration_seconds)',
     ).inFilter('legacy_key', missing).eq('is_published', true);
@@ -382,6 +381,7 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
+          description: description,
           language: row['language']?.toString() ?? 'fa',
           accessLevel: row['access_level']?.toString() ?? 'free',
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
@@ -471,6 +471,7 @@ class CatalogCacheService {
         iconKey: item.iconKey,
         language: item.language,
         accessLevel: item.accessLevel,
+        description: item.description,
         durationSec: item.durationSec,
         source: source,
         audioBucketId: item.audioBucketId,
@@ -536,6 +537,7 @@ class CatalogCacheService {
     final categoryId = json['categoryId']?.toString() ?? '';
     final subcategoryId = json['subcategoryId']?.toString() ?? '';
     final iconKey = json['iconKey']?.toString();
+    final description = json['description']?.toString();
     switch (json['contentType']?.toString()) {
       case 'audio':
         return MusicItemModel(
