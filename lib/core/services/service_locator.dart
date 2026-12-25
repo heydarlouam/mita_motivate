@@ -84,11 +84,21 @@ Future<void> setupLocator() async {
       engagementRepository: locator<EngagementRepository>(),
     ),
   );
-  locator.registerLazySingleton<CategoryDataSource>(() => CategoryDataSourceImpl());
-  locator.registerLazySingleton<SubcategoryDataSource>(() => SubcategoryDataSourceImpl());
-  locator.registerLazySingleton<QuoteDataSource>(() => QuoteDataSourceImpl());
-  locator.registerLazySingleton<MusicDataSource>(() => MusicDataSourceImpl());
-  locator.registerLazySingleton<MantraDataSource>(() => MantraDataSourceImpl());
+  locator.registerLazySingleton<CategoryDataSource>(
+    () => CategoryDataSourceImpl(locator<CatalogCacheService>()),
+  );
+  locator.registerLazySingleton<SubcategoryDataSource>(
+    () => SubcategoryDataSourceImpl(locator<CatalogCacheService>()),
+  );
+  locator.registerLazySingleton<QuoteDataSource>(
+    () => QuoteDataSourceImpl(locator<CatalogCacheService>()),
+  );
+  locator.registerLazySingleton<MusicDataSource>(
+    () => MusicDataSourceImpl(locator<CatalogCacheService>()),
+  );
+  locator.registerLazySingleton<MantraDataSource>(
+    () => MantraDataSourceImpl(locator<CatalogCacheService>()),
+  );
 
   locator.registerLazySingleton<CategoryRepository>(() => CategoryRepositoryImpl());
   locator.registerLazySingleton<SubcategoryRepository>(() => SubcategoryRepositoryImpl());
