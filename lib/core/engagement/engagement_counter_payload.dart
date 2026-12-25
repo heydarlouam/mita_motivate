@@ -25,6 +25,7 @@ class EngagementCounterPayload {
 
   static Map<String, dynamic> normalize(Map<String, dynamic> source) {
     final result = Map<String, dynamic>.from(source);
+    result.remove('item_completed_count');
     for (final column in columns) {
       final value = result[column];
       result[column] = value is num
