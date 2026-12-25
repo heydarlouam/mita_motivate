@@ -38,6 +38,15 @@ void main() {
       endpoint: "https://api.codeskop.com",
     );
 
+    // Temporary integration check: sends one handled test error in debug builds.
+    // Remove this block after confirming the event appears in Codeskop Issues.
+    if (kDebugMode) {
+      Codeskop.recordError(
+        StateError("Mita Codeskop SDK integration test"),
+        StackTrace.current,
+      );
+    }
+
     await Supabase.initialize(
       url: const String.fromEnvironment(
         "SUPABASE_URL",
