@@ -8,6 +8,8 @@ import 'package:mita_motivate/features/auth/presentation/providers/auth_provider
 import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
+import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
@@ -286,6 +288,10 @@ class _SecureLogoutSheetState extends State<_SecureLogoutSheet> {
       if (!signedOut) {
         throw StateError(auth.errorMessage ?? 'خروج از حساب انجام نشد.');
       }
+      // Clear account-scoped provider snapshots from memory before returning
+      // to the guest home screen.
+      await context.read<FavoritesProvider>().refreshLocalForCurrentAccount();
+      await context.read<UserActivityProvider>().load();
       await context.read<CentralSyncService>().resetAfterLogout();
       if (!mounted) return;
       Navigator.of(context).pop(true);
