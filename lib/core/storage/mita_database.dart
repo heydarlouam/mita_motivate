@@ -15,7 +15,7 @@ class MitaDatabase extends GeneratedDatabase {
   MitaDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
@@ -39,6 +39,7 @@ class MitaDatabase extends GeneratedDatabase {
             await customStatement('DROP TABLE IF EXISTS daily_progress_cache');
             await customStatement('DROP TABLE IF EXISTS content_views_cache');
           }
+          if (from < 5) await _createCatalogCacheSchema();
         },
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -48,6 +49,31 @@ class MitaDatabase extends GeneratedDatabase {
 
   Future<void> _createSchema() async {
     await _createBaseSchema();
+    await _createCatalogCacheSchema();
+  }
+
+  Future<void> _createCatalogCacheSchema() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS catalog_cache_entries (
+        entity_type TEXT NOT NULL,
+        scope_key TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        server_updated_at TEXT,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (entity_type, scope_key, entity_id)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_catalog_cache_scope_order '
+      'ON catalog_cache_entries(entity_type, scope_key, display_order)',
+    );
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS catalog_sync_state (
+        scope_key TEXT PRIMARY KEY NOT NULL,
+        last_successful_fetch_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createBaseSchema() async {
@@ -94,6 +120,137 @@ class MitaDatabase extends GeneratedDatabase {
       'CREATE INDEX IF NOT EXISTS idx_sync_tombstones_owner_sync '
       'ON sync_tombstones(owner_scope, synced, deleted_at)',
     );
+  }
+
+  Future<List<Map<String, dynamic>>> readCatalogEntries({
+    required String entityType,
+    required String scopeKey,
+  }) async {
+    final rows = await customSelect(
+      '''
+      SELECT payload FROM catalog_cache_entries
+      WHERE entity_type = ? AND scope_key = ?
+      ORDER BY display_order ASC, entity_id ASC
+      ''',
+      variables: [
+        Variable.withString(entityType),
+        Variable.withString(scopeKey),
+      ],
+    ).get();
+
+    return rows.map((row) {
+      final raw = row.data['payload'];
+      try {
+        return Map<String, dynamic>.from(jsonDecode(raw.toString()) as Map);
+      } catch (_) {
+        return <String, dynamic>{};
+      }
+    }).where((row) => row.isNotEmpty).toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> readAllCatalogEntries({
+    required String entityType,
+    required String scopePrefix,
+  }) async {
+    final rows = await customSelect(
+      '''
+      SELECT payload FROM catalog_cache_entries
+      WHERE entity_type = ? AND scope_key LIKE ?
+      ORDER BY display_order ASC, entity_id ASC
+      ''',
+      variables: [
+        Variable.withString(entityType),
+        Variable.withString('$scopePrefix%'),
+      ],
+    ).get();
+
+    return rows.map((row) {
+      final raw = row.data['payload'];
+      try {
+        return Map<String, dynamic>.from(jsonDecode(raw.toString()) as Map);
+      } catch (_) {
+        return <String, dynamic>{};
+      }
+    }).where((row) => row.isNotEmpty).toList(growable: false);
+  }
+
+  Future<DateTime?> readCatalogLastSuccessfulFetch(String scopeKey) async {
+    final rows = await customSelect(
+      'SELECT last_successful_fetch_at FROM catalog_sync_state WHERE scope_key = ?',
+      variables: [Variable.withString(scopeKey)],
+    ).get();
+    if (rows.isEmpty) return null;
+    return DateTime.tryParse(
+      rows.first.data['last_successful_fetch_at']?.toString() ?? '',
+    );
+  }
+
+  Future<void> replaceCatalogCacheScope({
+    required String entityType,
+    required String scopeKey,
+    required List<Map<String, dynamic>> entries,
+    required DateTime fetchedAt,
+  }) async {
+    await transaction(() async {
+      final ids = entries
+          .map((entry) => entry['entity_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+
+      if (ids.isEmpty) {
+        await customStatement(
+          'DELETE FROM catalog_cache_entries WHERE entity_type = ? AND scope_key = ?',
+          [entityType, scopeKey],
+        );
+      } else {
+        final placeholders = List.filled(ids.length, '?').join(', ');
+        await customStatement(
+          'DELETE FROM catalog_cache_entries '
+          'WHERE entity_type = ? AND scope_key = ? AND entity_id NOT IN ($placeholders)',
+          [entityType, scopeKey, ...ids],
+        );
+      }
+
+      for (final entry in entries) {
+        final entityId = entry['entity_id']?.toString();
+        if (entityId == null || entityId.isEmpty) continue;
+        await customStatement(
+          '''
+          INSERT INTO catalog_cache_entries (
+            entity_type, scope_key, entity_id, display_order,
+            server_updated_at, payload
+          ) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(entity_type, scope_key, entity_id) DO UPDATE SET
+            display_order = excluded.display_order,
+            server_updated_at = excluded.server_updated_at,
+            payload = excluded.payload
+          WHERE catalog_cache_entries.payload != excluded.payload
+             OR catalog_cache_entries.display_order != excluded.display_order
+             OR COALESCE(catalog_cache_entries.server_updated_at, '') !=
+                COALESCE(excluded.server_updated_at, '')
+          ''',
+          [
+            entityType,
+            scopeKey,
+            entityId,
+            (entry['display_order'] as num?)?.toInt() ?? 0,
+            entry['server_updated_at']?.toString(),
+            jsonEncode(entry['payload'] ?? const <String, dynamic>{}),
+          ],
+        );
+      }
+
+      await customStatement(
+        '''
+        INSERT INTO catalog_sync_state(scope_key, last_successful_fetch_at)
+        VALUES (?, ?)
+        ON CONFLICT(scope_key) DO UPDATE SET
+          last_successful_fetch_at = excluded.last_successful_fetch_at
+        ''',
+        [scopeKey, fetchedAt.toUtc().toIso8601String()],
+      );
+    });
   }
 
   Future<void> upsertActivityEvent(Map<String, dynamic> event) async {
