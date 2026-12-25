@@ -111,20 +111,37 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         _isLoadingStep = true;
       });
     }
-    await context.read<MotivationProvider>().loadSubcategories(widget.category.id);
+    final loaded = await context.read<MotivationProvider>().loadSubcategories(widget.category.id);
     if (!mounted) return;
     setState(() => _isLoadingStep = false);
+    if (!loaded) _showOfflineRequiredMessage();
   }
 
   Future<void> _loadItems(SubcategoryModel sub) async {
-    setState(() {
-      _selectedSub = sub;
-      _step = _Step.items;
-      _isLoadingStep = true;
-    });
-    await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
+    setState(() => _isLoadingStep = true);
+    final loaded = await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
     if (!mounted) return;
-    setState(() => _isLoadingStep = false);
+    setState(() {
+      _isLoadingStep = false;
+      if (loaded) {
+        _selectedSub = sub;
+        _step = _Step.items;
+      }
+    });
+    if (!loaded) _showOfflineRequiredMessage();
+  }
+
+  void _showOfflineRequiredMessage() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text(
+          'برای مشاهده این بخش، لطفاً اینترنت دستگاه خود را روشن کنید و دوباره تلاش کنید.',
+          textAlign: TextAlign.right,
+        ),
+        behavior: SnackBarBehavior.floating,
+      ));
   }
 
 
