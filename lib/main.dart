@@ -1,6 +1,8 @@
 import "dart:async";
 import "dart:ui";
 
+import "package:codeskop_tracker/codeskop_tracker.dart";
+
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "core/theme/neumorphic_theme_data.dart";
@@ -24,22 +26,30 @@ import "features/motivation/presentation/screens/splash_gate.dart";
 import 'core/services/service_locator.dart';
 import 'core/notifications/notification_service.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+void main() {
+  Codeskop.runGuarded(() async {
+    await Codeskop.init(
+      apiKey: const String.fromEnvironment(
+        "CODESKOP_API_KEY",
+        defaultValue: "cs_test_pk_1CmULNsVyyy48VME",
+      ),
+      endpoint: "https://api.codeskop.com",
+    );
 
-  await Supabase.initialize(
-    url: const String.fromEnvironment(
-      "SUPABASE_URL",
-      defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
-    ),
-    publishableKey: const String.fromEnvironment(
-      "SUPABASE_PUBLISHABLE_KEY",
-      defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
-    ),
-  );
-  await setupLocator();
+    await Supabase.initialize(
+      url: const String.fromEnvironment(
+        "SUPABASE_URL",
+        defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
+      ),
+      publishableKey: const String.fromEnvironment(
+        "SUPABASE_PUBLISHABLE_KEY",
+        defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
+      ),
+    );
+    await setupLocator();
 
-  runApp(const MyApp());
+    runApp(const MyApp());
+  });
 }
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
