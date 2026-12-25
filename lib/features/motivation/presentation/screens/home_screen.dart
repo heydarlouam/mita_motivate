@@ -190,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
               children: [
                 if (auth.isAuthenticated)
                   _HomeProfileCard(
@@ -200,38 +200,43 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       SlowMaterialPageRoute(builder: (_) => const AccountScreen()),
                     ),
+                    onFavoritesTap: () => Navigator.push(
+                      context,
+                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                    ),
+                    onFootprintTap: () => Navigator.push(
+                      context,
+                      SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
+                    ),
                   )
-                else
+                else ...[
                   const _GuestWelcomeCard(),
-                const SizedBox(height: 12),
-                const PermissionStatusBanner(),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _HomeQuickAction(
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: _HomeQuickAction(
                         icon: Icons.favorite_border_rounded,
                         label: "علاقه‌مندی‌ها",
                         onTap: () => Navigator.push(
                           context,
                           SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _HomeQuickAction(
+                      )),
+                      const SizedBox(width: 10),
+                      Expanded(child: _HomeQuickAction(
                         icon: Icons.route_rounded,
                         label: "رد پای تو در میتا",
                         onTap: () => Navigator.push(
                           context,
                           SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
+                      )),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const PermissionStatusBanner(),
+                const SizedBox(height: 12),
               if (recommendation != null) ...[
                 const SizedBox(height: 24),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
@@ -401,48 +406,81 @@ class _HomeProfileCard extends StatelessWidget {
     required this.displayName,
     required this.email,
     required this.onTap,
+    required this.onFavoritesTap,
+    required this.onFootprintTap,
   });
 
   final String displayName;
   final String email;
   final VoidCallback onTap;
+  final VoidCallback onFavoritesTap;
+  final VoidCallback onFootprintTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
+    final profileInfo = Row(
+      children: [
+        CircleAvatar(
+          radius: 23,
+          backgroundColor: theme.extension<NeumorphicThemeData>()?.accent.withValues(alpha: 0.14) ?? colors.primaryContainer,
+          child: Icon(
+            Icons.person_rounded,
+            color: theme.extension<NeumorphicThemeData>()?.accent ?? colors.onPrimaryContainer,
+            size: 27,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 3),
+              Text(email, maxLines: 1, overflow: TextOverflow.ellipsis,
+                textDirection: TextDirection.ltr,
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Icon(Icons.chevron_left_rounded, color: colors.onSurfaceVariant),
+      ],
+    );
+
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        profileInfo,
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(child: _HomeQuickAction(
+              icon: Icons.favorite_border_rounded,
+              label: "علاقه‌مندی‌ها",
+              onTap: onFavoritesTap,
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: _HomeQuickAction(
+              icon: Icons.route_rounded,
+              label: "رد پای تو در میتا",
+              onTap: onFootprintTap,
+            )),
+          ],
+        ),
+      ],
+    );
+
     if (theme.extension<NeumorphicThemeData>() != null) {
-      final neumorphic = theme.extension<NeumorphicThemeData>()!;
       return NeumorphicSurface(
         onTap: onTap,
         radius: 20,
         depth: 7,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 23,
-              backgroundColor: neumorphic.accent.withValues(alpha: 0.14),
-              child: Icon(Icons.person_rounded, color: neumorphic.accent, size: 27),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900, color: neumorphic.text)),
-                  const SizedBox(height: 3),
-                  Text(email, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr,
-                    style: theme.textTheme.bodySmall?.copyWith(color: neumorphic.mutedText)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_left_rounded, color: neumorphic.mutedText),
-          ],
-        ),
+        padding: const EdgeInsets.all(14),
+        child: content,
       );
     }
 
@@ -452,48 +490,8 @@ class _HomeProfileCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 23,
-                backgroundColor: colors.primaryContainer,
-                child: Icon(
-                  Icons.person_rounded,
-                  color: colors.onPrimaryContainer,
-                  size: 27,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      email,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.ltr,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_left_rounded, color: colors.onSurfaceVariant),
-            ],
-          ),
+          padding: const EdgeInsets.all(14),
+          child: content,
         ),
       ),
     );
