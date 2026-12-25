@@ -203,10 +203,21 @@ class NotificationService {
       }
       return;
     }
-    // A tap on the notification body is intentionally inert. Opening an
-    // item is allowed only through the explicit "باز کردن آیتم" action.
+    // A tap on the notification body is also an explicit open action.
+    // Android auto-cancels the displayed notification (autoCancel=true),
+    // while the repeating scheduled reminder remains registered for its next
+    // occurrence. ItemDetailSheet records the single notification-open event.
+    if (response.actionId == null) {
+      debugPrint(
+        '[MITA_REMINDER][OPEN] notification body tapped; '
+        'notificationId=${response.id}, payload=${response.payload}',
+      );
+      await _handleTap(response.payload);
+      return;
+    }
+
     debugPrint(
-      '[MITA_REMINDER][FOREGROUND] ignored notification body tap; '
+      '[MITA_REMINDER][FOREGROUND] ignored unsupported action; '
       'actionId=${response.actionId}',
     );
     return;
@@ -900,9 +911,11 @@ class NotificationService {
         priority: Priority.max,
         // BigTextStyle displays the full reminder body in Android's expanded view.
         styleInformation: BigTextStyleInformation(rtlBody),
-        // Keep reminders visible until the user explicitly presses "بستن".
-        autoCancel: false,
-        ongoing: true,
+        // Opening the notification body or using an action dismisses only
+        // the currently displayed notification. The repeating alarm remains
+        // scheduled for its next occurrence.
+        autoCancel: true,
+        ongoing: false,
         // Android lays out notification actions in declaration order.
         // Required visual order: dismiss (left), open (center), read (right).
         actions: const <AndroidNotificationAction>[
