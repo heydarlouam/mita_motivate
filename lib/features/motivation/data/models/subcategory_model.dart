@@ -41,9 +41,6 @@ class SubcategoryModel {
       priceDisplay: json['price_display']?.toString(),
       currency: json['currency']?.toString(),
       description: json['description']?.toString(),
-      displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
-      isPublished: json['isPublished'] as bool? ?? true,
-      description: json['description']?.toString(),
       displayOrder: (json['display_order'] as num?)?.toInt() ?? 0,
       isPublished: json['is_published'] as bool? ?? true,
     );
@@ -59,6 +56,9 @@ class SubcategoryModel {
       sku: json['sku']?.toString(),
       priceDisplay: json['priceDisplay']?.toString(),
       currency: json['currency']?.toString(),
+      description: json['description']?.toString(),
+      displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+      isPublished: json['isPublished'] as bool? ?? true,
     );
   }
 
