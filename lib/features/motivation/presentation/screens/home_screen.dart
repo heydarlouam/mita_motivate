@@ -1,4 +1,3 @@
-import 'dart:async';
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
@@ -31,19 +30,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _isExitSheetOpen = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      // Every Home entry refreshes only categories, regardless of their
-      // previous fetch time. Subcategories and items keep their own TTLs.
-      unawaited(context.read<MotivationProvider>().loadCategories(
-        forceRefresh: true,
-      ));
-    });
-  }
 
   Future<void> _showExitConfirmation() async {
     if (_isExitSheetOpen || !mounted) return;
