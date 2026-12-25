@@ -376,9 +376,8 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
-          description: description,
-          language: row['language']?.toString() ?? 'fa',
           description: row['description']?.toString(),
+          language: row['language']?.toString() ?? 'fa',
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
           audioBucketId: asset['bucket_id']?.toString() ?? 'private-audio',
           audioObjectPath: asset['object_path']?.toString(),
@@ -388,7 +387,7 @@ class CatalogCacheService {
           id: key, title: title, content: body, categoryId: categoryId,
           subcategoryId: subcategoryId, iconKey: iconKey,
           language: row['language']?.toString() ?? 'fa',
-          accessLevel: row['access_level']?.toString() ?? 'free',
+          description: row['description']?.toString(),
         );
       } else {
         item = QuoteItemModel(
