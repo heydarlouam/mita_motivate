@@ -89,6 +89,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.1"
+  codeskop_tracker:
+    dependency: "direct main"
+    description:
+      name: codeskop_tracker
+      sha256: "26e9c8e283bf897ca3c607809fea26ff0de5886d8dc6aa68e0cfcd89421f8b71"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.0"
   collection:
     dependency: transitive
     description:
