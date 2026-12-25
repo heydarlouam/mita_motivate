@@ -129,7 +129,8 @@ class CatalogCacheService {
         final rows = await _client
             .from('subcategories')
             .select(
-              'slug, title, icon_key, display_order, updated_at, categories!inner(slug)',
+              'slug, title, icon_key, access_level, sku, price_display, currency, '
+              'display_order, updated_at, categories!inner(slug)',
             )
             .eq('is_published', true)
             .eq('categories.is_published', true)
@@ -147,6 +148,10 @@ class CatalogCacheService {
             title: row['title']?.toString() ?? '',
             categoryId: category['slug'].toString(),
             iconKey: row['icon_key']?.toString(),
+            accessLevel: row['access_level']?.toString() ?? 'free',
+            sku: row['sku']?.toString(),
+            priceDisplay: row['price_display']?.toString(),
+            currency: row['currency']?.toString(),
           );
           return _entry(
             id: subcategory.id,
@@ -194,11 +199,11 @@ class CatalogCacheService {
         if (contentType == null) return <Map<String, dynamic>>[];
 
         final selection = contentType == 'audio'
-            ? 'legacy_key, id, title, body, description, icon_key, metadata, '
+            ? 'legacy_key, id, title, body, description, icon_key, '
                 'display_order, updated_at, categories!inner(slug), '
                 'subcategories!inner(slug), '
                 'audio_assets(bucket_id, object_path, duration_seconds)'
-            : 'legacy_key, id, title, body, description, icon_key, metadata, '
+            : 'legacy_key, id, title, body, description, icon_key, '
                 'display_order, updated_at, categories!inner(slug), '
                 'subcategories!inner(slug)';
 
@@ -230,9 +235,6 @@ class CatalogCacheService {
           final subcategory = subcategoryRelation is List
               ? Map<String, dynamic>.from(subcategoryRelation.first as Map)
               : Map<String, dynamic>.from(subcategoryRelation as Map);
-          final metadata = row['metadata'] is Map
-              ? Map<String, dynamic>.from(row['metadata'] as Map)
-              : <String, dynamic>{};
 
           Map<String, dynamic>? audioAsset;
           final rawAssets = row['audio_assets'];
@@ -251,8 +253,8 @@ class CatalogCacheService {
             'subcategoryId': subcategory['slug'].toString(),
             'iconKey': row['icon_key']?.toString(),
             'contentType': contentType,
-            'durationSec': (audioAsset?['duration_seconds'] as num?)?.toInt() ??
-                (metadata['duration_seconds'] as num?)?.toInt(),
+            'durationSec':
+                (audioAsset?['duration_seconds'] as num?)?.toInt(),
             'audioBucketId': audioAsset?['bucket_id']?.toString() ??
                 (audioAsset == null ? null : 'private-audio'),
             'audioObjectPath': audioAsset?['object_path']?.toString(),
@@ -286,7 +288,7 @@ class CatalogCacheService {
     if (missing.isEmpty) return found.values.toList(growable: false);
 
     final rows = await _client.from('content_items').select(
-      'legacy_key, id, content_type, title, body, description, icon_key, metadata, '
+      'legacy_key, id, content_type, title, body, description, icon_key, '
       'categories!inner(slug), subcategories!inner(slug), '
       'audio_assets(bucket_id, object_path, duration_seconds)',
     ).inFilter('legacy_key', missing).eq('is_published', true);
@@ -297,22 +299,23 @@ class CatalogCacheService {
       if (key == null || key.isEmpty) continue;
       Map<String, dynamic> relationMap(dynamic relation) {
         if (relation is List) {
-          return relation.isEmpty ? <String, dynamic>{} :
-              Map<String, dynamic>.from(relation.first as Map);
+          return relation.isEmpty
+              ? <String, dynamic>{}
+              : Map<String, dynamic>.from(relation.first as Map);
         }
-        return relation is Map ? Map<String, dynamic>.from(relation) :
-            <String, dynamic>{};
+        return relation is Map
+            ? Map<String, dynamic>.from(relation)
+            : <String, dynamic>{};
       }
+
       final category = relationMap(row['categories']);
       final subcategory = relationMap(row['subcategories']);
-      final metadata = row['metadata'] is Map
-          ? Map<String, dynamic>.from(row['metadata'] as Map)
-          : <String, dynamic>{};
       final rawAssets = row['audio_assets'];
       final asset = rawAssets is List && rawAssets.isNotEmpty
           ? Map<String, dynamic>.from(rawAssets.first as Map)
-          : rawAssets is Map ? Map<String, dynamic>.from(rawAssets) :
-              <String, dynamic>{};
+          : rawAssets is Map
+              ? Map<String, dynamic>.from(rawAssets)
+              : <String, dynamic>{};
       final title = row['title']?.toString() ?? '';
       final body = (row['body'] ?? row['description'] ?? '').toString();
       final categoryId = category['slug']?.toString() ?? '';
@@ -322,10 +325,13 @@ class CatalogCacheService {
       final ItemEntity item;
       if (type == 'audio') {
         item = MusicItemModel(
-          id: key, title: title, content: body, categoryId: categoryId,
-          subcategoryId: subcategoryId, iconKey: iconKey,
-          durationSec: (asset['duration_seconds'] as num?)?.toInt() ??
-              (metadata['duration_seconds'] as num?)?.toInt(),
+          id: key,
+          title: title,
+          content: body,
+          categoryId: categoryId,
+          subcategoryId: subcategoryId,
+          iconKey: iconKey,
+          durationSec: (asset['duration_seconds'] as num?)?.toInt(),
           audioBucketId: asset['bucket_id']?.toString() ?? 'private-audio',
           audioObjectPath: asset['object_path']?.toString(),
         );
