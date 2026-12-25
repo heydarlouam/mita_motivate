@@ -71,6 +71,36 @@ class AccountLocalDataCleanupService {
       throw StateError('هدف روزانه هنوز همگام نشده است.');
     }
 
+    // Background notification callbacks may still have handed off events
+    // through the legacy SharedPreferences queue. Remove only this account's
+    // entries; guest events in the same queue must remain untouched.
+    await _storage.reload();
+    final legacyEventsRaw = _storage.getString(StorageKeys.engagementEvents);
+    if (legacyEventsRaw != null && legacyEventsRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(legacyEventsRaw);
+        if (decoded is! List) {
+          throw StateError('صف رویدادهای محلی قابل بررسی نیست.');
+        }
+        final remaining = decoded.where((value) {
+          if (value is! Map) return true;
+          return value['owner_scope']?.toString() != 'user:$userId';
+        }).toList(growable: false);
+        if (remaining.length != decoded.length) {
+          if (remaining.isEmpty) {
+            await _storage.remove(StorageKeys.engagementEvents);
+          } else {
+            await _storage.setString(
+              StorageKeys.engagementEvents,
+              jsonEncode(remaining),
+            );
+          }
+        }
+      } on FormatException {
+        throw StateError('صف رویدادهای محلی قابل بررسی نیست.');
+      }
+    }
+
     // Drift deletion is transactional. Do it before removing preference
     // snapshots so a database failure does not leave a half-cleared account.
     await _database.clearAccountData(userId);
