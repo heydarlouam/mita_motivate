@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/engagement/engagement_counter_payload.dart';
@@ -265,8 +266,9 @@ class EngagementRepository {
 
       debugPrint('[MITA_SYNC][FOOTPRINT] completed');
     } catch (error, stackTrace) {
-      debugPrint('[MITA_SYNC][FOOTPRINT] FAILED at "$syncStage": $error');
+      debugPrint('[MITA_SYNC][FOOTPRINT] FAILED at "$syncStage"');
       debugPrintStack(stackTrace: stackTrace);
+      MitaErrorReporter.report('footprint_sync_${syncStage.replaceAll(' ', '_')}', stackTrace);
       // Keep all unconfirmed rows pending. The next profile sync retries them.
       rethrow;
     }
