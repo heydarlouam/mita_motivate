@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:mita_motivate/core/storage/mita_database.dart';
+import 'package:mita_motivate/core/audio/local_audio_cache_service.dart';
 import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
@@ -20,6 +21,8 @@ class CatalogCacheService {
 
   final MitaDatabase _database;
   final SupabaseClient _client;
+  late final LocalAudioCacheService _audioCache =
+      LocalAudioCacheService(client: _client);
 
   static const Duration refreshInterval = Duration(minutes: 10);
   static const String _categoryScope = 'categories';
@@ -284,15 +287,18 @@ class CatalogCacheService {
     return null;
   }
 
-  /// Signed URLs are intentionally not persisted: they expire. Resolve one
-  /// only when the user opens an audio item for playback.
+  /// Downloads an audio asset once and keeps it in the app's private local
+  /// files. Playback thereafter uses the cached file, including offline.
+  /// Audio files are device-only and are never uploaded or account-synced.
   Future<MusicItemModel> resolveAudioSource(MusicItemModel item) async {
     final path = item.audioObjectPath;
     if (path == null || path.isEmpty) return item;
     try {
-      final source = await _client.storage
-          .from(item.audioBucketId ?? 'private-audio')
-          .createSignedUrl(path, 21600);
+      final localPath = await _audioCache.getOrDownload(
+        itemId: item.id,
+        bucketId: item.audioBucketId ?? 'private-audio',
+        objectPath: path,
+      );
       return MusicItemModel(
         id: item.id,
         title: item.title,
@@ -301,11 +307,13 @@ class CatalogCacheService {
         subcategoryId: item.subcategoryId,
         iconKey: item.iconKey,
         durationSec: item.durationSec,
-        source: source,
+        source: localPath,
         audioBucketId: item.audioBucketId,
         audioObjectPath: item.audioObjectPath,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_AUDIO][CACHE] download failed for ${item.id}: $error');
+      debugPrintStack(stackTrace: stackTrace);
       return item;
     }
   }
