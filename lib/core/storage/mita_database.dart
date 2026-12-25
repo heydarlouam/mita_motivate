@@ -372,4 +372,44 @@ class MitaDatabase extends GeneratedDatabase {
       [key, value, DateTime.now().toUtc().toIso8601String()],
     );
   }
+
+  /// Deletes one signed-in account's local journal and cached cloud projections.
+  /// Guest rows and other accounts remain untouched.
+  Future<void> clearAccountData(String userId) async {
+    final ownerScope = 'user:$userId';
+    await transaction(() async {
+      await customStatement(
+        'DELETE FROM activity_events WHERE owner_scope = ?',
+        [ownerScope],
+      );
+      await customStatement(
+        'DELETE FROM daily_progress_cache WHERE owner_scope = ?',
+        [ownerScope],
+      );
+      await customStatement(
+        'DELETE FROM content_views_cache WHERE owner_scope = ?',
+        [ownerScope],
+      );
+      await customStatement(
+        'DELETE FROM sync_tombstones WHERE owner_scope = ?',
+        [ownerScope],
+      );
+      await customStatement(
+        '''
+        DELETE FROM sync_metadata
+        WHERE key = ?
+           OR key = ?
+           OR key LIKE ?
+           OR key LIKE ?
+        ''',
+        [
+          'engagement_last_successful_sync_v1::$userId',
+          'engagement_cloud_item_summaries_v1::$userId',
+          'engagement_aggregate_snapshot_v1::$userId::%',
+          'engagement_cloud_report_v1::$userId::%',
+        ],
+      );
+    });
+  }
+
 }
