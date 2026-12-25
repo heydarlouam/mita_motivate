@@ -6,6 +6,7 @@ import "package:mita_motivate/core/storage/app_storage.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/settings_provider.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
+import "package:mita_motivate/features/auth/presentation/screens/auth_screen.dart";
 import 'package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart';
 import "package:mita_motivate/features/motivation/presentation/screens/notifications_onboarding_screen.dart";
 import "package:provider/provider.dart";
@@ -39,7 +40,13 @@ class _SplashGateState extends State<SplashGate> {
     final notif = context.read<NotificationService>();
     final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
 
-    final userId = context.read<AuthProvider>().user?.id;
+    final authProvider = context.read<AuthProvider>();
+    try {
+      await authProvider.initialDeviceCheck;
+    } catch (error) {
+      debugPrint("[MITA_AUTH] initial device validation failed: $error");
+    }
+    final userId = authProvider.user?.id;
     await locator<SettingsProvider>().setUserScope(userId);
 
     _seenOnboarding = appLaunchDS.loadOnboardingSeen();
@@ -74,6 +81,8 @@ class _SplashGateState extends State<SplashGate> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) return const _SplashScreen();
+
+    if (context.watch<AuthProvider>().deviceTransferRequired) return const AuthScreen();
 
     if (!_seenOnboarding) return const NotificationsOnboardingScreen();
 
