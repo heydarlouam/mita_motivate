@@ -345,6 +345,62 @@ class EngagementRepository {
     final itemDaily = Map<String, dynamic>.from(snapshot['item_daily'] as Map? ?? {});
     final daily = Map<String, dynamic>.from(snapshot['daily'] as Map? ?? {});
     final topics = Map<String, dynamic>.from(snapshot['topics'] as Map? ?? {});
+    if ((rawSnapshot == null || rawSnapshot.isEmpty) &&
+        items.isEmpty && itemDaily.isEmpty && daily.isEmpty && topics.isEmpty) {
+      // A replacement phone resumes from the last account-level cloud snapshot.
+      final cloudItems = await _client.from('user_item_engagement_summary')
+          .select().eq('user_id', userId).limit(5000);
+      for (final row in cloudItems as List) {
+        if (row is Map<String, dynamic>) {
+          final key = row['item_key']?.toString();
+          if (key != null && key.isNotEmpty) {
+            final value = Map<String, dynamic>.from(row);
+            value.remove('user_id'); value.remove('updated_at');
+            items[key] = value;
+          }
+        }
+      }
+      final cloudItemDays = await _client.from('user_item_engagement_daily')
+          .select().eq('user_id', userId).limit(10000);
+      for (final row in cloudItemDays as List) {
+        if (row is Map<String, dynamic>) {
+          final key = row['item_key']?.toString();
+          final date = row['activity_date']?.toString();
+          if (key != null && date != null) {
+            final value = Map<String, dynamic>.from(row);
+            value.remove('user_id'); value.remove('updated_at');
+            itemDaily['$key::$date'] = value;
+          }
+        }
+      }
+      final cloudDays = await _client.from('user_engagement_daily_summary')
+          .select().eq('user_id', userId).limit(10000);
+      for (final row in cloudDays as List) {
+        if (row is Map<String, dynamic>) {
+          final date = row['activity_date']?.toString();
+          if (date != null) {
+            final value = Map<String, dynamic>.from(row);
+            value.remove('user_id'); value.remove('updated_at');
+            daily[date] = value;
+          }
+        }
+      }
+      final cloudTopics = await _client.from('user_topic_engagement_daily')
+          .select().eq('user_id', userId).limit(10000);
+      for (final row in cloudTopics as List) {
+        if (row is Map<String, dynamic>) {
+          final id = row['topic_id']?.toString();
+          final type = row['topic_type']?.toString();
+          final date = row['activity_date']?.toString();
+          if (id != null && type != null && date != null) {
+            final value = Map<String, dynamic>.from(row);
+            value.remove('user_id'); value.remove('updated_at');
+            topics['$id::$type::$date'] = value;
+          }
+        }
+      }
+    }
+
     // Strip the retired completion counter from legacy local snapshots before any future upsert.
     for (final shard in [items, itemDaily, daily, topics]) {
       for (final value in shard.values) {
