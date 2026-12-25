@@ -15,7 +15,7 @@ class MitaDatabase extends GeneratedDatabase {
   MitaDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
@@ -31,6 +31,11 @@ class MitaDatabase extends GeneratedDatabase {
         onUpgrade: (_, from, to) async {
           if (from < 1) await _createBaseSchema();
           if (from < 2) await _createSummaryTables();
+          if (from < 3) {
+            await customStatement(
+              "DELETE FROM activity_events WHERE event_type = 'item_completed'",
+            );
+          }
         },
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
