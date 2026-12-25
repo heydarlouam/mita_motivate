@@ -158,29 +158,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
 
-  Future<void> recordContentCompleted(ItemEntity item) async {
-    final contentType = switch (item) {
-      QuoteItemModel _ => 'quote',
-      MusicItemModel _ => 'audio',
-      MantraItemModel _ => 'mantra',
-      _ => 'content',
-    };
-    await locator<EngagementRepository>().record(
-      itemId: item.id,
-      eventType: 'item_completed',
-      source: 'app',
-      metadata: {
-        'item_title': item.title,
-        'category_id': item.categoryId,
-        'subcategory_id': item.subcategoryId,
-        'content_type': contentType,
-        'activity_date': ActivityStats.dateKey(DateTime.now()),
-      },
-    );
-    await _loadLocalActivity();
-    notifyListeners();
-  }
-
   /// Playback progress remains private to this device and is not synced.
   Future<Map<String, dynamic>?> getPlaybackProgress({
     required String legacyContentId,
