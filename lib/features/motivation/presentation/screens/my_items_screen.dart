@@ -162,7 +162,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
     'notification_marked_read' => 'خواندم',
     'notification_opened' => 'از اعلان باز شد',
     'item_opened' => 'داخل برنامه باز شد',
-    'item_completed' => 'محتوا تکمیل شد',
     'item_favorited' => 'به علاقه‌مندی اضافه شد',
     'item_unfavorited' => 'از علاقه‌مندی حذف شد',
     _ => 'تعامل ثبت شد',
@@ -444,7 +443,6 @@ class _ItemInteractionSheet extends StatelessWidget {
       'یادآوری': events.where((e) => e.eventType == 'notification_scheduled').length,
       'علاقه‌مندی': events.where((e) =>
           e.eventType == 'item_favorited' || e.eventType == 'item_unfavorited').length,
-      'تکمیل محتوا': events.where((e) => e.eventType == 'item_completed').length,
     };
     counts.removeWhere((_, count) => count == 0);
     return counts;
