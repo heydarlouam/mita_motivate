@@ -71,7 +71,7 @@ class SettingsLocalDataSource {
     final value = double.tryParse(
       storage.getString(_key(StorageKeys.textScale)) ?? "",
     );
-    return (value ?? 1.0).clamp(0.85, 1.30).toDouble();
+    return (value ?? 0.90).clamp(0.85, 1.30).toDouble();
   }
 
   String loadFontFamily() =>
