@@ -12,7 +12,10 @@ class NotificationsLocalDataSource {
   String _key(String key) => '$_scope::$key';
 
   /// Reminder schedules are isolated per guest/account on this device.
-  Future<void> setScope(String? userId) async {
+  Future<void> setScope(
+    String? userId, {
+    bool migrateGuestData = true,
+  }) async {
     final nextScope = userId == null ? "guest" : "user_${userId}";
     if (nextScope == _scope) return;
     _scope = nextScope;
@@ -37,8 +40,10 @@ class NotificationsLocalDataSource {
       final scopedKey = _key(key);
       if (storage.getString(scopedKey) != null) continue;
 
-      // Carry guest reminder preferences into a first account on this device.
-      final guestValue = storage.getString('guest::$key');
+      // Carry guest preferences only when the guest explicitly changed a
+      // schedule. Auto-created defaults must not overwrite an account backup.
+      final guestValue =
+          migrateGuestData ? storage.getString('guest::$key') : null;
       if (guestValue != null) {
         await storage.setString(scopedKey, guestValue);
         continue;
@@ -75,6 +80,7 @@ class NotificationsLocalDataSource {
     await storage.remove('guest::$_kConfigs');
     await storage.remove('guest::$_kRules');
     await storage.remove('guest::$_kItemTexts');
+    await storage.remove('guest::${StorageKeys.notificationsSyncPending}');
   }
 
   static const _kConfigs = "notif_configs_v1";
