@@ -190,16 +190,24 @@ class CatalogCacheService {
                 'display_order, updated_at, categories!inner(slug), '
                 'subcategories!inner(slug)';
 
-        final rows = await _client
-            .from('content_items')
-            .select(selection)
-            .eq('content_type', contentType)
-            .eq('is_published', true)
-            .eq('categories.slug', categoryId)
-            .eq('subcategories.slug', subcategoryId)
-            .order('display_order');
+        final rows = <dynamic>[];
+        const pageSize = 500;
+        for (var offset = 0;; offset += pageSize) {
+          final page = await _client
+              .from('content_items')
+              .select(selection)
+              .eq('content_type', contentType)
+              .eq('is_published', true)
+              .eq('categories.slug', categoryId)
+              .eq('subcategories.slug', subcategoryId)
+              .order('display_order')
+              .range(offset, offset + pageSize - 1);
+          final pageRows = page as List;
+          rows.addAll(pageRows);
+          if (pageRows.length < pageSize) break;
+        }
 
-        return (rows as List).map((value) {
+        return rows.map((value) {
           final row = Map<String, dynamic>.from(value as Map);
           final categoryRelation = row['categories'];
           final subcategoryRelation = row['subcategories'];
