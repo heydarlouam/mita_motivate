@@ -569,6 +569,7 @@ class CatalogCacheService {
           iconKey: iconKey,
           language: json['language']?.toString() ?? 'fa',
           accessLevel: json['accessLevel']?.toString() ?? 'free',
+          description: description,
         );
     }
   }
