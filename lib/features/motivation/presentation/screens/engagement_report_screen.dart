@@ -10,9 +10,14 @@ import 'package:mita_motivate/features/motivation/presentation/providers/motivat
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 class EngagementReportScreen extends StatefulWidget {
-  const EngagementReportScreen({super.key, this.embedded = false});
+  const EngagementReportScreen({
+    super.key,
+    this.embedded = false,
+    this.homePreview = false,
+  });
 
   final bool embedded;
+  final bool homePreview;
 
   @override
   State<EngagementReportScreen> createState() => _EngagementReportScreenState();
@@ -133,6 +138,47 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     }
     final topCategories = categoryCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     final maxCategory = categoryCounts.values.fold<int>(0, (a, b) => a > b ? a : b);
+
+    if (widget.homePreview) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_error != null)
+              _message(theme, _error!)
+            else ...[
+              _rangeSelector(),
+              const SizedBox(height: 12),
+              _sectionTitle(theme, 'روند فعالیت روزانه'),
+              const SizedBox(height: 8),
+              _buildTrend(theme, recent, now),
+              const SizedBox(height: 14),
+              _sectionTitle(theme, 'سهم و توزیع تعاملات'),
+              const SizedBox(height: 8),
+              _buildDistribution(
+                theme,
+                itemOpened,
+                itemFavorited,
+                itemUnfavorited,
+                notificationScheduled,
+                notificationOpened,
+                notificationDismissed,
+                notificationRead,
+                topCategories,
+                maxCategory,
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     return Directionality(
       textDirection: TextDirection.rtl,
