@@ -9,6 +9,8 @@ import "core/sync/central_sync_service.dart";
 import "core/engagement/engagement_repository.dart";
 import "core/navigation/slow_material_page_route.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
+import "package:shared_preferences/shared_preferences.dart";
+import "package:uuid/uuid.dart";
 import "features/auth/presentation/providers/auth_provider.dart";
 import "features/auth/presentation/screens/password_recovery_screen.dart";
 
@@ -37,7 +39,16 @@ void main() {
       endpoint: "https://api.codeskop.com",
     );
 
+    final preferences = await SharedPreferences.getInstance();
+    const installationKey = 'mita_installation_id_v1';
+    var installationId = preferences.getString(installationKey);
+    if (installationId == null || installationId.length < 16) {
+      installationId = const Uuid().v4();
+      await preferences.setString(installationKey, installationId);
+    }
+
     await Supabase.initialize(
+      headers: {'x-mita-installation-id': installationId},
       url: const String.fromEnvironment(
         "SUPABASE_URL",
         defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
