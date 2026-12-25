@@ -97,6 +97,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       );
       _user = response.user;
       await _claimInstallation(transfer: false);
+      await _handleRevokedPreviousInstallation();
       try {
         await _applyUserChanged(_user?.id);
       } catch (error) {
