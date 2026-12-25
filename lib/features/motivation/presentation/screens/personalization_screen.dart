@@ -287,7 +287,7 @@ class _SyncSettingsCardState extends State<_SyncSettingsCard> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer.withOpacity(0.55),
+                  color: theme.colorScheme.errorContainer.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
