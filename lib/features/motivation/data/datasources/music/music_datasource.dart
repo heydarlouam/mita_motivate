@@ -1,5 +1,6 @@
+import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class MusicDataSource {
   Future<List<MusicItemModel>> getAll();
@@ -11,99 +12,50 @@ abstract class MusicDataSource {
 }
 
 class MusicDataSourceImpl implements MusicDataSource {
-  final SupabaseClient _client = Supabase.instance.client;
-  List<MusicItemModel>? _cache;
+  MusicDataSourceImpl(this._catalog);
 
-  Future<List<MusicItemModel>> _fetch({
-    String? subcategoryId,
-    bool includeAudioAssets = true,
-  }) async {
-    final selection = includeAudioAssets
-        ? 'legacy_key, id, title, body, description, icon_key, '
-            'categories!inner(slug), subcategories!inner(slug), '
-            'audio_assets(bucket_id, object_path, mime_type, duration_seconds)'
-        : 'legacy_key, id, title, body, description, icon_key, '
-            'categories!inner(slug), subcategories!inner(slug)';
-    var query = _client
-        .from('content_items')
-        .select(selection)
-        .eq('content_type', 'audio')
-        .eq('is_published', true)
-        .eq('categories.slug', 'music');
+  final CatalogCacheService _catalog;
 
-    if (subcategoryId != null) {
-      query = query.eq('subcategories.slug', subcategoryId);
-    }
+  List<MusicItemModel> _music(List<ItemEntity> items) =>
+      items.whereType<MusicItemModel>().toList(growable: false);
 
-    final rows = await query.order('display_order');
-    final items = <MusicItemModel>[];
-
-    for (final value in rows as List) {
-      final row = value as Map<String, dynamic>;
-      final category = row['categories'] as Map<String, dynamic>;
-      final subcategory = row['subcategories'] as Map<String, dynamic>;
-
-      final rawAssets = includeAudioAssets ? row['audio_assets'] : null;
-      Map<String, dynamic>? audioAsset;
-      if (rawAssets is List && rawAssets.isNotEmpty) {
-        audioAsset = (rawAssets.first as Map).cast<String, dynamic>();
-      } else if (rawAssets is Map) {
-        audioAsset = rawAssets.cast<String, dynamic>();
+  Future<List<MusicItemModel>> _all() async {
+    final result = <MusicItemModel>[];
+    for (final category in await _catalog.loadCategories()) {
+      if (category.id != 'music') continue;
+      for (final box in await _catalog.loadSubcategories(category.id)) {
+        result.addAll(_music(
+          await _catalog.loadItems(category.id, box.id),
+        ));
       }
-
-      items.add(
-        MusicItemModel(
-          id: (row['legacy_key'] ?? row['id']).toString(),
-          title: row['title']?.toString() ?? '',
-          content: (row['body'] ?? row['description'] ?? '').toString(),
-          categoryId: category['slug'].toString(),
-          subcategoryId: subcategory['slug'].toString(),
-          iconKey: row['icon_key']?.toString(),
-          durationSec: (audioAsset?['duration_seconds'] as num?)?.toInt(),
-          audioBucketId: audioAsset?['bucket_id']?.toString() ??
-              (audioAsset == null ? null : 'private-audio'),
-          audioObjectPath: audioAsset?['object_path']?.toString(),
-        ),
-      );
     }
-
-    return items;
+    return result;
   }
 
   @override
-  Future<List<MusicItemModel>> getAll() async {
-    _cache ??= await _fetch();
-    return _cache!;
-  }
+  Future<List<MusicItemModel>> getAll() => _all();
 
   @override
-  Future<List<MusicItemModel>> getForRecommendations() =>
-      _fetch(includeAudioAssets: false);
+  Future<List<MusicItemModel>> getForRecommendations() => _all();
 
   @override
   Future<MusicItemModel?> getById(String id) async {
-    final all = await getAll();
-    for (final item in all) {
+    for (final item in await _all()) {
       if (item.id == id) return item;
     }
     return null;
   }
 
   @override
-  Future<MusicItemModel?> getByIdForNotification(String id) async {
-    final all = await _fetch(includeAudioAssets: false);
-    for (final item in all) {
-      if (item.id == id) return item;
-    }
-    return null;
+  Future<MusicItemModel?> getByIdForNotification(String id) => getById(id);
+
+  @override
+  Future<List<MusicItemModel>> getBySubcategoryId(String subcategoryId) async {
+    final boxes = await _catalog.loadSubcategories('music');
+    if (!boxes.any((item) => item.id == subcategoryId)) return const [];
+    return _music(await _catalog.loadItems('music', subcategoryId));
   }
 
   @override
-  Future<List<MusicItemModel>> getBySubcategoryId(String subcategoryId) =>
-      _fetch(subcategoryId: subcategoryId);
-
-  @override
-  Future<void> clearCache() async {
-    _cache = null;
-  }
+  Future<void> clearCache() async {}
 }
