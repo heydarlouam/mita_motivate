@@ -64,13 +64,6 @@ class AccountLocalDataCleanupService {
         false) {
       throw StateError('تنظیمات اعلان‌ها هنوز همگام نشده‌اند.');
     }
-    if (_storage.getBool(
-          '${StorageKeys.dailyGoalSyncPending}::user_$userId',
-        ) ??
-        false) {
-      throw StateError('هدف روزانه هنوز همگام نشده است.');
-    }
-
     // Background notification callbacks may still have handed off events
     // through the legacy SharedPreferences queue. Remove only this account's
     // entries; guest events in the same queue must remain untouched.
@@ -129,9 +122,7 @@ class AccountLocalDataCleanupService {
       '$accountScope::notif_onboarding_seen_v1',
       '${StorageKeys.notificationsSyncPending}::$accountScope',
 
-      // Account-local Growth goal and device-only playback progress.
-      '${StorageKeys.dailyGoal}::$accountScope',
-      '${StorageKeys.dailyGoalSyncPending}::$accountScope',
+      // Device-only playback progress.
       '${StorageKeys.playbackCache}::$accountScope',
       'activity_playback_sync_pending_v1::$accountScope',
       'activity_playback_pending_items_v1::$accountScope',
