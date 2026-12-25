@@ -36,6 +36,12 @@ class CatalogCacheService {
   String _itemsScope(String categoryId, String subcategoryId) =>
       'items:$visibilityScope:$categoryId:$subcategoryId';
 
+  Future<bool> subcategoriesNeedRefresh(String categoryId) =>
+      needsRefresh(_subcategoryScope(categoryId));
+
+  Future<bool> itemsNeedRefresh(String categoryId, String subcategoryId) =>
+      needsRefresh(_itemsScope(categoryId, subcategoryId));
+
   Future<bool> needsRefresh(String scopeKey) async {
     final lastFetch =
         await _database.readCatalogLastSuccessfulFetch(scopeKey);
@@ -53,35 +59,34 @@ class CatalogCacheService {
   }
 
   Future<List<CategoryModel>> refreshCategories() async {
-    final rows = await _client
-        .from('categories')
-        .select('slug, title, icon_key, display_order, updated_at')
-        .eq('is_published', true)
-        .order('display_order');
-
-    final entries = (rows as List).map((value) {
-      final row = Map<String, dynamic>.from(value as Map);
-      final slug = row['slug'].toString();
-      final category = CategoryModel(
-        id: slug,
-        title: row['title']?.toString() ?? slug,
-        icon: row['icon_key']?.toString() ?? 'self_improvement',
-        type: categoryTypeFromId(slug),
-        dataFile: '$slug.json',
-      );
-      return _entry(
-        id: slug,
-        order: row['display_order'],
-        updatedAt: row['updated_at'],
-        payload: category.toJson(),
-      );
-    }).toList(growable: false);
-
-    await _database.replaceCatalogCacheScope(
+    final entries = await _refreshScope(
       entityType: 'category',
       scopeKey: _categoryScope,
-      entries: entries,
-      fetchedAt: DateTime.now(),
+      loader: () async {
+        final rows = await _client
+            .from('categories')
+            .select('slug, title, icon_key, display_order, updated_at')
+            .eq('is_published', true)
+            .order('display_order');
+
+        return (rows as List).map((value) {
+          final row = Map<String, dynamic>.from(value as Map);
+          final slug = row['slug'].toString();
+          final category = CategoryModel(
+            id: slug,
+            title: row['title']?.toString() ?? slug,
+            icon: row['icon_key']?.toString() ?? 'self_improvement',
+            type: categoryTypeFromId(slug),
+            dataFile: '$slug.json',
+          );
+          return _entry(
+            id: slug,
+            order: row['display_order'],
+            updatedAt: row['updated_at'],
+            payload: category.toJson(),
+          );
+        }).toList(growable: false);
+      },
     );
     return entries
         .map((entry) => _categoryFromPayload(
