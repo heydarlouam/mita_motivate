@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_timezone
   gtk
   media_kit_libs_linux
+  sentry_flutter
   url_launcher_linux
 )
 
