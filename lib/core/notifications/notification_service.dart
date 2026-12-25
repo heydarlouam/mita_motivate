@@ -715,7 +715,8 @@ class NotificationService {
     } catch (error, stackTrace) {
       // Keep the last known valid timezone; a timezone lookup failure must
       // never prevent the rest of the app from starting.
-      debugPrint('[MITA_REMINDER][TIMEZONE] refresh failed; keeping ${tz.local.name}: $error');
+      MitaErrorReporter.report('notification_timezone_refresh', stackTrace);
+      debugPrint('[MITA_REMINDER][TIMEZONE] refresh failed; keeping ${tz.local.name}');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
@@ -801,6 +802,7 @@ class NotificationService {
           body: txt.body,
         ));
       } catch (error, stackTrace) {
+        MitaErrorReporter.report('notification_item_text_resolution', stackTrace);
         debugPrint(
           '[MITA_REMINDER][SCHEDULER] resolution failed; '
           'this reminder is preserved and other reminders continue. '
@@ -836,6 +838,7 @@ class NotificationService {
         );
       } catch (error, stackTrace) {
         schedulingFailed = true;
+        MitaErrorReporter.report('notification_os_schedule_registration', stackTrace);
         debugPrint(
           '[MITA_REMINDER][SCHEDULER] registration failed; '
           'continuing with other reminders and preserving old alarms. '
