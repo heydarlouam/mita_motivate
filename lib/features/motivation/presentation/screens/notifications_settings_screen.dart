@@ -11,13 +11,15 @@ import "../providers/notifications_provider.dart";
 import "../widgets/permission_status_banner.dart";
 
 class NotificationsSettingsScreen extends StatelessWidget {
-  const NotificationsSettingsScreen({super.key});
+  const NotificationsSettingsScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text("اعلان‌ها")),
+      appBar: embedded ? null : AppBar(title: const Text("اعلان‌ها")),
       body: SafeArea(
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
