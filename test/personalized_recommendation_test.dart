@@ -102,6 +102,27 @@ void main() {
       expect(result!.isDiscovery, isTrue);
     });
 
+    test('rotates through ranked candidates when rotation index changes', () {
+      final first = PersonalizedRecommendationEngine.recommend(
+        items: items,
+        favoriteIds: const {},
+        views: const [],
+        now: now,
+        rotationIndex: 0,
+      );
+      final second = PersonalizedRecommendationEngine.recommend(
+        items: items,
+        favoriteIds: const {},
+        views: const [],
+        now: now,
+        rotationIndex: 1,
+      );
+
+      expect(first, isNotNull);
+      expect(second, isNotNull);
+      expect(second!.item.id, isNot(first!.item.id));
+    });
+
     test('returns null for an empty content library', () {
       final result = PersonalizedRecommendationEngine.recommend(
         items: const [],
