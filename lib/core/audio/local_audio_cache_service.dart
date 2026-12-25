@@ -14,6 +14,33 @@ class LocalAudioCacheService {
   final SupabaseClient _client;
   final Map<String, Future<File>> _inFlight = <String, Future<File>>{};
 
+  Future<String?> getCachedPath({
+    required String bucketId,
+    required String objectPath,
+  }) async {
+    final cacheKey = sha256.convert(utf8.encode('$bucketId/$objectPath')).toString();
+    final extension = _safeExtension(objectPath);
+    final directory = await getApplicationSupportDirectory();
+    final file = File('${directory.path}/audio_cache/$cacheKey.$extension');
+    if (await file.exists() && await file.length() > 0) {
+      return file.path;
+    }
+    return null;
+  }
+
+  /// Starts a persistent download without making playback wait for it.
+  Future<void> prefetchInBackground({
+    required String bucketId,
+    required String objectPath,
+  }) async {
+    try {
+      await getOrDownload(bucketId: bucketId, objectPath: objectPath);
+    } catch (error) {
+      // Playback continues from the streaming URL if the cache download fails.
+      // A later playback attempt can retry the cache.
+    }
+  }
+
   Future<String> getOrDownload({
     required String bucketId,
     required String objectPath,
