@@ -248,7 +248,7 @@ class CatalogCacheService {
             'language': row['language']?.toString() ?? 'fa',
             'description': row['description']?.toString(),
             'accessLevel': 'free',
-            'contentType': row['content_type']?.toString() ?? contentType,
+            'contentType': row['content_type']?.toString() ?? 'quote',
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
             'audioBucketId': audioAsset?['bucket_id']?.toString() ??
