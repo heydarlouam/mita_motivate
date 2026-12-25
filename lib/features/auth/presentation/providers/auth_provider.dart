@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -181,7 +182,8 @@ class AuthProvider extends ChangeNotifier {
       success = true;
     } on AuthException catch (error) {
       errorMessage = _friendlyMessage(error.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('sign_out', stackTrace);
       errorMessage = 'خروج از حساب انجام نشد. اتصال اینترنت را بررسی کنید.';
     } finally {
       isLoading = false;
@@ -210,8 +212,9 @@ class AuthProvider extends ChangeNotifier {
       if (_user?.id == currentUser.id) {
         _profile = profile;
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
       // Auth remains usable if profile loading is temporarily unavailable.
+      MitaErrorReporter.report('profile_load', stackTrace);
       _profile = null;
     } finally {
       isProfileLoading = false;
@@ -230,7 +233,8 @@ class AuthProvider extends ChangeNotifier {
       errorMessage = _friendlyMessage(error.message);
     } on PostgrestException catch (error) {
       errorMessage = _friendlyMessage(error.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('authentication_request', stackTrace);
       errorMessage = 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کنید.';
     } finally {
       isLoading = false;
