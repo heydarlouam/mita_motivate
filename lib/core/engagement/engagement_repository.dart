@@ -289,7 +289,7 @@ class EngagementRepository {
           .from('user_item_engagement_summary')
           .select(
             'item_key,item_title,content_type,category_id,subcategory_id,last_activity_at,'
-            'item_opened_count,item_viewed_count,item_completed_count,item_favorited_count,'
+            'item_opened_count,item_viewed_count,item_favorited_count,'
             'item_unfavorited_count,notification_scheduled_count,notification_opened_count,'
             'notification_dismissed_count,notification_marked_read_count',
           )
@@ -339,7 +339,6 @@ class EngagementRepository {
 
   static const Map<String, String> _counterByEvent = {
     'item_opened': 'item_opened_count',
-    'item_completed': 'item_completed_count',
     'item_favorited': 'item_favorited_count',
     'item_unfavorited': 'item_unfavorited_count',
     'notification_scheduled': 'notification_scheduled_count',
@@ -405,6 +404,12 @@ class EngagementRepository {
     final itemDaily = Map<String, dynamic>.from(snapshot['item_daily'] as Map? ?? {});
     final daily = Map<String, dynamic>.from(snapshot['daily'] as Map? ?? {});
     final topics = Map<String, dynamic>.from(snapshot['topics'] as Map? ?? {});
+    // Strip the retired completion counter from legacy local snapshots before any future upsert.
+    for (final shard in [items, itemDaily, daily, topics]) {
+      for (final value in shard.values) {
+        if (value is Map) value.remove('item_completed_count');
+      }
+    }
     final changedItems = <String>{};
     final changedItemDays = <String>{};
     final changedDays = <String>{};
