@@ -238,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 26),
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(child: _heading("از کجا شروع کنیم؟", "EXPLORE")),
-                Text(categories.length.toString() + " مجموعه", style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                Text("${categories.length} مجموعه", style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
               ]),
               const SizedBox(height: 12),
               if (provider.isLoading && categories.isEmpty)
