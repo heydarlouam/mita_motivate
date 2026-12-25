@@ -18,7 +18,7 @@ class SettingsProvider extends ChangeNotifier {
 
   bool isReady = false;
   AppThemeMode appThemeMode = AppThemeMode.system;
-  double textScale = 1.0;
+  double textScale = 0.90;
   String fontFamily = "vazir";
   double motionSlowdown = 1.0;
   String paletteId = "classic";
