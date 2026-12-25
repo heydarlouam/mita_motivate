@@ -152,7 +152,10 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await locator<AccountLocalDataCleanupService>().clearUserData(userId, force: true);
     } catch (error) {
+      // Keep the local session marker so cleanup is retried on the next resume.
+      // Cloud access is already denied by the server-side installation guard.
       debugPrint('[MITA_AUTH] revoked installation cleanup failed: $error');
+      return;
     }
     try {
       await _client.auth.signOut();
@@ -278,7 +281,10 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       errorMessage = _friendlyMessage(error.message);
     } catch (error, stackTrace) {
       MitaErrorReporter.report('sign_out', stackTrace);
-      errorMessage = 'خروج از حساب انجام نشد. اتصال اینترنت را بررسی کنید.';
+      final message = error.toString();
+      errorMessage = message.contains('همگام‌سازی کامل')
+          ? 'برای خروج عادی ابتدا همگام‌سازی را کامل کن.'
+          : 'خروج از حساب انجام نشد. اتصال اینترنت را بررسی کنید.';
     } finally {
       isLoading = false;
       notifyListeners();
