@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -47,6 +48,14 @@ class _AuthScreenState extends State<AuthScreen> {
             password: _passwordController.text,
           );
 
+    var syncSucceeded = true;
+    if (success && auth.isAuthenticated) {
+      // Login and completed registration are explicit lifecycle events. Run
+      // the existing central sync pipeline without changing its domains.
+      final centralSync = context.read<CentralSyncService>();
+      syncSucceeded = await centralSync.syncNow();
+    }
+
     final registrationNeedsEmailConfirmation = _isRegister &&
         auth.errorMessage?.startsWith('ثبت‌نام انجام شد؛ برای فعال‌سازی حساب') == true;
     if (success || registrationNeedsEmailConfirmation) {
@@ -55,7 +64,17 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (!mounted) return;
     if (success && auth.isAuthenticated) {
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
+      if (!syncSucceeded) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'ورود انجام شد، اما همگام‌سازی کامل نشد. اطلاعات محلی حفظ شده‌اند؛ بعداً از تنظیمات دوباره تلاش کن.',
+            ),
+          ),
+        );
+      }
     } else if (success && _isRegister) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ثبت‌نام انجام شد. اکنون ایمیل خود را بررسی کنید.')),
