@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:mita_motivate/core/storage/mita_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/audio/local_audio_cache_service.dart';
+import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/features/motivation/data/models/category_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
@@ -295,7 +296,6 @@ class CatalogCacheService {
     if (path == null || path.isEmpty) return item;
     try {
       final localPath = await _audioCache.getOrDownload(
-        itemId: item.id,
         bucketId: item.audioBucketId ?? 'private-audio',
         objectPath: path,
       );
