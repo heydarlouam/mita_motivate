@@ -53,6 +53,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
 
     try {
+      await _removeLegacyGrowthPreferences(userId);
       if (userId != null) await _migrateGuestPlayback(userId);
       await _loadLocalActivity();
     } catch (_) {
@@ -212,6 +213,14 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       'last_played_at': playedAt,
     };
     await _storage.setString(_playbackLocalKey(userId), jsonEncode(values));
+  }
+
+  Future<void> _removeLegacyGrowthPreferences(String? userId) async {
+    await _storage.remove('activity_daily_goal_v1::guest');
+    if (userId != null) {
+      await _storage.remove('activity_daily_goal_v1::user_$userId');
+      await _storage.remove('activity_daily_goal_sync_pending_v1::user_$userId');
+    }
   }
 
   Future<void> _migrateGuestPlayback(String userId) async {
