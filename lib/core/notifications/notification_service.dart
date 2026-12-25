@@ -36,11 +36,16 @@ void notificationBackgroundActionHandler(NotificationResponse response) async {
   // Await the local write before this background callback completes.
   // Do not fire-and-forget: Android may stop the background isolate.
   if (eventType != null) {
-    await EngagementRepository.recordBackgroundNotificationAction(
-      payload: response.payload,
-      eventType: eventType,
-      notificationId: response.id,
-    );
+    try {
+      await EngagementRepository.recordBackgroundNotificationAction(
+        payload: response.payload,
+        eventType: eventType,
+        notificationId: response.id,
+      );
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('notification_background_action_record', stackTrace);
+      debugPrint('[MITA_REMINDER][BACKGROUND] action record failed');
+    }
     debugPrint(
       '[MITA_REMINDER][BACKGROUND] event handler completed; '
       'actionId=${response.actionId}, eventType=$eventType',
@@ -109,6 +114,17 @@ class NotificationService {
     if (handler != null && _pendingNowPlayingAction) {
       _pendingNowPlayingAction = false;
       unawaited(handler());
+    }
+  }
+
+  Future<void> _handleNotificationResponseSafely(
+    NotificationResponse response,
+  ) async {
+    try {
+      await _handleNotificationResponse(response);
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('notification_response_handler', stackTrace);
+      debugPrint('[MITA_REMINDER][RESPONSE] notification action handler failed');
     }
   }
 
@@ -294,8 +310,9 @@ class NotificationService {
           if (eventType == 'notification_dismissed') 'action': 'dismiss_button',
         },
       );
-    } catch (error) {
-      debugPrint('[MITA_ENGAGEMENT][NOTIFICATION] event record failed: $error');
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('notification_engagement_event_record', stackTrace);
+      debugPrint('[MITA_ENGAGEMENT][NOTIFICATION] event record failed');
     }
   }
 
@@ -432,7 +449,7 @@ class NotificationService {
     // );
     await _plugin.initialize(
       settings: initSettings,
-      onDidReceiveNotificationResponse: _handleNotificationResponse,
+      onDidReceiveNotificationResponse: _handleNotificationResponseSafely,
       onDidReceiveBackgroundNotificationResponse:
           notificationBackgroundActionHandler,
     );
@@ -466,7 +483,7 @@ class NotificationService {
     // (actionId == null) must never open the content.
     if (launchDetails?.didNotificationLaunchApp == true &&
         launchResponse?.actionId == 'open_item') {
-      await _handleNotificationResponse(launchResponse!);
+      await _handleNotificationResponseSafely(launchResponse!);
     }
   }
 
