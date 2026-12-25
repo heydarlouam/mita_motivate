@@ -13,19 +13,15 @@ import 'package:mita_motivate/features/motivation/data/datasources/music/music_d
 import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/category/category_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/subcategory/subcategory_repository.dart';
 
 import '../../data/models/category_model.dart';
 import '../../data/models/subcategory_model.dart';
 import '../../data/models/item_entity.dart';
 
 class MotivationProvider extends ChangeNotifier {
-  late final CategoryRepository _categoryRepo;
-  late final SubcategoryRepository _subcategoryRepo;
   late final QuoteRepository _quoteRepo;
   late final MusicRepository _musicRepo;
   late final MantraRepository _mantraRepo;
@@ -48,12 +44,6 @@ class MotivationProvider extends ChangeNotifier {
 
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
-  final Map<String, List<SubcategoryModel>> _subcategoryCache = {};
-  final Map<String, List<ItemEntity>> _itemsBySubcategoryCache = {};
-
-  String _itemsCacheKey(String categoryId, String subcategoryId) =>
-      '$categoryId::$subcategoryId';
-
   /// Read-only snapshot used by the home screen for its daily featured item.
   List<ItemEntity> get cachedItems => List<ItemEntity>.unmodifiable(_itemCache.values);
 
@@ -61,8 +51,6 @@ class MotivationProvider extends ChangeNotifier {
   String? _lastUserId;
 
   MotivationProvider() {
-    _categoryRepo = locator.get<CategoryRepository>();
-    _subcategoryRepo = locator.get<SubcategoryRepository>();
     _quoteRepo = locator.get<QuoteRepository>();
     _musicRepo = locator.get<MusicRepository>();
     _mantraRepo = locator.get<MantraRepository>();
@@ -87,8 +75,6 @@ class MotivationProvider extends ChangeNotifier {
     categories = [];
     subcategories = [];
     items = [];
-    _subcategoryCache.clear();
-    _itemsBySubcategoryCache.clear();
     selectedItem = null;
     notifyListeners();
 
