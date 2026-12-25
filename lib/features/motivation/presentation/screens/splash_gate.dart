@@ -77,7 +77,9 @@ class _SplashGateState extends State<SplashGate> {
 
     if (!_seenOnboarding) return const NotificationsOnboardingScreen();
 
-    return const HomeScreen();}
+    return const HomeScreen();
+  }
+}
 
 class _SplashScreen extends StatelessWidget {
   const _SplashScreen();
