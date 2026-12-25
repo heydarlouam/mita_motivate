@@ -240,6 +240,10 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     }
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final visibleSubcategories = p.subcategories
+        .where((sub) => sub.isPublished)
+        .toList()
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 28),
@@ -317,12 +321,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         Text("موضوعی رو انتخاب کن تا محتواهای مرتبط رو ببینی.",
             style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 14),
-        ...List.generate(
-          p.subcategories.where((sub) => sub.isPublished).toList()
-            ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)),
-          (index) {
-          final sub = (p.subcategories.where((item) => item.isPublished).toList()
-            ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)))[index];
+        ...List.generate(visibleSubcategories.length, (index) {
+          final sub = visibleSubcategories[index];
           final fallbackDetails = _subcategoryDetails(sub.id);
           final catalogDescription = sub.description?.trim();
           final description = catalogDescription != null && catalogDescription.isNotEmpty
