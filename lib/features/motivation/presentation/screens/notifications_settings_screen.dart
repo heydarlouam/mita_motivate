@@ -234,37 +234,48 @@ class _ConfigTile extends StatelessWidget {
                 ),
               ],
             ),
-                const Divider(height: 22),
-                Row(
-                    children: [
-                      Icon(Icons.tune_rounded, color: cs.primary, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          "آیتم‌های این اعلان",
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
+                ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      NeumorphicCard(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.tune_rounded, color: cs.primary, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "آیتم‌های این اعلان",
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w900,
                       ),
-                      Text(
-                        "$activeItemCount فعال",
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  NeumorphicIconActionButton(
-                    outlined: true,
-                    icon: const Icon(Icons.list_alt_rounded),
-                    label: const Text("انتخاب و مدیریت آیتم‌ها"),
-                    onPressed: () => _showNotificationItems(context, config),
+                  Text(
+                    "$activeItemCount فعال",
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
-  ),
+              ),
+              const SizedBox(height: 8),
+              NeumorphicIconActionButton(
+                outlined: true,
+                icon: const Icon(Icons.list_alt_rounded),
+                label: const Text("انتخاب و مدیریت آیتم‌ها"),
+                onPressed: () => _showNotificationItems(context, config),
+              ),
+            ],
+          ),
         ),
       ),
     );
