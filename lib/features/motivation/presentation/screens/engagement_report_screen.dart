@@ -215,7 +215,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                 _buildDistribution(theme, itemOpened, itemFavorited, itemUnfavorited, notificationScheduled, notificationOpened, notificationDismissed, notificationRead, topCategories, maxCategory),
                 const SizedBox(height: 14),
                 Text(
-                  'بازه گزارش: ' + _days.toString() + ' روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود.',
+                  'بازه گزارش: $_days روز اخیر. بستن اعلان به‌عنوان نپسندیدن محتوا تفسیر نمی‌شود.',
                   style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.6),
                 ),
               ],
@@ -309,7 +309,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
       children: [
         _sectionTitle(theme, 'روند فعالیت روزانه'),
         const SizedBox(height: 5),
-        Text('روند تعاملات در بازه‌های ' + bucketDays.toString() + ' روزه؛ بستن اعلان جدا از فعالیت مثبت نگه داشته شده است.',
+        Text('روند تعاملات در بازه‌های $bucketDays روزه؛ بستن اعلان جدا از فعالیت مثبت نگه داشته شده است.',
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5)),
         const SizedBox(height: 16),
         SizedBox(
@@ -430,7 +430,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   Widget _rangeSelector() => Wrap(
     spacing: 8,
     children: [7, 30, 90].map((days) => ChoiceChip(
-      label: Text(days.toString() + ' روز'),
+      label: Text('$days روز'),
       selected: _days == days,
       onSelected: (_) {
         if (_days == days) return;
