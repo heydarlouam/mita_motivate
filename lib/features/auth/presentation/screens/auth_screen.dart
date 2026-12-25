@@ -46,6 +46,12 @@ class _AuthScreenState extends State<AuthScreen> {
             password: _passwordController.text,
           );
 
+    final registrationNeedsEmailConfirmation = _isRegister &&
+        auth.errorMessage?.startsWith('ثبت‌نام انجام شد؛ برای فعال‌سازی حساب') == true;
+    if (success || registrationNeedsEmailConfirmation) {
+      TextInput.finishAutofillContext(shouldSave: true);
+    }
+
     if (!mounted) return;
     if (success && auth.isAuthenticated) {
       Navigator.of(context).pop();
@@ -92,9 +98,10 @@ class _AuthScreenState extends State<AuthScreen> {
               padding: const EdgeInsets.all(24),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
-                child: Form(
-                  key: _formKey,
-                  child: AdaptiveNeumorphicPanel(
+                child: AutofillGroup(
+                  child: Form(
+                    key: _formKey,
+                    child: AdaptiveNeumorphicPanel(
                     padding: const EdgeInsets.all(24),
                     radius: 26,
                     depth: 8,
@@ -135,7 +142,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       NeumorphicInputSurface(child: TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
+                        autofillHints: const [AutofillHints.username, AutofillHints.email],
                         textInputAction: TextInputAction.next,
                         decoration: const InputDecoration(
                           labelText: 'ایمیل',
@@ -180,6 +187,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         NeumorphicInputSurface(child: TextFormField(
                           controller: _confirmController,
                           obscureText: _obscureConfirm,
+                          autofillHints: const [AutofillHints.newPassword],
                           textInputAction: TextInputAction.done,
                           decoration: InputDecoration(
                             labelText: 'تکرار رمز عبور',
@@ -240,6 +248,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ),
                     ],
+                    ),
                     ),
                   ),
                 ),
