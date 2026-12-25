@@ -89,7 +89,8 @@ class EngagementRepository {
     String? notificationId,
     Map<String, dynamic> metadata = const <String, dynamic>{},
   }) async {
-    if (itemId.isEmpty || ownerScope.isEmpty || eventType.isEmpty) return;
+    if (itemId.isEmpty || ownerScope.isEmpty || eventType.isEmpty ||
+        eventType == 'item_completed') return;
     try {
       final event = EngagementEvent(
         id: _uuid.v4(),
@@ -731,7 +732,9 @@ class EngagementRepository {
     final raw = _storage.getString(StorageKeys.engagementEvents);
     if (raw == null || raw.isEmpty) return;
 
-    final legacyEvents = EngagementEvent.decodeList(raw);
+    final legacyEvents = EngagementEvent.decodeList(raw)
+        .where((event) => event.eventType != 'item_completed')
+        .toList(growable: false);
     await _database.upsertActivityEvents(
       legacyEvents.map((event) => event.toMap()),
     );
@@ -755,7 +758,7 @@ class EngagementRepository {
     required String eventType,
     required int? notificationId,
   }) async {
-    if (payload == null || payload.isEmpty) return;
+    if (payload == null || payload.isEmpty || eventType == 'item_completed') return;
     try {
       final decoded = jsonDecode(payload);
       if (decoded is! Map) return;
