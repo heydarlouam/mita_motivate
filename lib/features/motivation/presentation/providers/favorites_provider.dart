@@ -264,7 +264,7 @@ class FavoritesProvider extends ChangeNotifier {
             eventType: 'item_unfavorited',
             source: 'app',
             metadata: {
-              if (itemTitle != null) 'item_title': itemTitle,
+              'item_title': ?itemTitle,
             },
           );
         }
@@ -284,7 +284,7 @@ class FavoritesProvider extends ChangeNotifier {
           eventType: 'item_unfavorited',
           source: 'app',
           metadata: {
-            if (itemTitle != null) 'item_title': itemTitle,
+            'item_title': ?itemTitle,
           },
         );
       }
