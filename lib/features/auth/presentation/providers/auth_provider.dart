@@ -203,7 +203,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final profile = await _client
           .from('profiles')
-          .select('id, display_name, locale, created_at')
+          .select('id, display_name, created_at')
           .eq('id', currentUser.id)
           .maybeSingle();
       // Ignore a late response from a previous session after account switching.
