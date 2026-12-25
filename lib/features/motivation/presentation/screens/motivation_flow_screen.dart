@@ -68,6 +68,10 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   bool _isLoadingStep = true;
 
   String get _categoryDescription {
+    final catalogDescription = widget.category.description?.trim();
+    if (catalogDescription != null && catalogDescription.isNotEmpty) {
+      return catalogDescription;
+    }
     switch (widget.category.id) {
       case "mantra":
         return "با تکرار جمله‌های کوتاه و مثبت، روزت رو با تمرکز و آرامش بیشتری شروع کن.";
@@ -313,9 +317,17 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         Text("موضوعی رو انتخاب کن تا محتواهای مرتبط رو ببینی.",
             style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 14),
-        ...List.generate(p.subcategories.length, (index) {
-          final sub = p.subcategories[index];
-          final details = _subcategoryDetails(sub.id);
+        ...List.generate(
+          p.subcategories.where((sub) => sub.isPublished).toList()
+            ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)),
+          (index) {
+          final sub = (p.subcategories.where((item) => item.isPublished).toList()
+            ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder)))[index];
+          final fallbackDetails = _subcategoryDetails(sub.id);
+          final catalogDescription = sub.description?.trim();
+          final description = catalogDescription != null && catalogDescription.isNotEmpty
+              ? catalogDescription
+              : fallbackDetails.$1;
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: MotionEntrance(
@@ -325,8 +337,11 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
               offset: Offset(index.isEven ? -0.12 : 0.12, 0.015),
               child: _SubcategoryTile(
                 title: sub.title,
-                description: details.$1,
-                icon: _catalogIconData(sub.iconKey, details.$2),
+                description: description,
+                icon: _catalogIconData(sub.iconKey, fallbackDetails.$2),
+                accessLabel: sub.isPaid ? "ویژه" : "رایگان",
+                priceLabel: sub.priceDisplay,
+                isPaid: sub.isPaid,
                 onTap: () => _loadItems(sub),
               ),
             ),
@@ -539,12 +554,18 @@ class _SubcategoryTile extends StatelessWidget {
   final String title;
   final String description;
   final IconData icon;
+  final String accessLabel;
+  final String? priceLabel;
+  final bool isPaid;
   final VoidCallback onTap;
 
   const _SubcategoryTile({
     required this.title,
     required this.description,
     required this.icon,
+    required this.accessLabel,
+    required this.priceLabel,
+    required this.isPaid,
     required this.onTap,
   });
 
@@ -573,6 +594,35 @@ class _SubcategoryTile extends StatelessWidget {
               const SizedBox(height: 5),
               Text(description, maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(height: 1.45, color: cs.onSurfaceVariant)),
+              const SizedBox(height: 7),
+              Wrap(
+                spacing: 7,
+                runSpacing: 5,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (isPaid ? cs.tertiary : cs.primary).withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      accessLabel,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isPaid ? cs.tertiary : cs.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (priceLabel?.trim().isNotEmpty == true)
+                    Text(
+                      priceLabel!,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: cs.onSurfaceVariant,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
