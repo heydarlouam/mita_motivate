@@ -36,7 +36,12 @@ class LocalAudioCacheService {
   }) async {
     try {
       await getOrDownload(bucketId: bucketId, objectPath: objectPath);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint(
+        '[MITA_AUDIO][CACHE] background download failed; '
+        'bucket=$bucketId; object=$objectPath; error=$error',
+      );
+      debugPrintStack(stackTrace: stackTrace);
       // Playback continues from the streaming URL if the cache download fails.
       // A later playback attempt can retry the cache.
     }
