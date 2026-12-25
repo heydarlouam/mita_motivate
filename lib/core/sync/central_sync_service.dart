@@ -32,7 +32,7 @@ class CentralSyncService extends ChangeNotifier {
   SyncTask? _favoritesSync;
   GrowthSyncTask? _growthSync;
 
-  Future<void>? _inFlight;
+  Future<bool>? _inFlight;
   Future<void>? _notificationsInFlight;
   Future<void>? _favoritesInFlight;
   bool isSyncing = false;
