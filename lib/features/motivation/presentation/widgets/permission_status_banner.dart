@@ -51,6 +51,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
 
   Future<void> _refresh() async {
     final service = context.read<NotificationService>();
+    try {
     final values = await Future.wait([
       service.isPermissionGranted(),
       if (_showAndroidPermissions) service.canScheduleExactAlarms(),
@@ -209,6 +210,9 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       _exactAlarmGranted = _showAndroidPermissions ? values[1] : true;
       _batteryExempt = _showAndroidPermissions ? values[2] : true;
     });
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('permission_status_refresh', stackTrace);
+    }
   }
 
   Future<void> _enableNotifications() async {
@@ -229,6 +233,8 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       if (granted && mounted) {
         await context.read<NotificationsProvider>().reschedule();
       }
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('permission_enable_notifications', stackTrace);
     } finally {
       if (mounted) {
         setState(() => _workingNotifications = false);
@@ -245,6 +251,8 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
       // Android opens Settings and returns before the user makes a choice.
       // didChangeAppLifecycleState refreshes the authoritative OS status.
       await _refresh();
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('permission_enable_exact_alarm', stackTrace);
     } finally {
       if (mounted) {
         setState(() => _workingExactAlarm = false);
@@ -258,6 +266,8 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
     setState(() => _workingBattery = true);
     try {
       await context.read<NotificationService>().requestBatteryOptimizationExemption();
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('permission_enable_battery_optimization', stackTrace);
     } finally {
       if (mounted) {
         setState(() => _workingBattery = false);
