@@ -7,7 +7,6 @@ import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 typedef SyncTask = Future<void> Function();
-typedef GrowthSyncTask = Future<void> Function();
 
 /// One orchestration point for all cross-device synchronization.
 ///
@@ -30,7 +29,6 @@ class CentralSyncService extends ChangeNotifier {
 
   SyncTask? _notificationsSync;
   SyncTask? _favoritesSync;
-  GrowthSyncTask? _growthSync;
 
   Future<bool>? _inFlight;
   Future<void>? _notificationsInFlight;
@@ -46,10 +44,6 @@ class CentralSyncService extends ChangeNotifier {
 
   void registerFavoritesSync(SyncTask task) {
     _favoritesSync = task;
-  }
-
-  void registerGrowthSync(GrowthSyncTask task) {
-    _growthSync = task;
   }
 
   Future<void> refreshStatus() async {
@@ -190,14 +184,10 @@ class CentralSyncService extends ChangeNotifier {
 
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=${userId != null}; domains=notifications,favorites,growth+footprint');
+      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=${userId != null}; domains=notifications,favorites,footprint');
       await runTask('NOTIFICATIONS', _syncNotificationsOnly);
       await runTask('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true));
-      if (_growthSync != null) {
-        await runTask('GROWTH', _growthSync);
-      } else {
-        await runTask('GROWTH_AND_FOOTPRINT', _engagementRepository.syncPendingForCurrentUser);
-      }
+      await runTask('FOOTPRINT', _engagementRepository.syncPendingForCurrentUser);
 
       if (failed) {
         lastError = 'همگام‌سازی ناموفق بود: ${failureDetails.join(' | ')}';
@@ -247,9 +237,6 @@ class CentralSyncService extends ChangeNotifier {
 
       if (userId != null) {
         if (_storage.getBool('${StorageKeys.notificationsSyncPending}::user_$userId') ?? false) {
-          count++;
-        }
-        if (_storage.getBool('${StorageKeys.dailyGoalSyncPending}::user_$userId') ?? false) {
           count++;
         }
         final favoriteRaw = _storage.getString('favorites_pending_ops_v1::user_$userId');
