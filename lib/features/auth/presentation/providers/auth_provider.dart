@@ -29,7 +29,7 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     });
     unawaited(_loadProfile());
-    if (_user != null) unawaited(_claimInstallation(transfer: false));
+    initialDeviceCheck = _user != null ? _claimInstallation(transfer: false) : Future<void>.value();
   }
 
   final VoidCallback onPasswordRecovery;
@@ -45,6 +45,7 @@ class AuthProvider extends ChangeNotifier {
   bool isLoading = false;
   bool isProfileLoading = false;
   bool deviceTransferRequired = false;
+  late final Future<void> initialDeviceCheck;
   String? errorMessage;
 
   User? get user => _user;
