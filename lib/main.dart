@@ -1,6 +1,12 @@
 
 
+import "dart:async";
+import "dart:ui";
+
+import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
+import "package:firebase_core/firebase_core.dart";
+import "package:firebase_crashlytics/firebase_crashlytics.dart";
 import "core/theme/neumorphic_theme_data.dart";
 import "core/sync/central_sync_service.dart";
 import "core/engagement/engagement_repository.dart";
@@ -25,20 +31,80 @@ import 'core/services/service_locator.dart';
 import 'core/notifications/notification_service.dart';
 
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Supabase.initialize(
-    url: const String.fromEnvironment(
-      "SUPABASE_URL",
-      defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
-    ),
-    publishableKey: const String.fromEnvironment(
-      "SUPABASE_PUBLISHABLE_KEY",
-      defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
-    ),
-  );
-  await setupLocator();
-  runApp(const MyApp());
+bool _crashlyticsReady = false;
+
+void main() {
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+
+    await _initializeCrashlytics();
+
+    FlutterError.onError = (details) {
+      FlutterError.presentError(details);
+      if (_crashlyticsReady) {
+        unawaited(
+          FirebaseCrashlytics.instance.recordFlutterFatalError(details),
+        );
+      }
+    };
+
+    PlatformDispatcher.instance.onError = (error, stack) {
+      if (_crashlyticsReady) {
+        unawaited(
+          FirebaseCrashlytics.instance.recordError(
+            error,
+            stack,
+            fatal: true,
+            reason: "Uncaught asynchronous/platform error",
+          ),
+        );
+      } else {
+        debugPrint("Uncaught platform error: $error\\n$stack");
+      }
+      return true;
+    };
+
+    await Supabase.initialize(
+      url: const String.fromEnvironment(
+        "SUPABASE_URL",
+        defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
+      ),
+      publishableKey: const String.fromEnvironment(
+        "SUPABASE_PUBLISHABLE_KEY",
+        defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
+      ),
+    );
+    await setupLocator();
+    runApp(const MyApp());
+  }, (error, stack) {
+    if (_crashlyticsReady) {
+      unawaited(
+        FirebaseCrashlytics.instance.recordError(
+          error,
+          stack,
+          fatal: true,
+          reason: "Uncaught startup error",
+        ),
+      );
+    } else {
+      debugPrint("Uncaught startup error: $error\\n$stack");
+    }
+  });
+}
+
+Future<void> _initializeCrashlytics() async {
+  // This Firebase project currently has an Android app registered only.
+  // Other Flutter targets continue to run without Firebase initialization.
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+  try {
+    await Firebase.initializeApp();
+    _crashlyticsReady = true;
+    debugPrint("[MITA_CRASHLYTICS] initialized");
+  } catch (error, stack) {
+    _crashlyticsReady = false;
+    debugPrint("[MITA_CRASHLYTICS] initialization failed: $error\\n$stack");
+  }
 }
 
 class MyApp extends StatelessWidget {
