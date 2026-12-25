@@ -53,7 +53,12 @@ class _AuthScreenState extends State<AuthScreen> {
       // Login and completed registration are explicit lifecycle events. Run
       // the existing central sync pipeline without changing its domains.
       final centralSync = context.read<CentralSyncService>();
-      syncSucceeded = await centralSync.syncNow();
+      try {
+        syncSucceeded = await centralSync.syncNow();
+      } catch (_) {
+        // Authentication remains successful if the post-login sync cannot run.
+        syncSucceeded = false;
+      }
     }
 
     final registrationNeedsEmailConfirmation = _isRegister &&
