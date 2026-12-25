@@ -200,9 +200,13 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     var mantra = 0;
 
     for (final it in all) {
-      if (it is QuoteItemModel) quotes++;
-      else if (it is MusicItemModel) music++;
-      else if (it is MantraItemModel) mantra++;
+      if (it is QuoteItemModel) {
+        quotes++;
+      } else if (it is MusicItemModel) {
+        music++;
+      } else if (it is MantraItemModel) {
+        mantra++;
+      }
     }
 
     return _Counts(
