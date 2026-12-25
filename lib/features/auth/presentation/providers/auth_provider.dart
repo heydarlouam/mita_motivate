@@ -55,7 +55,9 @@ class AuthProvider extends ChangeNotifier {
     _lastQueuedUserId = userId;
     final next = _userChangeQueue
         .catchError((_) {})
-        .then((_) async => onUserChanged?.call(userId));
+        .then((_) async {
+          await onUserChanged?.call(userId);
+        });
     _userChangeQueue = next;
     return next;
   }
