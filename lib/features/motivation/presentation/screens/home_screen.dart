@@ -14,7 +14,8 @@ import "package:mita_motivate/features/motivation/presentation/providers/user_ac
 import "package:mita_motivate/features/motivation/data/models/personalized_recommendation.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/footprint_screen.dart";
-import "package:mita_motivate/features/motivation/presentation/screens/notifications_settings_screen.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/engagement_report_screen.dart";
+
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/motion_entrance.dart";
@@ -220,24 +221,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _HomeQuickAction(
-                        icon: Icons.notifications_active_outlined,
-                        label: "اعلان‌ها",
+                        icon: Icons.route_rounded,
+                        label: "رد پای تو در میتا",
                         onTap: () => Navigator.push(
                           context,
-                          SlowMaterialPageRoute(builder: (_) => const NotificationsSettingsScreen()),
+                          SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
                         ),
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                _HomeQuickAction(
-                  icon: Icons.route_rounded,
-                  label: "رد پای تو در میتا",
-                  onTap: () => Navigator.push(
-                    context,
-                    SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
-                  ),
                 ),
                 const SizedBox(height: 10),
               if (recommendation != null) ...[
@@ -278,6 +270,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 )),
+              const SizedBox(height: 20),
+              _heading("روند فعالیت و تعاملات تو", "YOUR ACTIVITY"),
+              const SizedBox(height: 10),
+              const EngagementReportScreen(
+                embedded: true,
+                homePreview: true,
+              ),
               const SizedBox(height: 12),
               ],
             ),
