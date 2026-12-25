@@ -311,9 +311,8 @@ class MotivationProvider extends ChangeNotifier {
       item ??= await _musicRepo.getMusicById(itemId);
       item ??= await _mantraRepo.getMantraById(itemId);
 
-      if (item is MusicItemModel) {
-        item = await _catalogCache.resolveAudioSource(item);
-      }
+      // Render the cached item before resolving a temporary audio URL.
+      // AudioPlayerSection resolves its stream lazily when the player opens.
       selectedItem = item;
       if (item != null) _cacheItem(item);
     });
