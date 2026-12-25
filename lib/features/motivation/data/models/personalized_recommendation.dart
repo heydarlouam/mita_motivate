@@ -34,6 +34,7 @@ class PersonalizedRecommendationEngine {
     required List<Map<String, dynamic>> views,
     required DateTime now,
     String? userId,
+    int rotationIndex = 0,
   }) {
     if (items.isEmpty) return null;
 
@@ -137,7 +138,12 @@ class PersonalizedRecommendationEngine {
       });
     }
 
-    return DailyRecommendation(item: candidates.first, isDiscovery: discovery);
+    final safeRotationIndex = rotationIndex < 0 ? 0 : rotationIndex;
+    final selectedIndex = safeRotationIndex % candidates.length;
+    return DailyRecommendation(
+      item: candidates[selectedIndex],
+      isDiscovery: discovery,
+    );
   }
 
   static double _preferenceScore(
