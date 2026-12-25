@@ -13,14 +13,13 @@ void main() {
     test('fills every required aggregate counter when an old snapshot omits it', () {
       final normalized = EngagementCounterPayload.normalize({
         'item_opened_count': 3,
-        'item_completed_count': null,
         'item_favorited_count': '2',
         'custom_metadata': 'kept',
       });
 
       expect(normalized['item_opened_count'], 3);
+      expect(normalized.containsKey('item_completed_count'), isFalse);
       expect(normalized['item_viewed_count'], 0);
-      expect(normalized['item_completed_count'], 0);
       expect(normalized['item_favorited_count'], 2);
       expect(normalized['item_unfavorited_count'], 0);
       expect(normalized['notification_scheduled_count'], 0);
