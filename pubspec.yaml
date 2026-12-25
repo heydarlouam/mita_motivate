@@ -21,6 +21,7 @@ dependencies:
   get_it: ^9.2.1
   supabase_flutter: ^2.10.3
   shamsi_date: ^1.1.1
+  crypto: ^3.0.8
   path_provider: ^2.1.6
   media_kit: ^1.2.6
   media_kit_libs_audio: ^1.0.7
