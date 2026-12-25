@@ -198,8 +198,8 @@ class MotivationProvider extends ChangeNotifier {
   }
 
   Future<void> loadSubcategories(String categoryId) async {
-    final scopeHasData = subcategories.isNotEmpty;
-    isLoading = !scopeHasData;
+    subcategories = [];
+    isLoading = true;
     error = null;
     notifyListeners();
 
@@ -209,7 +209,7 @@ class MotivationProvider extends ChangeNotifier {
       subcategories = cached;
       notifyListeners();
 
-      final shouldRefresh = cached.isEmpty ||
+      final shouldRefresh =
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
       if (shouldRefresh) {
         try {
@@ -236,8 +236,8 @@ class MotivationProvider extends ChangeNotifier {
   }
 
   Future<void> loadItems(String categoryId, String subcategoryId) async {
-    final cachedVisible = items.isNotEmpty;
-    isLoading = !cachedVisible;
+    items = [];
+    isLoading = true;
     error = null;
     notifyListeners();
 
@@ -250,7 +250,7 @@ class MotivationProvider extends ChangeNotifier {
       }
       notifyListeners();
 
-      final shouldRefresh = cached.isEmpty ||
+      final shouldRefresh =
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
       if (shouldRefresh) {
         try {
