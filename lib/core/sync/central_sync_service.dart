@@ -202,7 +202,9 @@ class CentralSyncService extends ChangeNotifier {
       );
       final claimPayload = claim is Map ? Map<String, dynamic>.from(claim) : <String, dynamic>{};
       if (claimPayload['status'] != 'active') {
-        throw StateError('این حساب روی دستگاه دیگری فعال است؛ ابتدا انتقال حساب را انجام دهید.');
+        lastError = 'این حساب روی دستگاه دیگری فعال است؛ ابتدا انتقال حساب را انجام دهید.';
+        notifyListeners();
+        return false;
       }
       debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=true; domains=notifications,favorites,footprint');
       await runTask('NOTIFICATIONS', _syncNotificationsOnly);
