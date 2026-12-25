@@ -548,7 +548,10 @@ String _weekdayFaShort(int wd1to7) {
 Future<bool> _ensureNotifPermission(BuildContext context) async {
   final notif = context.read<NotificationService>();
 
-  if (!await notif.isPermissionGranted()) {
+  final permissionGranted = await notif.isPermissionGranted();
+  if (!context.mounted) return false;
+
+  if (!permissionGranted) {
     final continueToPermissions = await showModalBottomSheet<bool>(
       context: context,
       useSafeArea: true,
