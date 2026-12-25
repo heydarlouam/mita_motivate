@@ -54,31 +54,20 @@ class _SplashGateState extends State<SplashGate> {
     _seenOnboarding = appLaunchDS.loadOnboardingSeen();
     print('📱 Onboarding seen: $_seenOnboarding');
 
-    if (mounted) setState(() => _ready = true);
-
     await notif.ensureInitialized();
 
-    // Keep navigation lazy, but warm the separate lightweight recommendation
-    // catalog in the background so the home feature works on a cold launch.
     final motivationProvider = locator<MotivationProvider>();
-    // Recommendation data is warmed without blocking the first screen. Once it
-    // is available locally, retry OS scheduling so legacy reminder rules can
-    // resolve their text without a cloud fallback.
-    final recommendationLoad = motivationProvider.loadRecommendationItems();
-    unawaited(recommendationLoad.then((_) async {
-      if (!mounted || !await notif.isPermissionGranted()) return;
-      debugPrint('[MITA_REMINDER][BOOT] retrying local schedule after catalog cache warmup');
-      try {
-        await locator<NotificationsProvider>().reschedule();
-      } catch (error, stackTrace) {
-        debugPrint('[MITA_REMINDER][BOOT] local reschedule retry failed: $error');
-        debugPrintStack(stackTrace: stackTrace);
-      }
-    }));
-
-    print('📦 Loading categories...');
+    // Splash reads the persistent category cache first. Only a cold/empty
+    // cache is allowed to wait for the initial public catalog request.
+    print('📦 Loading categories from local cache...');
     await motivationProvider.loadCategories();
-    print('📦 Categories loaded: ${motivationProvider.categories.length}');
+    print('📦 Categories ready: ${motivationProvider.categories.length}');
+
+    // Recommendation candidates are loaded only from content already cached
+    // on this device; splash must not download every content item.
+    await motivationProvider.loadRecommendationItems();
+
+    if (mounted) setState(() => _ready = true);
 
     // Only schedule reminders when the OS currently allows notifications.
     if (await notif.isPermissionGranted()) {
