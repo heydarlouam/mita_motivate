@@ -15,7 +15,7 @@ class MitaDatabase extends GeneratedDatabase {
   MitaDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
@@ -30,11 +30,14 @@ class MitaDatabase extends GeneratedDatabase {
         onCreate: (_) async => _createSchema(),
         onUpgrade: (_, from, to) async {
           if (from < 1) await _createBaseSchema();
-          if (from < 2) await _createSummaryTables();
           if (from < 3) {
             await customStatement(
               "DELETE FROM activity_events WHERE event_type = 'item_completed'",
             );
+          }
+          if (from < 4) {
+            await customStatement('DROP TABLE IF EXISTS daily_progress_cache');
+            await customStatement('DROP TABLE IF EXISTS content_views_cache');
           }
         },
         beforeOpen: (_) async {
@@ -45,7 +48,6 @@ class MitaDatabase extends GeneratedDatabase {
 
   Future<void> _createSchema() async {
     await _createBaseSchema();
-    await _createSummaryTables();
   }
 
   Future<void> _createBaseSchema() async {
@@ -91,37 +93,6 @@ class MitaDatabase extends GeneratedDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_sync_tombstones_owner_sync '
       'ON sync_tombstones(owner_scope, synced, deleted_at)',
-    );
-  }
-
-  Future<void> _createSummaryTables() async {
-    await customStatement('''
-      CREATE TABLE IF NOT EXISTS daily_progress_cache (
-        owner_scope TEXT NOT NULL,
-        progress_date TEXT NOT NULL,
-        activity_type TEXT NOT NULL,
-        count INTEGER NOT NULL DEFAULT 0,
-        metadata TEXT NOT NULL DEFAULT '{}',
-        updated_at TEXT NOT NULL,
-        PRIMARY KEY(owner_scope, progress_date, activity_type)
-      )
-    ''');
-    await customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_daily_progress_cache_owner_date '
-      'ON daily_progress_cache(owner_scope, progress_date DESC)',
-    );
-    await customStatement('''
-      CREATE TABLE IF NOT EXISTS content_views_cache (
-        owner_scope TEXT NOT NULL,
-        item_id TEXT NOT NULL,
-        viewed_on TEXT NOT NULL,
-        last_viewed_at TEXT NOT NULL,
-        PRIMARY KEY(owner_scope, item_id, viewed_on)
-      )
-    ''');
-    await customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_content_views_cache_owner_date '
-      'ON content_views_cache(owner_scope, viewed_on DESC)',
     );
   }
 
@@ -231,98 +202,6 @@ class MitaDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<void> upsertDailyProgressCache(
-    String ownerScope,
-    Iterable<Map<String, dynamic>> rows,
-  ) async {
-    await transaction(() async {
-      for (final row in rows) {
-        await customStatement(
-          '''
-          INSERT INTO daily_progress_cache (
-            owner_scope, progress_date, activity_type, count, metadata, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?)
-          ON CONFLICT(owner_scope, progress_date, activity_type) DO UPDATE SET
-            count = excluded.count,
-            metadata = excluded.metadata,
-            updated_at = excluded.updated_at
-          ''',
-          [
-            ownerScope,
-            row['progress_date'],
-            row['activity_type'],
-            row['count'] ?? 0,
-            jsonEncode(row['metadata'] ?? const <String, dynamic>{}),
-            row['updated_at'] ??
-                DateTime.now().toUtc().toIso8601String(),
-          ],
-        );
-      }
-    });
-  }
-
-  Future<List<Map<String, dynamic>>> readDailyProgressCache(
-    String ownerScope,
-  ) async {
-    final rows = await customSelect(
-      'SELECT * FROM daily_progress_cache WHERE owner_scope = ? '
-      'ORDER BY progress_date DESC',
-      variables: [Variable.withString(ownerScope)],
-    ).get();
-    return rows.map((row) {
-      final data = Map<String, dynamic>.from(row.data);
-      final rawMetadata = data['metadata'];
-      try {
-        data['metadata'] = rawMetadata is String
-            ? Map<String, dynamic>.from(jsonDecode(rawMetadata) as Map)
-            : <String, dynamic>{};
-      } catch (_) {
-        data['metadata'] = <String, dynamic>{};
-      }
-      return data;
-    }).toList(growable: false);
-  }
-
-  Future<void> upsertContentViewsCache(
-    String ownerScope,
-    Iterable<Map<String, dynamic>> rows,
-  ) async {
-    await transaction(() async {
-      for (final row in rows) {
-        await customStatement(
-          '''
-          INSERT INTO content_views_cache (
-            owner_scope, item_id, viewed_on, last_viewed_at
-          ) VALUES (?, ?, ?, ?)
-          ON CONFLICT(owner_scope, item_id, viewed_on) DO UPDATE SET
-            last_viewed_at = excluded.last_viewed_at
-          ''',
-          [
-            ownerScope,
-            row['item_id'],
-            row['viewed_on'],
-            row['last_viewed_at'] ??
-                DateTime.now().toUtc().toIso8601String(),
-          ],
-        );
-      }
-    });
-  }
-
-  Future<List<Map<String, dynamic>>> readContentViewsCache(
-    String ownerScope,
-  ) async {
-    final rows = await customSelect(
-      'SELECT * FROM content_views_cache WHERE owner_scope = ? '
-      'ORDER BY last_viewed_at DESC',
-      variables: [Variable.withString(ownerScope)],
-    ).get();
-    return rows.map((row) => Map<String, dynamic>.from(row.data)).toList(
-          growable: false,
-        );
-  }
-
-
   Future<void> commitEngagementSnapshot({
     required String snapshotKey,
     required String snapshotJson,
@@ -380,14 +259,6 @@ class MitaDatabase extends GeneratedDatabase {
     await transaction(() async {
       await customStatement(
         'DELETE FROM activity_events WHERE owner_scope = ?',
-        [ownerScope],
-      );
-      await customStatement(
-        'DELETE FROM daily_progress_cache WHERE owner_scope = ?',
-        [ownerScope],
-      );
-      await customStatement(
-        'DELETE FROM content_views_cache WHERE owner_scope = ?',
         [ownerScope],
       );
       await customStatement(
