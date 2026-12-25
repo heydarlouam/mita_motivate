@@ -274,6 +274,77 @@ class CatalogCacheService {
     }).toList(growable: false);
   }
 
+  /// Hydrates favorite item details by stable legacy keys after login.
+  Future<List<ItemEntity>> fetchItemsByLegacyKeys(List<String> legacyKeys) async {
+    if (legacyKeys.isEmpty) return const <ItemEntity>[];
+    final requested = legacyKeys.toSet();
+    final found = <String, ItemEntity>{};
+    for (final item in await getAllCachedItems()) {
+      if (requested.contains(item.id)) found[item.id] = item;
+    }
+    final missing = requested.where((key) => !found.containsKey(key)).toList();
+    if (missing.isEmpty) return found.values.toList(growable: false);
+
+    final rows = await _client.from('content_items').select(
+      'legacy_key, id, content_type, title, body, description, icon_key, metadata, '
+      'categories!inner(slug), subcategories!inner(slug), '
+      'audio_assets(bucket_id, object_path, duration_seconds)',
+    ).inFilter('legacy_key', missing).eq('is_published', true);
+
+    for (final value in rows as List) {
+      final row = Map<String, dynamic>.from(value as Map);
+      final key = row['legacy_key']?.toString();
+      if (key == null || key.isEmpty) continue;
+      Map<String, dynamic> relationMap(dynamic relation) {
+        if (relation is List) {
+          return relation.isEmpty ? <String, dynamic>{} :
+              Map<String, dynamic>.from(relation.first as Map);
+        }
+        return relation is Map ? Map<String, dynamic>.from(relation) :
+            <String, dynamic>{};
+      }
+      final category = relationMap(row['categories']);
+      final subcategory = relationMap(row['subcategories']);
+      final metadata = row['metadata'] is Map
+          ? Map<String, dynamic>.from(row['metadata'] as Map)
+          : <String, dynamic>{};
+      final rawAssets = row['audio_assets'];
+      final asset = rawAssets is List && rawAssets.isNotEmpty
+          ? Map<String, dynamic>.from(rawAssets.first as Map)
+          : rawAssets is Map ? Map<String, dynamic>.from(rawAssets) :
+              <String, dynamic>{};
+      final title = row['title']?.toString() ?? '';
+      final body = (row['body'] ?? row['description'] ?? '').toString();
+      final categoryId = category['slug']?.toString() ?? '';
+      final subcategoryId = subcategory['slug']?.toString() ?? '';
+      final iconKey = row['icon_key']?.toString();
+      final type = row['content_type']?.toString();
+      final ItemEntity item;
+      if (type == 'audio') {
+        item = MusicItemModel(
+          id: key, title: title, content: body, categoryId: categoryId,
+          subcategoryId: subcategoryId, iconKey: iconKey,
+          durationSec: (asset['duration_seconds'] as num?)?.toInt() ??
+              (metadata['duration_seconds'] as num?)?.toInt(),
+          audioBucketId: asset['bucket_id']?.toString() ?? 'private-audio',
+          audioObjectPath: asset['object_path']?.toString(),
+        );
+      } else if (type == 'mantra') {
+        item = MantraItemModel(
+          id: key, title: title, content: body, categoryId: categoryId,
+          subcategoryId: subcategoryId, iconKey: iconKey,
+        );
+      } else {
+        item = QuoteItemModel(
+          id: key, title: title, content: body, categoryId: categoryId,
+          subcategoryId: subcategoryId, iconKey: iconKey,
+        );
+      }
+      found[key] = item;
+    }
+    return found.values.toList(growable: false);
+  }
+
   /// Returns only the content already cached for the current RLS visibility
   /// scope. This is the recommendation engine's complete local data source.
   Future<List<ItemEntity>> getAllCachedItems() async {
