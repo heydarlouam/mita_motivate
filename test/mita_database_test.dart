@@ -12,7 +12,7 @@ void main() {
     await database.close();
   });
 
-  test('persists activity events and historical summaries locally', () async {
+  test('persists activity events and merges catalog cache locally', () async {
     final occurredAt = DateTime.utc(2026, 12, 24).toIso8601String();
 
     await database.upsertActivityEvent({
