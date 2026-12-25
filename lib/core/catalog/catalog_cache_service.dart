@@ -469,6 +469,8 @@ class CatalogCacheService {
         categoryId: item.categoryId,
         subcategoryId: item.subcategoryId,
         iconKey: item.iconKey,
+        language: item.language,
+        accessLevel: item.accessLevel,
         durationSec: item.durationSec,
         source: source,
         audioBucketId: item.audioBucketId,
