@@ -25,6 +25,8 @@ class CatalogCacheService {
   static const String _categoryScope = 'categories';
   final Map<String, Future<List<Map<String, dynamic>>>> _inFlight = {};
 
+  bool get isAuthenticated => _client.auth.currentUser != null;
+
   String get visibilityScope {
     final userId = _client.auth.currentUser?.id;
     return userId == null ? 'anon' : 'user:$userId';
