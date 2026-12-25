@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -78,21 +79,34 @@ class LocalAudioCacheService {
     String objectPath,
   ) async {
     final temporary = File('${destination.path}.part');
+    final httpClient = HttpClient();
     try {
-      final bytes = await _client.storage.from(bucketId).download(objectPath);
-      if (bytes.isEmpty) {
+      debugPrint('[MITA_AUDIO][CACHE] download started; bucket=$bucketId; object=$objectPath');
+      final signedUrl = await _client.storage
+          .from(bucketId)
+          .createSignedUrl(objectPath, 3600);
+      final request = await httpClient.getUrl(Uri.parse(signedUrl));
+      final response = await request.close();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('Audio cache download failed: HTTP ${response.statusCode}');
+      }
+      await response.pipe(temporary.openWrite());
+      if (!await temporary.exists() || await temporary.length() == 0) {
         throw StateError('Downloaded audio file is empty.');
       }
-      await temporary.writeAsBytes(bytes, flush: true);
       if (await destination.exists()) {
         await destination.delete();
       }
-      return await temporary.rename(destination.path);
+      final cached = await temporary.rename(destination.path);
+      debugPrint('[MITA_AUDIO][CACHE] download complete; bytes=${await cached.length()}');
+      return cached;
     } catch (_) {
       if (await temporary.exists()) {
         await temporary.delete();
       }
       rethrow;
+    } finally {
+      httpClient.close(force: true);
     }
   }
 
