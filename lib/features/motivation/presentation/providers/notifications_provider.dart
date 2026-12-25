@@ -103,15 +103,26 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       final hadAccountData =
           userId != null && _local.hasStoredDataForUser(userId);
-      final hadGuestData = userId != null && _local.hasGuestData();
-      if (userId != null && !hadAccountData && hadGuestData) {
-        // Queue the guest-to-account migration before moving the local data.
+      final guestHasPendingConfigChanges = userId != null &&
+          (_storage.getBool(
+                'guest::${StorageKeys.notificationsSyncPending}',
+              ) ??
+              false);
+      final shouldMigrateGuestData = userId != null &&
+          !hadAccountData &&
+          _local.hasGuestData() &&
+          guestHasPendingConfigChanges;
+      if (shouldMigrateGuestData) {
+        // Only user-edited guest schedules may become account data.
         await _storage.setBool(
           '${StorageKeys.notificationsSyncPending}::user_$userId',
           true,
         );
       }
-      await _local.setScope(userId);
+      await _local.setScope(
+        userId,
+        migrateGuestData: shouldMigrateGuestData,
+      );
       await _loadScopedSchedules();
       // On cold start the catalog is loaded by SplashGate afterwards.
       if (_mp != null && !_mp!.isCacheEmpty()) {
@@ -227,8 +238,9 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _markNotificationsPending() async {
     final userId = _client.auth.currentUser?.id;
-    if (userId == null) return;
-    final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
+    final pendingKey = userId == null
+        ? 'guest::${StorageKeys.notificationsSyncPending}'
+        : '${StorageKeys.notificationsSyncPending}::user_$userId';
     await _storage.setBool(pendingKey, true);
     // Cloud synchronization is deferred until the user presses Sync Now
     // on the Settings & Personalization screen. Keep this marker for Central Sync.
