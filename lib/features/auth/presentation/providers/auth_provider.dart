@@ -1,15 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
+import 'package:mita_motivate/core/storage/app_storage.dart';
+import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class AuthProvider extends ChangeNotifier {
+class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   AuthProvider({
     required this.onPasswordRecovery,
     this.onUserChanged,
   }) {
     _user = _client.auth.currentUser;
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_applyUserChanged(_user?.id).catchError((error) {
       debugPrint('[MITA_AUTH] initial local scope switch failed: $error');
     }));
@@ -29,7 +35,7 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     });
     unawaited(_loadProfile());
-    initialDeviceCheck = _user != null ? _claimInstallation(transfer: false) : Future<void>.value();
+    initialDeviceCheck = _user != null ? _initializeDevice() : Future<void>.value();
   }
 
   final VoidCallback onPasswordRecovery;
@@ -131,6 +137,52 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  static const _activeAccountMarker = 'mita_active_account_installation_v1';
+
+  Future<void> _initializeDevice() async {
+    await _claimInstallation(transfer: false);
+    await _handleRevokedPreviousInstallation();
+  }
+
+  Future<void> _handleRevokedPreviousInstallation() async {
+    final userId = _user?.id;
+    if (userId == null || !deviceTransferRequired) return;
+    final marker = locator<AppStorage>().getString(_activeAccountMarker);
+    if (marker != userId) return;
+    try {
+      await locator<AccountLocalDataCleanupService>().clearUserData(userId, force: true);
+    } catch (error) {
+      debugPrint('[MITA_AUTH] revoked installation cleanup failed: $error');
+    }
+    try {
+      await _client.auth.signOut();
+    } catch (error) {
+      debugPrint('[MITA_AUTH] revoked installation sign-out failed: $error');
+    }
+    _user = null;
+    _profile = null;
+    deviceTransferRequired = false;
+    await locator<AppStorage>().remove(_activeAccountMarker);
+    await _applyUserChanged(null);
+    notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _user != null) {
+      unawaited(_verifyInstallationOnResume());
+    }
+  }
+
+  Future<void> _verifyInstallationOnResume() async {
+    try {
+      await _claimInstallation(transfer: false);
+      await _handleRevokedPreviousInstallation();
+    } catch (error) {
+      debugPrint('[MITA_AUTH] installation resume check failed: $error');
+    }
+  }
+
   Future<void> _claimInstallation({required bool transfer}) async {
     final result = await _client.rpc(
       'claim_account_installation',
@@ -140,6 +192,9 @@ class AuthProvider extends ChangeNotifier {
     deviceTransferRequired = payload['status'] == 'transfer_required';
     activeDeviceLastSyncAt = DateTime.tryParse(payload['last_sync_at']?.toString() ?? '')?.toLocal();
     notifyListeners();
+    if (payload['status'] == 'active' && _user != null) {
+      await locator<AppStorage>().setString(_activeAccountMarker, _user!.id);
+    }
     if (payload['status'] != 'active' && !deviceTransferRequired) {
       throw StateError('دستگاه فعلی نتوانست برای حساب فعال شود.');
     }
@@ -191,16 +246,21 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> signOut() async {
+  Future<bool> signOut({bool emergency = false}) async {
     errorMessage = null;
     isLoading = true;
     notifyListeners();
     var success = false;
     try {
-      try {
+      final userId = _user?.id;
+      if (userId != null) {
+        if (!emergency) {
+          final synced = await locator<CentralSyncService>().syncNow();
+          if (!synced) throw StateError('برای خروج عادی ابتدا باید همگام‌سازی کامل شود.');
+        }
         await _client.rpc('release_account_installation');
-      } catch (error) {
-        debugPrint('[MITA_AUTH] device release failed; signing out locally: $error');
+        await locator<AccountLocalDataCleanupService>().clearUserData(userId, force: emergency);
+        await locator<AppStorage>().remove(_activeAccountMarker);
       }
       await _client.auth.signOut();
       _user = null;
@@ -300,6 +360,7 @@ class AuthProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _authSubscription.cancel();
     super.dispose();
   }
