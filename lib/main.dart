@@ -59,7 +59,7 @@ void main() {
           ),
         );
       } else {
-        debugPrint("Uncaught platform error: $error\\n$stack");
+        debugPrint("Uncaught platform error: $error\n$stack");
       }
       return true;
     };
@@ -87,7 +87,7 @@ void main() {
         ),
       );
     } else {
-      debugPrint("Uncaught startup error: $error\\n$stack");
+      debugPrint("Uncaught startup error: $error\n$stack");
     }
   });
 }
@@ -103,7 +103,7 @@ Future<void> _initializeCrashlytics() async {
     debugPrint("[MITA_CRASHLYTICS] initialized");
   } catch (error, stack) {
     _crashlyticsReady = false;
-    debugPrint("[MITA_CRASHLYTICS] initialization failed: $error\\n$stack");
+    debugPrint("[MITA_CRASHLYTICS] initialization failed: $error\n$stack");
   }
 }
 
