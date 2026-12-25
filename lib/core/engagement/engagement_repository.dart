@@ -91,7 +91,9 @@ class EngagementRepository {
     Map<String, dynamic> metadata = const <String, dynamic>{},
   }) async {
     if (itemId.isEmpty || ownerScope.isEmpty || eventType.isEmpty ||
-        eventType == 'item_completed') return;
+        eventType == 'item_completed') {
+      return;
+    }
     try {
       final event = EngagementEvent(
         id: _uuid.v4(),
@@ -488,7 +490,7 @@ class EngagementRepository {
         if (topicId != null && topicId.isNotEmpty) {
           final topicType = (subcategoryId?.isNotEmpty == true)
               ? 'subcategory' : 'category';
-          final topicKey = '${topicId}::${topicType}::${date}';
+          final topicKey = '$topicId::$topicType::${date}';
           final topic = Map<String, dynamic>.from(topics[topicKey] as Map? ?? {
             'topic_id': topicId,
             'topic_type': topicType,
