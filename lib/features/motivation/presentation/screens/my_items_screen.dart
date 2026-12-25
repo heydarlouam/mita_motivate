@@ -362,7 +362,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: item == null ? null : () => ItemDetailSheet.show(context, itemId: item.id),
+            onTap: () => ItemDetailSheet.show(context, itemId: group.itemId),
             child: Padding(
               padding: const EdgeInsets.all(3),
               child: content,
