@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -177,7 +178,8 @@ class CentralSyncService extends ChangeNotifier {
         failed = true;
         failedDomains.add(domain);
         failureDetails.add('$domain: $error');
-        debugPrint('[MITA_SYNC][$domain] FAILED durationMs=${stopwatch.elapsedMilliseconds}; error=$error');
+        debugPrint('[MITA_SYNC][$domain] FAILED durationMs=${stopwatch.elapsedMilliseconds}');
+        MitaErrorReporter.report('central_sync_${domain.toLowerCase()}', stackTrace);
         debugPrintStack(stackTrace: stackTrace);
       }
     }
