@@ -24,7 +24,7 @@ class AccountLocalDataCleanupService {
   final CentralSyncService _centralSync;
   final EngagementRepository _engagementRepository;
 
-  Future<void> clearUserData(String userId) async {
+  Future<void> clearUserData(String userId, {bool force = false}) async {
     if (Supabase.instance.client.auth.currentUser?.id != userId) {
       throw StateError('حساب کاربری تغییر کرده است. دوباره وارد شو.');
     }
@@ -32,6 +32,7 @@ class AccountLocalDataCleanupService {
       throw StateError('همگام‌سازی هنوز در حال اجراست.');
     }
 
+    if (!force) {
     await _centralSync.refreshStatus();
     if (_centralSync.pendingChangesCount > 0) {
       throw StateError(
@@ -64,6 +65,8 @@ class AccountLocalDataCleanupService {
         false) {
       throw StateError('تنظیمات اعلان‌ها هنوز همگام نشده‌اند.');
     }
+    }
+
     // Background notification callbacks may still have handed off events
     // through the legacy SharedPreferences queue. Remove only this account's
     // entries; guest events in the same queue must remain untouched.
