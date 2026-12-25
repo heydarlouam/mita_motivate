@@ -1,5 +1,6 @@
+import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class MantraDataSource {
   Future<List<MantraItemModel>> getAll();
@@ -9,58 +10,42 @@ abstract class MantraDataSource {
 }
 
 class MantraDataSourceImpl implements MantraDataSource {
-  final SupabaseClient _client = Supabase.instance.client;
-  List<MantraItemModel>? _cache;
+  MantraDataSourceImpl(this._catalog);
 
-  Future<List<MantraItemModel>> _fetch({String? subcategoryId}) async {
-    var query = _client
-        .from('content_items')
-        .select('legacy_key, id, title, body, description, icon_key, categories!inner(slug), subcategories!inner(slug)')
-        .eq('content_type', 'mantra')
-        .eq('is_published', true)
-        .eq('categories.slug', 'mantra');
+  final CatalogCacheService _catalog;
 
-    if (subcategoryId != null) {
-      query = query.eq('subcategories.slug', subcategoryId);
-    }
-
-    final rows = await query.order('display_order');
-    return (rows as List).map((value) {
-      final row = value as Map<String, dynamic>;
-      final category = row['categories'] as Map<String, dynamic>;
-      final subcategory = row['subcategories'] as Map<String, dynamic>;
-      return MantraItemModel(
-        id: (row['legacy_key'] ?? row['id']).toString(),
-        title: row['title']?.toString() ?? '',
-        content: (row['body'] ?? row['description'] ?? '').toString(),
-        categoryId: category['slug'].toString(),
-        subcategoryId: subcategory['slug'].toString(),
-        iconKey: row['icon_key']?.toString(),
-      );
-    }).toList(growable: false);
-  }
+  List<MantraItemModel> _mantras(List<ItemEntity> items) =>
+      items.whereType<MantraItemModel>().toList(growable: false);
 
   @override
   Future<List<MantraItemModel>> getAll() async {
-    _cache ??= await _fetch();
-    return _cache!;
+    final result = <MantraItemModel>[];
+    for (final category in await _catalog.loadCategories()) {
+      if (category.id != 'mantra') continue;
+      for (final box in await _catalog.loadSubcategories(category.id)) {
+        result.addAll(_mantras(
+          await _catalog.loadItems(category.id, box.id),
+        ));
+      }
+    }
+    return result;
   }
 
   @override
   Future<MantraItemModel?> getById(String id) async {
-    final all = await getAll();
-    for (final item in all) {
+    for (final item in await getAll()) {
       if (item.id == id) return item;
     }
     return null;
   }
 
   @override
-  Future<List<MantraItemModel>> getBySubcategoryId(String subcategoryId) =>
-      _fetch(subcategoryId: subcategoryId);
+  Future<List<MantraItemModel>> getBySubcategoryId(String subcategoryId) async {
+    final boxes = await _catalog.loadSubcategories('mantra');
+    if (!boxes.any((item) => item.id == subcategoryId)) return const [];
+    return _mantras(await _catalog.loadItems('mantra', subcategoryId));
+  }
 
   @override
-  Future<void> clearCache() async {
-    _cache = null;
-  }
+  Future<void> clearCache() async {}
 }
