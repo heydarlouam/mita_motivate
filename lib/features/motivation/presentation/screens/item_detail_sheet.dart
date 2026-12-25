@@ -279,7 +279,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                   label: const Text("فعال‌سازی اعلان‌ها"),
                   onPressed: () async {
                     final ok = await _ensureNotifPermission(context);
-                    if (!ok) return;
+                    if (!ok || !context.mounted) return;
                     if (!context.mounted) return;
                     setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -306,12 +306,13 @@ class _NotificationSectionState extends State<_NotificationSection> {
                   label: const Text("ساخت کانفیگ جدید همینجا"),
                   onPressed: () async {
                     final ok = await _ensureNotifPermission(context);
-                    if (!ok) return;
+                    if (!ok || !context.mounted) return;
 
                     final created = await _showConfigEditor(context, initial: null);
-                    if (created == null) return;
+                    if (created == null || !context.mounted) return;
 
                     await context.read<NotificationsProvider>().addConfig(created);
+                    if (!context.mounted) return;
 
                     await context.read<NotificationsProvider>().toggleScheduleItem(
                       itemId: widget.itemId,
@@ -410,10 +411,10 @@ class _NotificationSectionState extends State<_NotificationSection> {
                   label: const Text("ساخت کانفیگ جدید"),
                   onPressed: () async {
                     final ok = await _ensureNotifPermission(context);
-                    if (!ok) return;
+                    if (!ok || !context.mounted) return;
 
                     final created = await _showConfigEditor(context, initial: null);
-                    if (created == null) return;
+                    if (created == null || !context.mounted) return;
 
                     await context.read<NotificationsProvider>().addConfig(created);
 
@@ -447,7 +448,9 @@ String _configSubtitle(NotificationConfig c) {
 
 Future<bool> _ensureNotifPermission(BuildContext context) async {
   final notif = context.read<NotificationService>();
-  if (await notif.isPermissionGranted()) return true;
+  final permissionGranted = await notif.isPermissionGranted();
+  if (!context.mounted) return false;
+  if (permissionGranted) return true;
 
   final continueToPermissions = await showModalBottomSheet<bool>(
     context: context,
