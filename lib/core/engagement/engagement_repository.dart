@@ -162,10 +162,7 @@ class EngagementRepository {
       return;
     }
 
-    final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
-    final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
-    debugPrint('[MITA_SYNC][FOOTPRINT] previous successful sync=${lastSync?.toIso8601String() ?? 'never'}');
-    final future = _syncScope(userId, lastSync: lastSync);
+    final future = _syncScope(userId);
     _syncInFlight = future;
     try {
       await future;
@@ -175,10 +172,7 @@ class EngagementRepository {
     }
   }
 
-  Future<void> _syncScope(
-    String userId, {
-    required DateTime? lastSync,
-  }) async {
+  Future<void> _syncScope(String userId) async {
     final scope = 'user:$userId';
     var syncStage = 'prepare local events';
     try {
@@ -253,11 +247,6 @@ class EngagementRepository {
         jsonEncode(cachedSummaries),
       );
 
-      syncStage = 'save sync checkpoint';
-      await _database.writeSyncValue(
-        _lastSyncKey(userId),
-        DateTime.now().toUtc().toIso8601String(),
-      );
       debugPrint('[MITA_SYNC][FOOTPRINT] completed');
     } catch (error, stackTrace) {
       debugPrint('[MITA_SYNC][FOOTPRINT] FAILED at "$syncStage": $error');
@@ -672,9 +661,6 @@ class EngagementRepository {
       await _storage.remove(StorageKeys.engagementEvents);
     }
   }
-
-  String _lastSyncKey(String userId) =>
-      'engagement_last_successful_sync_v1::$userId';
 
   /// Background notification callbacks may run in a separate isolate.
   /// SharedPreferences remains a hand-off queue until the foreground app
