@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "100092369802",
+    "project_id": "mitamotivate",
+    "storage_bucket": "mitamotivate.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:100092369802:android:fcd3d56081f1dd2ea40673",
+        "android_client_info": {
+          "package_name": "com.mita.mita_motivate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCEhviRiv0017EW-35ysVjbzo4qnNuWA4o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
