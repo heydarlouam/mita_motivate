@@ -241,13 +241,21 @@ class CatalogCacheService {
             .toList(growable: false);
         final audioByContentId = <String, Map<String, dynamic>>{};
         if (contentIds.isNotEmpty) {
-          final audioRows = await _client
-              .from('audio_assets')
-              .select('content_item_id, bucket_id, object_path, duration_seconds')
-              .inFilter('content_item_id', contentIds);
-          for (final value in audioRows as List) {
-            final audio = Map<String, dynamic>.from(value as Map);
-            audioByContentId[audio['content_item_id'].toString()] = audio;
+          try {
+            final audioRows = await _client
+                .from('audio_assets')
+                .select('content_item_id, bucket_id, object_path, duration_seconds')
+                .inFilter('content_item_id', contentIds);
+            for (final value in audioRows as List) {
+              final audio = Map<String, dynamic>.from(value as Map);
+              audioByContentId[audio['content_item_id'].toString()] = audio;
+            }
+          } catch (error, stackTrace) {
+            // Audio metadata is optional for rendering text content.
+            // Keep the content list visible even if audio metadata is denied
+            // or temporarily unavailable.
+            debugPrint('[MITA_CATALOG][AUDIO_METADATA] load failed: $error');
+            MitaErrorReporter.report('catalog_audio_metadata', stackTrace);
           }
         }
 
