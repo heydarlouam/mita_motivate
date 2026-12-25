@@ -12,6 +12,7 @@ import 'package:mita_motivate/features/motivation/data/datasources/quote/quote_d
 import 'package:mita_motivate/features/motivation/data/datasources/music/music_datasource.dart';
 import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/category/category_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
@@ -28,6 +29,7 @@ class MotivationProvider extends ChangeNotifier {
   late final QuoteRepository _quoteRepo;
   late final MusicRepository _musicRepo;
   late final MantraRepository _mantraRepo;
+  late final CatalogCacheService _catalogCache;
 
   // ---------------- UI state ----------------
   bool isLoading = false;
@@ -64,6 +66,7 @@ class MotivationProvider extends ChangeNotifier {
     _quoteRepo = locator.get<QuoteRepository>();
     _musicRepo = locator.get<MusicRepository>();
     _mantraRepo = locator.get<MantraRepository>();
+    _catalogCache = locator.get<CatalogCacheService>();
 
     final client = Supabase.instance.client;
     _lastUserId = client.auth.currentUser?.id;
@@ -102,31 +105,11 @@ class MotivationProvider extends ChangeNotifier {
   void _cacheItem(ItemEntity it) {
     _itemCache[it.id] = it;
   }
+  /// Home refresh always revalidates only the top-level categories.
+  /// Subcategories and content keep their independent ten-minute windows.
   Future<void> refreshHomeData() async {
-    // Pull-to-refresh invalidates every catalog layer (including lazy
-    // subcategory/item caches) and reloads the home metadata. Detail screens
-    // fetch their subcategories/items afresh when opened again.
-    _itemCache.clear();
-    _recommendationRequestId++;
-    isLoadingRecommendations = false;
-    recommendationItems = const [];
-    _subcategoryCache.clear();
-    _itemsBySubcategoryCache.clear();
-    categories = [];
-    subcategories = [];
-    items = [];
-    selectedItem = null;
-    notifyListeners();
-
-    await Future.wait<void>([
-      locator<CategoryDataSource>().clearCache(),
-      locator<SubcategoryDataSource>().clearCache(),
-      locator<QuoteDataSource>().clearCache(),
-      locator<MusicDataSource>().clearCache(),
-      locator<MantraDataSource>().clearCache(),
-    ]);
-
-    await loadAllData();
+    await loadCategories(forceRefresh: true);
+    await loadRecommendationItems();
   }
 
   /// Loads the visible top-level catalog and the independent lightweight
@@ -140,6 +123,8 @@ class MotivationProvider extends ChangeNotifier {
 
   /// Loads metadata/content needed for recommendations without touching the
   /// screen-level lazy caches or requesting signed audio URLs.
+  /// Recommendation candidates are read exclusively from the local catalog
+  /// repository. Browsing into subcategories gradually fills this collection.
   Future<void> loadRecommendationItems() async {
     final requestId = ++_recommendationRequestId;
     isLoadingRecommendations = true;
@@ -147,29 +132,22 @@ class MotivationProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final results = await Future.wait<List<ItemEntity>>([
-        _quoteRepo.getAllQuotes(),
-        _mantraRepo.getAllMantras(),
-        _musicRepo.getMusicForRecommendations(),
-      ]);
+      final cached = await _catalogCache.getAllCachedItems();
       if (requestId == _recommendationRequestId) {
-        recommendationItems = results
-            .expand((group) => group)
-            .toList(growable: false);
-        // Make the already-loaded recommendation catalog available to local
-        // reminder resolution too; this must not trigger another repository read.
-        for (final item in recommendationItems) {
+        recommendationItems = cached;
+        for (final item in cached) {
           _cacheItem(item);
         }
         debugPrint(
-          '[MITA_CATALOG][CACHE] recommendation items cached=${recommendationItems.length}; '
-          'totalItemCache=${_itemCache.length}',
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] cached_items=${cached.length}; '
+          'visibility_scope=${_catalogCache.visibilityScope}',
         );
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_CATALOG][LOCAL_RECOMMENDATIONS] read failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (requestId == _recommendationRequestId) {
-        recommendationError =
-            'دریافت پیشنهاد روزانه انجام نشد. اتصال اینترنت را بررسی کنید.';
+        recommendationError = 'خواندن محتوای ذخیره‌شده انجام نشد.';
       }
     } finally {
       if (requestId == _recommendationRequestId) {
@@ -187,80 +165,138 @@ class MotivationProvider extends ChangeNotifier {
   }
 
   // ---------------- Loads ----------------
-  Future<void> loadCategories() async {
-    await _guard(() async {
-      categories = await _categoryRepo.getCategories();
-    });
+  Future<void> loadCategories({bool forceRefresh = false}) async {
+    final hadLocal = categories.isNotEmpty;
+    isLoading = !hadLocal;
+    error = null;
+    notifyListeners();
+
+    try {
+      final cached = await _catalogCache.getCachedCategories();
+      categories = cached;
+      notifyListeners();
+
+      if (cached.isEmpty || forceRefresh) {
+        try {
+          categories = await _catalogCache.refreshCategories();
+        } catch (refreshError, stackTrace) {
+          debugPrint('[MITA_CATALOG][CATEGORIES] refresh failed: $refreshError');
+          debugPrintStack(stackTrace: stackTrace);
+          if (cached.isEmpty) {
+            error = 'دریافت دسته‌بندی‌ها انجام نشد. اتصال اینترنت را بررسی کنید.';
+          }
+        }
+      }
+    } catch (readError, stackTrace) {
+      debugPrint('[MITA_CATALOG][CATEGORIES] local read failed: $readError');
+      debugPrintStack(stackTrace: stackTrace);
+      error = 'خواندن دسته‌بندی‌های ذخیره‌شده انجام نشد.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadSubcategories(String categoryId) async {
-    await _guard(() async {
-      final cached = _subcategoryCache[categoryId];
-      if (cached != null) {
-        subcategories = cached;
-        return;
-      }
+    final scopeHasData = subcategories.isNotEmpty;
+    isLoading = !scopeHasData;
+    error = null;
+    notifyListeners();
 
-      final result = await _subcategoryRepo.getSubcategoriesByCategoryId(categoryId);
-      _subcategoryCache[categoryId] = result;
-      subcategories = result;
-    });
+    try {
+      final cached =
+          await _catalogCache.getCachedSubcategories(categoryId);
+      subcategories = cached;
+      notifyListeners();
+
+      final shouldRefresh = cached.isEmpty ||
+          await _catalogCache.subcategoriesNeedRefresh(categoryId);
+      if (shouldRefresh) {
+        try {
+          subcategories =
+              await _catalogCache.refreshSubcategories(categoryId);
+        } catch (refreshError, stackTrace) {
+          debugPrint(
+            '[MITA_CATALOG][SUBCATEGORIES] category=$categoryId refresh failed: $refreshError',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+          if (cached.isEmpty) {
+            error = 'دریافت زیر‌دسته‌ها انجام نشد. اتصال اینترنت را بررسی کنید.';
+          }
+        }
+      }
+    } catch (readError, stackTrace) {
+      debugPrint('[MITA_CATALOG][SUBCATEGORIES] local read failed: $readError');
+      debugPrintStack(stackTrace: stackTrace);
+      error = 'خواندن زیر‌دسته‌های ذخیره‌شده انجام نشد.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadItems(String categoryId, String subcategoryId) async {
-    await _guard(() async {
-      final key = _itemsCacheKey(categoryId, subcategoryId);
-      final cached = _itemsBySubcategoryCache[key];
-      if (cached != null) {
-        items = cached;
-        return;
-      }
+    final cachedVisible = items.isNotEmpty;
+    isLoading = !cachedVisible;
+    error = null;
+    notifyListeners();
 
-      late final List<ItemEntity> result;
-      switch (categoryId) {
-        case 'quotes':
-          result = await _quoteRepo.getQuotesBySubcategory(subcategoryId);
-          break;
-        case 'music':
-          result = await _musicRepo.getMusicBySubcategory(subcategoryId);
-          break;
-        case 'mantra':
-          result = await _mantraRepo.getMantrasBySubcategory(subcategoryId);
-          break;
-        default:
-          result = <ItemEntity>[];
+    try {
+      final cached =
+          await _catalogCache.getCachedItems(categoryId, subcategoryId);
+      items = cached;
+      for (final item in cached) {
+        _cacheItem(item);
       }
+      notifyListeners();
 
-      items = result;
-      _itemsBySubcategoryCache[key] = result;
-      for (final it in result) {
-        _cacheItem(it);
+      final shouldRefresh = cached.isEmpty ||
+          await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
+      if (shouldRefresh) {
+        try {
+          items = await _catalogCache.refreshItems(categoryId, subcategoryId);
+          for (final item in items) {
+            _cacheItem(item);
+          }
+          await loadRecommendationItems();
+        } catch (refreshError, stackTrace) {
+          debugPrint(
+            '[MITA_CATALOG][ITEMS] category=$categoryId subcategory=$subcategoryId refresh failed: $refreshError',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+          if (cached.isEmpty) {
+            error = 'دریافت محتوا انجام نشد. اتصال اینترنت را بررسی کنید.';
+          }
+        }
+      } else if (recommendationItems.isEmpty && cached.isNotEmpty) {
+        await loadRecommendationItems();
       }
-    });
+    } catch (readError, stackTrace) {
+      debugPrint('[MITA_CATALOG][ITEMS] local read failed: $readError');
+      debugPrintStack(stackTrace: stackTrace);
+      error = 'خواندن محتوای ذخیره‌شده انجام نشد.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> loadItemDetail(String itemId) async {
     await _guard(() async {
-      final cached = _itemCache[itemId];
-      if (cached != null) {
-        selectedItem = cached;
-        return;
-      }
+      ItemEntity? item = await _catalogCache.getCachedItemById(itemId);
+      item ??= _itemCache[itemId];
+      item ??= await _quoteRepo.getQuoteById(itemId);
+      item ??= await _musicRepo.getMusicById(itemId);
+      item ??= await _mantraRepo.getMantraById(itemId);
 
-      // جستجو در همه ریپازیتوری‌ها
-      selectedItem = await _quoteRepo.getQuoteById(itemId);
-      if (selectedItem == null) {
-        selectedItem = await _musicRepo.getMusicById(itemId);
+      if (item is MusicItemModel) {
+        item = await _catalogCache.resolveAudioSource(item);
       }
-      if (selectedItem == null) {
-        selectedItem = await _mantraRepo.getMantraById(itemId);
-      }
-
-      if (selectedItem != null) {
-        _cacheItem(selectedItem!);
-      }
+      selectedItem = item;
+      if (item != null) _cacheItem(item);
     });
   }
+
 // اضافه کن به کلاس MotivationProvider
   bool isCacheEmpty() => _itemCache.isEmpty;
   int getCacheSize() => _itemCache.length;
