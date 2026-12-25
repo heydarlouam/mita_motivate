@@ -1,4 +1,6 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:provider/provider.dart";
 
@@ -47,38 +49,79 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
   }
 
   Widget _body(BuildContext context, MotivationProvider p) {
-    if (p.isLoading && p.subcategories.isEmpty) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final boxes = p.subcategories.where((box) => box.isPublished).toList();
+    if (p.isLoading && boxes.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (p.error != null && p.subcategories.isEmpty) {
-      return Center(child: Text("خطا: ${p.error}"));
+    if (p.error != null && boxes.isEmpty) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.cloud_off_rounded, size: 38),
+        const SizedBox(height: 10),
+        Text("دریافت باکس‌ها با مشکل روبه‌رو شد.", textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        FilledButton.tonal(onPressed: () => p.loadSubcategories(widget.category.id), child: const Text("تلاش دوباره")),
+      ]));
     }
-    if (p.subcategories.isEmpty) {
-      return const Center(child: Text("زیر‌دسته‌ای پیدا نشد."));
+    if (boxes.isEmpty) {
+      return const Center(child: Text("هنوز باکسی در این دسته‌بندی منتشر نشده است."));
     }
-
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
-      children: p.subcategories.map((sub) {
-        return MotionEntrance(
-          delay: Duration(milliseconds: 65 * p.subcategories.indexOf(sub).clamp(0, 5).toInt()),
-          child: CircleChip(
-          title: sub.title,
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ItemsScreen(
-                  category: widget.category,
-                  subcategory: sub,
-                ),
-              ),
-            );
-          },
-        ));
-      }).toList(),
-    );
-  }
-}
+    return LayoutBuilder(builder: (context, constraints) {
+      final columns = constraints.maxWidth >= 620 ? 3 : 2;
+      return GridView.builder(
+        itemCount: boxes.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns, crossAxisSpacing: 13, mainAxisSpacing: 13,
+          childAspectRatio: constraints.maxWidth < 360 ? .88 : 1.02,
+        ),
+        itemBuilder: (context, index) {
+          final box = boxes[index];
+          final accent = theme.extension<NeumorphicThemeData>()?.accent ?? colors.primary;
+          return MotionEntrance(
+            delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
+            child: NeumorphicSurface(
+              onTap: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => ItemsScreen(category: widget.category, subcategory: box),
+              )),
+              radius: 21, depth: 7, padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Container(width: 42, height: 42,
+                    decoration: BoxDecoration(color: accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(14)),
+                    child: Icon(Icons.auto_awesome_rounded, color: accent)),
+                  const Spacer(),
+                  Icon(Icons.arrow_outward_rounded, size: 17, color: colors.onSurfaceVariant),
+                ]),
+                const Spacer(),
+                Text(box.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+                if (box.description?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 5),
+                  Text(box.description!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                ],
+                const SizedBox(height: 10),
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: (box.isPaid ? colors.tertiary : colors.primary).withValues(alpha: .11),
+                      borderRadius: BorderRadius.circular(30)),
+                    child: Text(box.isPaid ? "ویژه" : "رایگان",
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: box.isPaid ? colors.tertiary : colors.primary, fontWeight: FontWeight.w800)),
+                  ),
+                  const Spacer(),
+                  if (box.priceDisplay?.isNotEmpty == true)
+                    Flexible(child: Text(box.priceDisplay!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900))),
+                ]),
+              ]),
+            ),
+          );
+        },
+      );
+    });
+  }}
 
