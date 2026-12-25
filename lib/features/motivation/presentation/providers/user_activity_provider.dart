@@ -5,35 +5,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
-import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
-import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
-import 'package:mita_motivate/features/motivation/data/models/activity_stats.dart';
 import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Builds Growth and footprint projections from the local event journal.
-/// XP and the daily goal are calculated/owned locally; Supabase stores
-/// aggregate backups and the goal value only when the user syncs from Account.
+/// Keeps device-local playback progress and the local view projection used by
+/// personalized recommendations. Engagement events remain owned by
+/// EngagementRepository and are synchronized only by the footprint workflow.
 class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   UserActivityProvider() {
     _userId = _client.auth.currentUser?.id;
-    locator<CentralSyncService>().registerGrowthSync(syncGrowthBackup);
     WidgetsBinding.instance.addObserver(this);
-    dailyGoal = _readLocalDailyGoal(_userId);
-    xpTotal = 0;
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       final nextUserId = _client.auth.currentUser?.id;
       if (nextUserId == _userId) return;
       _userId = nextUserId;
-      dailyProgress = const [];
       playbackHistory = const [];
       contentViews = const [];
-      dailyGoal = _readLocalDailyGoal(nextUserId);
-      xpTotal = 0;
       errorMessage = null;
       isLoading = false;
       notifyListeners();
@@ -48,10 +39,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
   String? _userId;
 
   bool isLoading = false;
-  int dailyGoal = ActivityStats.defaultDailyGoal;
-  int xpTotal = 0;
   String? errorMessage;
-  List<Map<String, dynamic>> dailyProgress = const [];
   List<Map<String, dynamic>> playbackHistory = const [];
   List<Map<String, dynamic>> contentViews = const [];
 
@@ -64,30 +52,11 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     errorMessage = null;
     notifyListeners();
 
-    if (userId == null) {
-      try {
-        await _loadLocalActivity();
-      } catch (_) {
-        errorMessage = 'دریافت سابقه فعالیت محلی انجام نشد.';
-      } finally {
-        isLoading = false;
-        notifyListeners();
-      }
-      return;
-    }
-
     try {
-      // Page entry and lifecycle reloads are strictly local-only.
-      await _migrateGuestDailyGoal(userId);
-      await _migrateGuestPlayback(userId);
+      if (userId != null) await _migrateGuestPlayback(userId);
       await _loadLocalActivity();
-      if (_userId != userId) return;
-      dailyGoal = _readLocalDailyGoal(userId);
-      // XP is derived exclusively from the local progress projection.
     } catch (_) {
-      await _loadLocalActivity();
-      dailyGoal = _readLocalDailyGoal(userId);
-      errorMessage = 'سابقه فعالیت محلی نمایش داده نشد.';
+      errorMessage = 'دریافت سابقه محلی انجام نشد.';
     } finally {
       if (_userId == userId) {
         isLoading = false;
@@ -96,43 +65,12 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  /// Called by CentralSyncService only, never by page entry or lifecycle.
-  Future<void> syncGrowthBackup() async {
-    final userId = _userId;
-    if (userId == null) return;
-    await _migrateGuestDailyGoal(userId);
-    await locator<EngagementRepository>().syncPendingForCurrentUser();
-    if (_userId != userId) return;
-    await _syncPendingDailyGoal(userId);
-    if (_userId != userId) return;
-    await _loadLocalActivity();
-    dailyGoal = _readLocalDailyGoal(userId);
-    notifyListeners();
-  }
-
-  Future<bool> updateDailyGoal(int value) async {
-    final userId = _userId;
-    if (value < 1 || value > 20) return false;
-
-    if (userId != null) {
-      // Persist the dirty marker first so a crash cannot lose the queued update.
-      await _storage.setBool(_dailyGoalPendingKey(userId), true);
-    }
-    dailyGoal = value;
-    await _storage.setInt(_dailyGoalLocalKey(userId), value);
-    notifyListeners();
-    if (userId == null) return true;
-    return true;
-  }
-
-  /// Records content opening in SQLite first. Aggregate backup is coordinated
-  /// by CentralSyncService during initial restore or an explicit profile Sync Now action.
+  /// Records the interaction locally; cloud aggregation remains part of
+  /// the explicit footprint sync, not page entry or lifecycle reloads.
   Future<void> recordContentOpened(
     ItemEntity item, {
     String source = 'app',
   }) async {
-    final now = DateTime.now();
-    final activityDate = ActivityStats.dateKey(now);
     final contentType = switch (item) {
       QuoteItemModel _ => 'quote',
       MusicItemModel _ => 'audio',
@@ -149,7 +87,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         'category_id': item.categoryId,
         'subcategory_id': item.subcategoryId,
         'content_type': contentType,
-        'activity_date': activityDate,
+        'activity_date': _dateKey(DateTime.now()),
       },
     );
 
@@ -157,8 +95,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-
-  /// Playback progress remains private to this device and is not synced.
   Future<Map<String, dynamic>?> getPlaybackProgress({
     required String legacyContentId,
   }) async {
@@ -202,85 +138,29 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _loadLocalActivity() async {
     final repository = locator<EngagementRepository>();
-    final database = locator<MitaDatabase>();
     final scope = await repository.currentOwnerScope();
     final events = await repository.loadLocalEvents(ownerScope: scope);
 
-    // Begin with the historical server snapshots stored locally.
-    final counts = <String, int>{};
-    final progressCache = await database.readDailyProgressCache(scope);
-    for (final row in progressCache) {
-      final date = row['progress_date']?.toString();
-      final activityType = row['activity_type']?.toString();
-      // Legacy audio playback completions must not count toward Growth/XP.
-      if (date == null || activityType == null ||
-          activityType == 'audio_completed') continue;
-      counts['$date::$activityType'] = (row['count'] as num?)?.toInt() ?? 0;
-    }
-
-    final viewKeys = <String>{};
-    final viewLastSeen = <String, String>{};
-    final viewCache = await database.readContentViewsCache(scope);
-    for (final row in viewCache) {
-      final itemId = row['item_id']?.toString();
-      final date = row['viewed_on']?.toString();
-      if (itemId == null || date == null) continue;
-      final key = '$itemId::$date';
-      viewKeys.add(key);
-      viewLastSeen[key] = row['last_viewed_at']?.toString() ?? '';
-    }
-
-    // Only pending non-playback events are added to the Growth projection.
-    // Audio playback history and completion are strictly device-local.
+    // This projection is used only to avoid recommending content already
+    // opened on this device. Raw events remain the source of truth.
+    final views = <String, Map<String, dynamic>>{};
     for (final event in events) {
-      if (event.synced || event.eventType == 'audio_completed') continue;
-
-      String? activityType;
-      switch (event.eventType) {
-        case 'item_opened':
-          activityType = switch (event.metadata['content_type']?.toString()) {
-            'quote' => 'quote_opened',
-            'audio' => 'audio_opened',
-            'mantra' => 'mantra_opened',
-            'meditation' => 'meditation_opened',
-            _ => 'content_opened',
-          };
-          final viewedOn = event.metadata['activity_date']?.toString() ??
-              ActivityStats.dateKey(event.occurredAt.toLocal());
-          final viewKey = '${event.itemId}::$viewedOn';
-          viewKeys.add(viewKey);
-          viewLastSeen[viewKey] = event.occurredAt.toUtc().toIso8601String();
-          break;
+      if (event.eventType != 'item_opened') continue;
+      final viewedOn = event.metadata['activity_date']?.toString() ??
+          _dateKey(event.occurredAt.toLocal());
+      final key = '${event.itemId}::$viewedOn';
+      final occurredAt = event.occurredAt.toUtc().toIso8601String();
+      final existing = views[key];
+      if (existing == null ||
+          occurredAt.compareTo(existing['last_viewed_at']?.toString() ?? '') > 0) {
+        views[key] = {
+          'item_id': event.itemId,
+          'viewed_on': viewedOn,
+          'last_viewed_at': occurredAt,
+        };
       }
-      if (activityType == null) continue;
-      final date = event.metadata['activity_date']?.toString() ??
-          ActivityStats.dateKey(event.occurredAt.toLocal());
-      final key = '$date::$activityType';
-      counts.update(key, (value) => value + 1, ifAbsent: () => 1);
     }
-
-    dailyProgress = counts.entries.map((entry) {
-      final parts = entry.key.split('::');
-      return <String, dynamic>{
-        'progress_date': parts.first,
-        'activity_type': parts.last,
-        'count': entry.value,
-      };
-    }).toList(growable: false)
-      ..sort(
-        (a, b) => b['progress_date']
-            .toString()
-            .compareTo(a['progress_date'].toString()),
-      );
-
-    contentViews = viewKeys.map((key) {
-      final parts = key.split('::');
-      return <String, dynamic>{
-        'item_id': parts.first,
-        'viewed_on': parts.last,
-        'last_viewed_at': viewLastSeen[key],
-      };
-    }).toList(growable: false);
+    contentViews = views.values.toList(growable: false);
 
     final playback = _readLocalPlayback(_userId);
     playbackHistory = playback.entries.map((entry) => <String, dynamic>{
@@ -289,26 +169,17 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       'completed': entry.value['completed'],
       'last_played_at': entry.value['last_played_at'],
     }).toList(growable: false);
-
-    xpTotal = ActivityStats.xpFromRows(dailyProgress);
-    dailyGoal = _readLocalDailyGoal(_userId);
   }
 
-  String _dailyGoalLocalKey(String? userId) =>
-      '${StorageKeys.dailyGoal}::${userId == null ? 'guest' : 'user_$userId'}';
-
-  String _dailyGoalPendingKey(String userId) =>
-      '${StorageKeys.dailyGoalSyncPending}::user_$userId';
+  String _dateKey(DateTime value) {
+    final local = value.toLocal();
+    return '${local.year.toString().padLeft(4, '0')}-'
+        '${local.month.toString().padLeft(2, '0')}-'
+        '${local.day.toString().padLeft(2, '0')}';
+  }
 
   String _playbackLocalKey(String? userId) =>
       '${StorageKeys.playbackCache}::${userId == null ? 'guest' : 'user_$userId'}';
-
-  int _readLocalDailyGoal(String? userId) {
-    final value = _storage.getInt(_dailyGoalLocalKey(userId));
-    return value != null && value >= 1 && value <= 20
-        ? value
-        : ActivityStats.defaultDailyGoal;
-  }
 
   Map<String, Map<String, dynamic>> _readLocalPlayback(String? userId) {
     final raw = _storage.getString(_playbackLocalKey(userId));
@@ -343,47 +214,6 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _storage.setString(_playbackLocalKey(userId), jsonEncode(values));
   }
 
-  Future<void> _migrateGuestDailyGoal(String userId) async {
-    if (_storage.getInt(_dailyGoalLocalKey(userId)) != null) return;
-    final guestGoal = _storage.getInt(_dailyGoalLocalKey(null));
-    if (guestGoal == null) return;
-    await _storage.setBool(_dailyGoalPendingKey(userId), true);
-    await _storage.setInt(_dailyGoalLocalKey(userId), guestGoal);
-    await _storage.remove(_dailyGoalLocalKey(null));
-    dailyGoal = guestGoal;
-  }
-
-  Future<void> _syncPendingDailyGoal(String userId) async {
-    final localGoal = _storage.getInt(_dailyGoalLocalKey(userId));
-    final pending = _storage.getBool(_dailyGoalPendingKey(userId)) ?? false;
-
-    if (pending && localGoal != null) {
-      await _client
-          .from('profiles')
-          .update({'daily_goal': _readLocalDailyGoal(userId)})
-          .eq('id', userId);
-    } else {
-      final profile = await _client
-          .from('profiles')
-          .select('daily_goal')
-          .eq('id', userId)
-          .maybeSingle();
-      if (_userId != userId) return;
-      final restored = (profile?['daily_goal'] as num?)?.toInt();
-      final value = restored != null && restored >= 1 && restored <= 20
-          ? restored
-          : ActivityStats.defaultDailyGoal;
-      await _storage.setInt(_dailyGoalLocalKey(userId), value);
-      dailyGoal = value;
-    }
-
-    if (_userId == userId) {
-      await _storage.remove(_dailyGoalPendingKey(userId));
-      await _storage.remove(_dailyGoalLocalKey(null));
-    }
-  }
-
-  /// Guest playback cache remains device-only and is never sent to Supabase.
   Future<void> _migrateGuestPlayback(String userId) async {
     final guestValues = _readLocalPlayback(null);
     if (guestValues.isNotEmpty) {
@@ -398,8 +228,7 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _storage.remove(_playbackLocalKey(null));
     }
 
-    // Retire legacy cloud-playback queue keys for every signed-in account,
-    // even when this device has no guest playback cache to migrate.
+    // Retire legacy cloud-playback queue keys. Playback remains device-local.
     await _storage.remove('activity_playback_sync_pending_v1::user_$userId');
     await _storage.remove('activity_playback_pending_items_v1::user_$userId');
   }
