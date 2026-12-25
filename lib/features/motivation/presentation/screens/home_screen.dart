@@ -1,3 +1,4 @@
+import "dart:async";
 import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
@@ -29,7 +30,29 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _recommendationRotationInterval = Duration(seconds: 30);
+
   bool _isExitSheetOpen = false;
+  int _recommendationRotationIndex = 0;
+  Timer? _recommendationRotationTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _recommendationRotationTimer = Timer.periodic(
+      _recommendationRotationInterval,
+      (_) {
+        if (!mounted) return;
+        setState(() => _recommendationRotationIndex++);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _recommendationRotationTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _showExitConfirmation() async {
     if (_isExitSheetOpen || !mounted) return;
@@ -148,6 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
       views: recommendationViews,
       now: DateTime.now(),
       userId: activity.currentUserId,
+      rotationIndex: _recommendationRotationIndex,
     );
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -221,6 +245,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
                 const SizedBox(height: 10),
                 MotionEntrance(
+                  key: ValueKey(_recommendationRotationIndex),
                   delay: const Duration(milliseconds: 70),
                   child: _DailyQuoteCard(
                   item: recommendation.item,
