@@ -598,7 +598,7 @@ class EngagementRepository {
       ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final itemDailyRows = changedItemDays.map((key) => itemDaily[key]!).map((value) => <String, dynamic>{
-      'user_id': userId, 'device_id': deviceId,
+      'user_id': userId,
       ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final dailyRows = changedDays.map((key) => daily[key]!).map((value) => <String, dynamic>{
