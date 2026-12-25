@@ -76,12 +76,9 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
       builder: (ctx, snap) {
         final granted = snap.data ?? false;
 
-        return _SectionCard(
-          title: "اعلان‌ها",
-          icon: Icons.notifications_active_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
               Text(
                 "کانفیگ‌های زمان‌بندی رو اینجا می‌سازی/ویرایش می‌کنی. بعدش توی جزئیات هر آیتم، انتخابشون می‌کنی.",
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -143,8 +140,7 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
               ] else ...[
                 ...np.configs.map((c) => _ConfigTile(config: c)),
               ],
-            ],
-          ),
+          ],
         );
       },
     );
@@ -162,12 +158,21 @@ class _ConfigTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final subtitle = _configSubtitle(config);
 
-    return NeumorphicCard(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Column(
-          children: [
+    final activeItemCount = np.rules
+        .where((rule) => rule.configId == config.id && rule.enabled)
+        .length;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NeumorphicCard(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              child: Column(
+                children: [
             Row(
               children: [
                 Expanded(
@@ -227,18 +232,53 @@ class _ConfigTile extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: NeumorphicIconActionButton(
-                icon: const Icon(Icons.tune),
-                label: const Text("مدیریت آیتم‌های این اعلان"),
-                onPressed: () => _showNotificationItems(context, config),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          NeumorphicCard(
+            margin: EdgeInsets.zero,
+            radius: 16,
+            depth: 4,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.tune_rounded, color: cs.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          "آیتم‌های این اعلان",
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        "$activeItemCount فعال",
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  NeumorphicIconActionButton(
+                    outlined: true,
+                    icon: const Icon(Icons.list_alt_rounded),
+                    label: const Text("انتخاب و مدیریت آیتم‌ها"),
+                    onPressed: () => _showNotificationItems(context, config),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -402,35 +442,47 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
                   else
                     Flexible(
                       fit: FlexFit.loose,
-                      child: ListView.separated(
+                      child: ListView.builder(
                         shrinkWrap: true,
+                        padding: const EdgeInsets.symmetric(vertical: 4),
                         itemCount: filtered.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
                         itemBuilder: (context, index) {
                           final item = filtered[index];
                           final enabled = activeIds.contains(item.id);
-                          return ListTile(
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                            title: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(switch (item.categoryId) {
-                              "quotes" => "جملات انگیزشی",
-                              "music" => "موسیقی",
-                              "mantra" => "مانترا",
-                              _ => item.categoryId,
-                            }),
-                            trailing: Switch(
-                              value: enabled,
-                              onChanged: (value) async {
-                                if (value) {
-                                  final ok = await _ensureNotifPermission(context);
-                                  if (!ok || !context.mounted) return;
-                                }
-                                await np.setItemSchedule(
-                                  itemId: item.id,
-                                  configId: widget.config.id,
-                                  enabled: value,
-                                );
-                              },
+                          return NeumorphicCard(
+                            margin: const EdgeInsets.symmetric(vertical: 5),
+                            radius: 14,
+                            depth: 4,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 2,
+                              ),
+                              title: Text(
+                                item.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(switch (item.categoryId) {
+                                "quotes" => "جملات انگیزشی",
+                                "music" => "موسیقی",
+                                "mantra" => "مانترا",
+                                _ => item.categoryId,
+                              }),
+                              trailing: Switch(
+                                value: enabled,
+                                onChanged: (value) async {
+                                  if (value) {
+                                    final ok = await _ensureNotifPermission(context);
+                                    if (!ok || !context.mounted) return;
+                                  }
+                                  await np.setItemSchedule(
+                                    itemId: item.id,
+                                    configId: widget.config.id,
+                                    enabled: value,
+                                  );
+                                },
+                              ),
                             ),
                           );
                         },
