@@ -103,7 +103,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
 
               await ItemDetailSheet.show(context, itemId: it.id);
 
-              if (!mounted) return;
+              if (!context.mounted) return;
               context.read<MotivationProvider>().clearSelectedItem();
               setState(() => _activeItemId = null);
             },
