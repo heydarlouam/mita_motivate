@@ -134,7 +134,7 @@ class MotivationProvider extends ChangeNotifier {
         }
         debugPrint(
           '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] cached_items=${cached.length}; '
-          'visibility_scope=${_catalogCache.visibilityScope}',
+          'access=${_catalogCache.isAuthenticated ? 'authenticated' : 'anonymous'}',
         );
       }
     } catch (error, stackTrace) {
