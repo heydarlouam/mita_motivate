@@ -38,6 +38,14 @@ class CentralSyncService extends ChangeNotifier {
   DateTime? lastSuccessfulSync;
   String? lastError;
   int pendingChangesCount = 0;
+  int pendingEngagementEventsCount = 0;
+  int pendingFavoritesCount = 0;
+  bool notificationsSyncPending = false;
+
+  bool get hasUnbackedUpData =>
+      pendingEngagementEventsCount > 0 ||
+      pendingFavoritesCount > 0 ||
+      notificationsSyncPending;
 
   void registerNotificationsSync(SyncTask task) {
     _notificationsSync = task;
@@ -233,23 +241,37 @@ class CentralSyncService extends ChangeNotifier {
 
   Future<void> _refreshPendingCount() async {
     try {
-      var count = 0;
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      count += await _engagementRepository.pendingSyncableEventCount();
+      final engagementCount =
+          await _engagementRepository.pendingSyncableEventCount();
+      var favoriteCount = 0;
+      var notificationPending = false;
 
       if (userId != null) {
-        if (_storage.getBool('${StorageKeys.notificationsSyncPending}::user_$userId') ?? false) {
-          count++;
-        }
-        final favoriteRaw = _storage.getString('favorites_pending_ops_v1::user_$userId');
+        notificationPending = _storage.getBool(
+              '${StorageKeys.notificationsSyncPending}::user_$userId',
+            ) ??
+            false;
+
+        final favoriteRaw =
+            _storage.getString('favorites_pending_ops_v1::user_$userId');
         if (favoriteRaw != null && favoriteRaw.isNotEmpty) {
           try {
             final decoded = jsonDecode(favoriteRaw);
-            if (decoded is List) count += decoded.length;
-          } catch (_) {}
+            if (decoded is List) favoriteCount = decoded.length;
+          } catch (_) {
+            // Keep malformed queues visible as pending instead of hiding them.
+            favoriteCount = 1;
+          }
         }
       }
-      pendingChangesCount = count;
+
+      pendingEngagementEventsCount = engagementCount;
+      pendingFavoritesCount = favoriteCount;
+      notificationsSyncPending = notificationPending;
+      pendingChangesCount = engagementCount +
+          favoriteCount +
+          (notificationPending ? 1 : 0);
     } catch (_) {
       // Status counters must never block synchronization or local UI.
     }
