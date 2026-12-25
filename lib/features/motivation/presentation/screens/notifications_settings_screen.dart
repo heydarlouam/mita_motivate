@@ -130,7 +130,7 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
                       label: const Text("ساخت کانفیگ"),
                       onPressed: () async {
                         final created = await _showConfigEditor(context, initial: null);
-                        if (created == null || !mounted) return;
+                        if (created == null || !context.mounted) return;
                         await context.read<NotificationsProvider>().addConfig(created);
                       },
                     ),
