@@ -69,6 +69,7 @@ Future<void> setupLocator() async {
       storage: locator<AppStorage>(),
       database: locator<MitaDatabase>(),
       centralSync: locator<CentralSyncService>(),
+      engagementRepository: locator<EngagementRepository>(),
     ),
   );
 
