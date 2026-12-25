@@ -1,5 +1,4 @@
 import "package:flutter/material.dart";
-import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:provider/provider.dart";
@@ -123,5 +122,6 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
         },
       );
     });
-  }}
+  }
+}
 
