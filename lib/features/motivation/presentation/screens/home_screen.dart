@@ -252,12 +252,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     delay: Duration(milliseconds: 55 * entry.key.clamp(0, 5).toInt()),
                     child: _CategoryCard(
                       category: entry.value,
-                      onTap: () => Navigator.push(
-                        context,
-                        SlowMaterialPageRoute(
+                      onTap: () async {
+                        final loaded = await context.read<MotivationProvider>().loadSubcategories(entry.value.id);
+                        if (!context.mounted) return;
+                        if (!loaded) {
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(const SnackBar(
+                              content: Text(
+                                'برای مشاهده این بخش، لطفاً اینترنت دستگاه خود را روشن کنید و دوباره تلاش کنید.',
+                                textAlign: TextAlign.right,
+                              ),
+                              behavior: SnackBarBehavior.floating,
+                            ));
+                          return;
+                        }
+                        await Navigator.push(context, SlowMaterialPageRoute(
                           builder: (_) => MotivationFlowScreen(category: entry.value),
-                        ),
-                      ),
+                        ));
+                      },
                     ),
                   ),
                 )),
