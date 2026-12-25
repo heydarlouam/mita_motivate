@@ -1,6 +1,4 @@
-import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
-import "package:firebase_crashlytics/firebase_crashlytics.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 
@@ -79,80 +77,7 @@ class _SplashGateState extends State<SplashGate> {
 
     if (!_seenOnboarding) return const NotificationsOnboardingScreen();
 
-    return Stack(
-      children: [
-        const HomeScreen(),
-        if (kDebugMode)
-          Positioned(
-            right: 16,
-            bottom: 92,
-            child: SafeArea(
-              child: FloatingActionButton.small(
-                heroTag: "crashlytics_debug_test",
-                tooltip: "Crashlytics test",
-                backgroundColor: Colors.deepOrange,
-                foregroundColor: Colors.white,
-                onPressed: _showCrashlyticsTestDialog,
-                child: const Icon(Icons.bug_report),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Future<void> _showCrashlyticsTestDialog() async {
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Crashlytics test"),
-        content: const Text(
-          "این ابزار فقط در نسخه Debug نمایش داده می‌شود. "
-          "ابتدا خطای غیرکشنده را ثبت کن. تست Crash واقعی برنامه را می‌بندد.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("لغو"),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              await FirebaseCrashlytics.instance.recordError(
-                StateError("MITA_CRASHLYTICS_NON_FATAL_TEST"),
-                StackTrace.current,
-                reason: "Manual non-fatal Crashlytics verification",
-                fatal: false,
-              );
-              await FirebaseCrashlytics.instance.sendUnsentReports();
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text("گزارش آزمایشی ثبت و برای ارسال صف‌بندی شد."),
-                ),
-              );
-            },
-            child: const Text("ثبت خطای آزمایشی"),
-          ),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              foregroundColor: Colors.red,
-            ),
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              await FirebaseCrashlytics.instance.setCustomKey(
-                "mita_crashlytics_test",
-                true,
-              );
-              FirebaseCrashlytics.instance.crash();
-            },
-            child: const Text("Crash واقعی (بستن برنامه)"),
-          ),
-        ],
-      ),
-    );
-  }
-}
+    return const HomeScreen();}
 
 class _SplashScreen extends StatelessWidget {
   const _SplashScreen();
