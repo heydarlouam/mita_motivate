@@ -6,12 +6,12 @@ class SettingsLocalDataSource {
   SettingsLocalDataSource(this.storage);
 
   String _scope = "guest";
-  String _key(String key) => "${_scope}::${key}";
+  String _key(String key) => "$_scope::$key";
 
   /// Separates guest preferences from every signed-in account.
   /// Existing unscoped preferences are migrated to the first account only.
   Future<void> setScope(String? userId) async {
-    final nextScope = userId == null ? "guest" : "user_${userId}";
+    final nextScope = userId == null ? "guest" : "user_$userId";
     if (nextScope == _scope) return;
     _scope = nextScope;
     if (userId == null) return;
