@@ -288,18 +288,39 @@ class CatalogCacheService {
     return null;
   }
 
-  /// Downloads an audio asset once and keeps it in the app's private local
-  /// files. Playback thereafter uses the cached file, including offline.
-  /// Audio files are device-only and are never uploaded or account-synced.
+  /// Uses a completed local cache immediately. On a cache miss, returns a
+  /// short-lived streaming URL instead of waiting for the full audio download.
+  /// The audio file is prefetched after playback starts.
   Future<MusicItemModel> resolveAudioSource(MusicItemModel item) async {
     final path = item.audioObjectPath;
     if (path == null || path.isEmpty) return item;
+
+    final bucketId = item.audioBucketId ?? 'private-audio';
+    final cachedPath = await _audioCache.getCachedPath(
+      bucketId: bucketId,
+      objectPath: path,
+    );
+    if (cachedPath != null) {
+      return _copyMusicWithSource(item, cachedPath);
+    }
+
     try {
-      final localPath = await _audioCache.getOrDownload(
-        bucketId: item.audioBucketId ?? 'private-audio',
-        objectPath: path,
-      );
-      return MusicItemModel(
+      final streamingUrl = await _client.storage
+          .from(bucketId)
+          .createSignedUrl(path, 21600);
+      return _copyMusicWithSource(item, streamingUrl);
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_AUDIO][SOURCE] signed URL failed for ${item.id}: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return item;
+    }
+  }
+
+  MusicItemModel _copyMusicWithSource(
+    MusicItemModel item,
+    String source,
+  ) =>
+      MusicItemModel(
         id: item.id,
         title: item.title,
         content: item.content,
@@ -307,16 +328,10 @@ class CatalogCacheService {
         subcategoryId: item.subcategoryId,
         iconKey: item.iconKey,
         durationSec: item.durationSec,
-        source: localPath,
+        source: source,
         audioBucketId: item.audioBucketId,
         audioObjectPath: item.audioObjectPath,
       );
-    } catch (error, stackTrace) {
-      debugPrint('[MITA_AUDIO][CACHE] download failed for ${item.id}: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      return item;
-    }
-  }
 
   Future<List<Map<String, dynamic>>> _refreshScope({
     required String entityType,
