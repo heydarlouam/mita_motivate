@@ -19,10 +19,10 @@ class MusicDataSourceImpl implements MusicDataSource {
     bool includeAudioAssets = true,
   }) async {
     final selection = includeAudioAssets
-        ? 'legacy_key, id, title, body, description, icon_key, metadata, '
+        ? 'legacy_key, id, title, body, description, icon_key, '
             'categories!inner(slug), subcategories!inner(slug), '
             'audio_assets(bucket_id, object_path, mime_type, duration_seconds)'
-        : 'legacy_key, id, title, body, description, icon_key, metadata, '
+        : 'legacy_key, id, title, body, description, icon_key, '
             'categories!inner(slug), subcategories!inner(slug)';
     var query = _client
         .from('content_items')
@@ -42,7 +42,6 @@ class MusicDataSourceImpl implements MusicDataSource {
       final row = value as Map<String, dynamic>;
       final category = row['categories'] as Map<String, dynamic>;
       final subcategory = row['subcategories'] as Map<String, dynamic>;
-      final metadata = (row['metadata'] as Map?)?.cast<String, dynamic>() ?? {};
 
       final rawAssets = includeAudioAssets ? row['audio_assets'] : null;
       Map<String, dynamic>? audioAsset;
@@ -60,9 +59,7 @@ class MusicDataSourceImpl implements MusicDataSource {
           categoryId: category['slug'].toString(),
           subcategoryId: subcategory['slug'].toString(),
           iconKey: row['icon_key']?.toString(),
-          durationSec:
-              (audioAsset?['duration_seconds'] as num?)?.toInt() ??
-              (metadata['duration_seconds'] as num?)?.toInt(),
+          durationSec: (audioAsset?['duration_seconds'] as num?)?.toInt(),
           audioBucketId: audioAsset?['bucket_id']?.toString() ??
               (audioAsset == null ? null : 'private-audio'),
           audioObjectPath: audioAsset?['object_path']?.toString(),
