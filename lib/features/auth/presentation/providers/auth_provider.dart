@@ -29,6 +29,7 @@ class AuthProvider extends ChangeNotifier {
       notifyListeners();
     });
     unawaited(_loadProfile());
+    if (_user != null) unawaited(_claimInstallation(transfer: false));
   }
 
   final VoidCallback onPasswordRecovery;
@@ -43,6 +44,7 @@ class AuthProvider extends ChangeNotifier {
   Map<String, dynamic>? _profile;
   bool isLoading = false;
   bool isProfileLoading = false;
+  bool deviceTransferRequired = false;
   String? errorMessage;
 
   User? get user => _user;
@@ -86,6 +88,7 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       _user = response.user;
+      await _claimInstallation(transfer: false);
       try {
         await _applyUserChanged(_user?.id);
       } catch (error) {
@@ -116,11 +119,33 @@ class AuthProvider extends ChangeNotifier {
         );
       }
       _user = response.user;
+      await _claimInstallation(transfer: false);
       try {
         await _applyUserChanged(_user?.id);
       } catch (error) {
         debugPrint('[MITA_AUTH] post-registration local migration failed: $error');
       }
+      await _loadProfile();
+    });
+  }
+
+  Future<void> _claimInstallation({required bool transfer}) async {
+    final result = await _client.rpc(
+      'claim_account_installation',
+      params: {'p_transfer': transfer},
+    );
+    final payload = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+    deviceTransferRequired = payload['status'] == 'transfer_required';
+    notifyListeners();
+    if (payload['status'] != 'active' && !deviceTransferRequired) {
+      throw StateError('دستگاه فعلی نتوانست برای حساب فعال شود.');
+    }
+  }
+
+  Future<bool> transferAccountToThisDevice() async {
+    return _run(() async {
+      await _claimInstallation(transfer: true);
+      if (deviceTransferRequired) throw StateError('انتقال حساب انجام نشد.');
       await _loadProfile();
     });
   }
@@ -169,9 +194,15 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
     var success = false;
     try {
+      try {
+        await _client.rpc('release_account_installation');
+      } catch (error) {
+        debugPrint('[MITA_AUTH] device release failed; signing out locally: $error');
+      }
       await _client.auth.signOut();
       _user = null;
       _profile = null;
+      deviceTransferRequired = false;
       try {
         await _applyUserChanged(null);
       } catch (error) {
