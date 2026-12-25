@@ -25,8 +25,8 @@ import "features/motivation/presentation/screens/splash_gate.dart";
 import 'core/services/service_locator.dart';
 import 'core/notifications/notification_service.dart';
 
-void main() {
-  SentryFlutter.init(
+Future<void> main() async {
+  await SentryFlutter.init(
     (options) {
       options
         ..dsn = const String.fromEnvironment(
@@ -38,35 +38,33 @@ void main() {
         ..enableAutoSessionTracking = false
         ..sendDefaultPii = false;
     },
-    appRunner: () {
-      runZonedGuarded(() async {
-        WidgetsFlutterBinding.ensureInitialized();
+    appRunner: () async {
+      // Keep binding initialization and runApp in the same Zone managed by
+      // SentryFlutter.init. A nested runZonedGuarded here causes Zone mismatch.
+      WidgetsFlutterBinding.ensureInitialized();
 
-        await Supabase.initialize(
-          url: const String.fromEnvironment(
-            "SUPABASE_URL",
-            defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
-          ),
-          publishableKey: const String.fromEnvironment(
-            "SUPABASE_PUBLISHABLE_KEY",
-            defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
-          ),
+      await Supabase.initialize(
+        url: const String.fromEnvironment(
+          "SUPABASE_URL",
+          defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
+        ),
+        publishableKey: const String.fromEnvironment(
+          "SUPABASE_PUBLISHABLE_KEY",
+          defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
+        ),
+      );
+      await setupLocator();
+
+      // Send one explicit test event only when SENTRY_TEST=true is supplied.
+      // This avoids generating test issues during normal app launches.
+      if (const bool.fromEnvironment("SENTRY_TEST", defaultValue: false)) {
+        await Sentry.captureException(
+          Exception("GlitchTip integration test event"),
         );
-        await setupLocator();
+        await Sentry.flush(timeout: const Duration(seconds: 10));
+      }
 
-        // Send one explicit test event only when SENTRY_TEST=true is supplied.
-        // This avoids generating test issues during normal app launches.
-        if (const bool.fromEnvironment("SENTRY_TEST", defaultValue: false)) {
-          await Sentry.captureException(
-            Exception("GlitchTip integration test event"),
-          );
-        }
-
-        runApp(const MyApp());
-      }, (error, stack) {
-        debugPrint("Uncaught startup error: $error\\n$stack");
-        Sentry.captureException(error, stackTrace: stack);
-      });
+      runApp(const MyApp());
     },
   );
 }
