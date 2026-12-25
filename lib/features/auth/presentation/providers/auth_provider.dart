@@ -9,14 +9,12 @@ class AuthProvider extends ChangeNotifier {
     this.onUserChanged,
   }) {
     _user = _client.auth.currentUser;
-    if (onUserChanged != null) {
-      unawaited(onUserChanged!(_user?.id));
-    }
+    unawaited(_applyUserChanged(_user?.id));
     _authSubscription = _client.auth.onAuthStateChange.listen((state) async {
       _user = state.session?.user;
       // Switch the active local profile before notifying screens about the
-      // newly authenticated identity.
-      await onUserChanged?.call(_user?.id);
+      // newly authenticated identity. Duplicate SDK events share one operation.
+      await _applyUserChanged(_user?.id);
       if (state.event == AuthChangeEvent.passwordRecovery) {
         onPasswordRecovery();
       }
@@ -30,6 +28,9 @@ class AuthProvider extends ChangeNotifier {
   final Future<void> Function(String? userId)? onUserChanged;
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
+  Future<void> _userChangeQueue = Future<void>.value();
+  String? _lastQueuedUserId;
+  bool _hasQueuedUserChange = false;
 
   User? _user;
   Map<String, dynamic>? _profile;
@@ -46,6 +47,19 @@ class AuthProvider extends ChangeNotifier {
           ? (_profile!['display_name'] as String).trim()
           : email;
 
+  Future<void> _applyUserChanged(String? userId) {
+    if (_hasQueuedUserChange && _lastQueuedUserId == userId) {
+      return _userChangeQueue;
+    }
+    _hasQueuedUserChange = true;
+    _lastQueuedUserId = userId;
+    final next = _userChangeQueue
+        .catchError((_) {})
+        .then((_) async => onUserChanged?.call(userId));
+    _userChangeQueue = next;
+    return next;
+  }
+
   Future<bool> signIn({
     required String email,
     required String password,
@@ -56,7 +70,7 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       _user = response.user;
-      await onUserChanged?.call(_user?.id);
+      await _applyUserChanged(_user?.id);
       await _loadProfile();
     });
   }
@@ -82,7 +96,7 @@ class AuthProvider extends ChangeNotifier {
         );
       }
       _user = response.user;
-      await onUserChanged?.call(_user?.id);
+      await _applyUserChanged(_user?.id);
       await _loadProfile();
     });
   }
@@ -125,18 +139,26 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
-  Future<void> signOut() async {
+  Future<bool> signOut() async {
     errorMessage = null;
+    isLoading = true;
+    notifyListeners();
+    var success = false;
     try {
       await _client.auth.signOut();
+      _user = null;
       _profile = null;
-      await onUserChanged?.call(null);
+      await _applyUserChanged(null);
+      success = true;
     } on AuthException catch (error) {
       errorMessage = _friendlyMessage(error.message);
     } catch (_) {
       errorMessage = 'خروج از حساب انجام نشد. اتصال اینترنت را بررسی کنید.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
     }
-    notifyListeners();
+    return success;
   }
 
   Future<void> _loadProfile() async {
