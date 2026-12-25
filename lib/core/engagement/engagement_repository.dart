@@ -490,7 +490,7 @@ class EngagementRepository {
         if (topicId != null && topicId.isNotEmpty) {
           final topicType = (subcategoryId?.isNotEmpty == true)
               ? 'subcategory' : 'category';
-          final topicKey = '$topicId::$topicType::${date}';
+          final topicKey = '$topicId::$topicType::$date';
           final topic = Map<String, dynamic>.from(topics[topicKey] as Map? ?? {
             'topic_id': topicId,
             'topic_type': topicType,
