@@ -31,7 +31,9 @@ void main() {
     await Codeskop.init(
       apiKey: const String.fromEnvironment(
         "CODESKOP_API_KEY",
-        defaultValue: "cs_test_pk_1CmULNsVyyy48VME",
+        defaultValue: kReleaseMode
+            ? "cs_live_pk_TuxPCLBmFQdXYe2"
+            : "cs_test_pk_qcTMGUVacL63v1Tb",
       ),
       endpoint: "https://api.codeskop.com",
     );
