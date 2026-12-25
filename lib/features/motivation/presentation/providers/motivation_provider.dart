@@ -41,6 +41,9 @@ class MotivationProvider extends ChangeNotifier {
   bool isLoadingRecommendations = false;
   String? recommendationError;
   int _recommendationRequestId = 0;
+  int _categoriesRequestId = 0;
+  int _subcategoriesRequestId = 0;
+  int _itemsRequestId = 0;
 
   // ---------------- Local cache ----------------
   final Map<String, ItemEntity> _itemCache = <String, ItemEntity>{};
@@ -70,6 +73,9 @@ class MotivationProvider extends ChangeNotifier {
     // Drop every previously visible item before requesting the new RLS view.
     _itemCache.clear();
     _recommendationRequestId++;
+    _categoriesRequestId++;
+    _subcategoriesRequestId++;
+    _itemsRequestId++;
     isLoadingRecommendations = false;
     recommendationItems = const [];
     categories = [];
@@ -152,6 +158,7 @@ class MotivationProvider extends ChangeNotifier {
 
   // ---------------- Loads ----------------
   Future<void> loadCategories({bool forceRefresh = false}) async {
+    final requestId = ++_categoriesRequestId;
     final hadLocal = categories.isNotEmpty;
     isLoading = !hadLocal;
     error = null;
@@ -159,12 +166,15 @@ class MotivationProvider extends ChangeNotifier {
 
     try {
       final cached = await _catalogCache.getCachedCategories();
+      if (requestId != _categoriesRequestId) return;
       categories = cached;
       notifyListeners();
 
       if (cached.isEmpty || forceRefresh) {
         try {
-          categories = await _catalogCache.refreshCategories();
+          final refreshed = await _catalogCache.refreshCategories();
+          if (requestId != _categoriesRequestId) return;
+          categories = refreshed;
         } catch (refreshError, stackTrace) {
           debugPrint('[MITA_CATALOG][CATEGORIES] refresh failed: $refreshError');
           debugPrintStack(stackTrace: stackTrace);
@@ -178,12 +188,15 @@ class MotivationProvider extends ChangeNotifier {
       debugPrintStack(stackTrace: stackTrace);
       error = 'خواندن دسته‌بندی‌های ذخیره‌شده انجام نشد.';
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (requestId == _categoriesRequestId) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> loadSubcategories(String categoryId) async {
+    final requestId = ++_subcategoriesRequestId;
     subcategories = [];
     isLoading = true;
     error = null;
@@ -192,6 +205,7 @@ class MotivationProvider extends ChangeNotifier {
     try {
       final cached =
           await _catalogCache.getCachedSubcategories(categoryId);
+      if (requestId != _subcategoriesRequestId) return;
       subcategories = cached;
       notifyListeners();
 
@@ -199,8 +213,10 @@ class MotivationProvider extends ChangeNotifier {
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
       if (shouldRefresh) {
         try {
-          subcategories =
+          final refreshed =
               await _catalogCache.refreshSubcategories(categoryId);
+          if (requestId != _subcategoriesRequestId) return;
+          subcategories = refreshed;
         } catch (refreshError, stackTrace) {
           debugPrint(
             '[MITA_CATALOG][SUBCATEGORIES] category=$categoryId refresh failed: $refreshError',
@@ -216,12 +232,15 @@ class MotivationProvider extends ChangeNotifier {
       debugPrintStack(stackTrace: stackTrace);
       error = 'خواندن زیر‌دسته‌های ذخیره‌شده انجام نشد.';
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (requestId == _subcategoriesRequestId) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> loadItems(String categoryId, String subcategoryId) async {
+    final requestId = ++_itemsRequestId;
     items = [];
     isLoading = true;
     error = null;
@@ -230,6 +249,7 @@ class MotivationProvider extends ChangeNotifier {
     try {
       final cached =
           await _catalogCache.getCachedItems(categoryId, subcategoryId);
+      if (requestId != _itemsRequestId) return;
       items = cached;
       for (final item in cached) {
         _cacheItem(item);
@@ -240,7 +260,10 @@ class MotivationProvider extends ChangeNotifier {
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
       if (shouldRefresh) {
         try {
-          items = await _catalogCache.refreshItems(categoryId, subcategoryId);
+          final refreshed =
+              await _catalogCache.refreshItems(categoryId, subcategoryId);
+          if (requestId != _itemsRequestId) return;
+          items = refreshed;
           for (final item in items) {
             _cacheItem(item);
           }
@@ -262,8 +285,10 @@ class MotivationProvider extends ChangeNotifier {
       debugPrintStack(stackTrace: stackTrace);
       error = 'خواندن محتوای ذخیره‌شده انجام نشد.';
     } finally {
-      isLoading = false;
-      notifyListeners();
+      if (requestId == _itemsRequestId) {
+        isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
