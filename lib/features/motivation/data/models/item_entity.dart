@@ -21,6 +21,7 @@ abstract class ItemEntity {
   final String categoryId;
   final String subcategoryId;
   final String? iconKey;
+  final String? description;
   final String language;
   final String accessLevel;
 
@@ -31,6 +32,7 @@ abstract class ItemEntity {
     required this.categoryId,
     required this.subcategoryId,
     this.iconKey,
+    this.description,
     this.language = 'fa',
     this.accessLevel = 'free',
   });
