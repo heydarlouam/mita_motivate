@@ -16,7 +16,7 @@ class NotificationsLocalDataSource {
     String? userId, {
     bool migrateGuestData = true,
   }) async {
-    final nextScope = userId == null ? "guest" : "user_${userId}";
+    final nextScope = userId == null ? "guest" : "user_$userId";
     if (nextScope == _scope) return;
     _scope = nextScope;
     if (userId == null) return;
