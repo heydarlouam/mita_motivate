@@ -47,6 +47,41 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     );
   }
 
+  IconData _subcategoryIcon(String? key) {
+    return switch (key) {
+      'self_improvement' => Icons.self_improvement_rounded,
+      'spa' => Icons.spa_rounded,
+      'favorite' => Icons.favorite_rounded,
+      'favorite_border' => Icons.favorite_border_rounded,
+      'psychology' => Icons.psychology_rounded,
+      'lightbulb' => Icons.lightbulb_rounded,
+      'wb_sunny' => Icons.wb_sunny_rounded,
+      'nightlight' => Icons.nightlight_rounded,
+      'dark_mode' => Icons.dark_mode_rounded,
+      'bolt' => Icons.bolt_rounded,
+      'auto_awesome' => Icons.auto_awesome_rounded,
+      'stars' => Icons.stars_rounded,
+      'flag' => Icons.flag_rounded,
+      'emoji_events' => Icons.emoji_events_rounded,
+      'fitness_center' => Icons.fitness_center_rounded,
+      'menu_book' => Icons.menu_book_rounded,
+      'headphones' => Icons.headphones_rounded,
+      'music_note' => Icons.music_note_rounded,
+      'graphic_eq' => Icons.graphic_eq_rounded,
+      'volunteer_activism' => Icons.volunteer_activism_rounded,
+      'groups' => Icons.groups_rounded,
+      'person' => Icons.person_rounded,
+      'school' => Icons.school_rounded,
+      'work' => Icons.work_rounded,
+      'water_drop' => Icons.water_drop_rounded,
+      'local_florist' => Icons.local_florist_rounded,
+      'air' => Icons.air_rounded,
+      'check_circle' => Icons.check_circle_rounded,
+      'schedule' => Icons.schedule_rounded,
+      _ => Icons.auto_awesome_rounded,
+    };
+  }
+
   Widget _body(BuildContext context, MotivationProvider p) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -88,7 +123,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
                 Row(children: [
                   Container(width: 42, height: 42,
                     decoration: BoxDecoration(color: accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(14)),
-                    child: Icon(Icons.auto_awesome_rounded, color: accent)),
+                    child: Icon(_subcategoryIcon(box.iconKey), color: accent)),
                   const Spacer(),
                   Icon(Icons.arrow_outward_rounded, size: 17, color: colors.onSurfaceVariant),
                 ]),
