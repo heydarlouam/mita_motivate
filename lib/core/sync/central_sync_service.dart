@@ -157,7 +157,7 @@ class CentralSyncService extends ChangeNotifier {
     return tracked;
   }
 
-  Future<void> _execute() async {
+  Future<bool> _execute() async {
     isSyncing = true;
     lastError = null;
     notifyListeners();
