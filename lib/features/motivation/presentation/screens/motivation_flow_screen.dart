@@ -229,7 +229,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 28),
       children: [
         Material(
-          color: cs.surfaceContainerHighest.withOpacity(0.58),
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.58),
           borderRadius: BorderRadius.circular(26),
           child: InkWell(
             borderRadius: BorderRadius.circular(26),
@@ -238,7 +238,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26),
-                border: Border.all(color: cs.outlineVariant.withOpacity(0.55)),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.55)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,7 +359,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       children: [
         // Return one level up: items -> selected subcategory list.
         Material(
-          color: cs.surfaceContainerHighest.withOpacity(0.62),
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.62),
           borderRadius: BorderRadius.circular(26),
           child: InkWell(
             borderRadius: BorderRadius.circular(26),
@@ -690,7 +690,7 @@ class _CollectionItemTile extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: cs.outlineVariant.withOpacity(0.7)),
+            border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
           ),
           child: content,
         ),
