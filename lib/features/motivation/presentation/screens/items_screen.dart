@@ -53,7 +53,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text("${widget.category.title} • ${widget.subcategory.title}"),
+          title: Text(widget.subcategory.title),
         ),
         body: Padding(
           padding: const EdgeInsets.all(12),
@@ -97,6 +97,8 @@ class _ItemsScreenState extends State<ItemsScreen> {
           opacity: (_activeItemId == it.id) ? 0.35 : 1.0,
           child: ItemCard(
             title: it.title,
+            indexLabel: (index + 1).toString().padLeft(2, "0"),
+            subtitle: it.language.toUpperCase(),
             trailing: trailing,
             onTap: () async {
               setState(() => _activeItemId = it.id);
