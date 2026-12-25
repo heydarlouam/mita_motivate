@@ -52,25 +52,6 @@ class MusicDataSourceImpl implements MusicDataSource {
         audioAsset = rawAssets.cast<String, dynamic>();
       }
 
-      String? source;
-      if (includeAudioAssets && audioAsset != null) {
-        final bucketId = audioAsset['bucket_id']?.toString() ?? 'private-audio';
-        final objectPath = audioAsset['object_path']?.toString();
-        if (objectPath != null && objectPath.isNotEmpty) {
-          try {
-            // Private bucket URLs are temporary and are only issued after
-            // Storage RLS confirms free access or an active entitlement.
-            source = await _client.storage
-                .from(bucketId)
-                .createSignedUrl(objectPath, 21600);
-          } catch (_) {
-            // Keep the catalog visible; playback stays unavailable when the
-            // current session cannot access this audio asset.
-            source = null;
-          }
-        }
-      }
-
       items.add(
         MusicItemModel(
           id: (row['legacy_key'] ?? row['id']).toString(),
@@ -82,7 +63,6 @@ class MusicDataSourceImpl implements MusicDataSource {
           durationSec:
               (audioAsset?['duration_seconds'] as num?)?.toInt() ??
               (metadata['duration_seconds'] as num?)?.toInt(),
-          source: source,
           audioBucketId: audioAsset?['bucket_id']?.toString() ??
               (audioAsset == null ? null : 'private-audio'),
           audioObjectPath: audioAsset?['object_path']?.toString(),
