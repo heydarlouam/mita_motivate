@@ -32,8 +32,15 @@ class FavoritesProvider extends ChangeNotifier {
     locator<CentralSyncService>().registerFavoritesSync(
       () => _syncForCurrentAccount(notifyState: false),
     );
-    _authSubscription = _client.auth.onAuthStateChange.listen((_) {
-      unawaited(_loadLocalFavoritesForCurrentAccount());
+    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
+      // A login or restored session should hydrate this account's favorites
+      // from the cloud. Do not sync on token refreshes or ordinary page opens.
+      if (state.event == AuthChangeEvent.signedIn ||
+          state.event == AuthChangeEvent.initialSession) {
+        unawaited(_handleAuthenticatedSession());
+      } else {
+        unawaited(_loadLocalFavoritesForCurrentAccount());
+      }
     });
     unawaited(_init());
   }
@@ -51,6 +58,18 @@ class FavoritesProvider extends ChangeNotifier {
 
   Future<void> _init() async {
     await _loadLocalFavoritesForCurrentAccount();
+  }
+
+  Future<void> _handleAuthenticatedSession() async {
+    await _loadLocalFavoritesForCurrentAccount();
+    if (_client.auth.currentUser == null) return;
+    try {
+      await _syncForCurrentAccount();
+    } catch (error, stackTrace) {
+      // Keep the local list available when the network is unavailable.
+      debugPrint('[MITA_FAVORITES][AUTH] cloud hydration failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   Future<void> _loadLocalFavoritesForCurrentAccount() async {
@@ -103,6 +122,35 @@ class FavoritesProvider extends ChangeNotifier {
       debugPrint('[MITA_SYNC][FAVORITES] replaying pending local operations');
       await _syncPendingFavoriteOps(user.id);
       debugPrint('[MITA_SYNC][FAVORITES] pending operations replayed');
+
+      // Merge the current local snapshot into the cloud before pulling it.
+      // This preserves favorites already on this device as well as favorites
+      // that exist only in the account's Supabase row.
+      final localIdsToMerge = _ids.toSet();
+      final unmatchedLocalIds = <String>{};
+      if (localIdsToMerge.isNotEmpty) {
+        final localRows = await _client
+            .from('content_items')
+            .select('id, legacy_key')
+            .inFilter('legacy_key', localIdsToMerge.toList());
+        final mappedLocalRows = (localRows as List)
+            .whereType<Map<String, dynamic>>()
+            .toList(growable: false);
+        final mappedLocalIds = mappedLocalRows
+            .map((row) => row['id'].toString())
+            .toList(growable: false);
+        final mappedLegacyKeys = mappedLocalRows
+            .map((row) => row['legacy_key']?.toString())
+            .whereType<String>()
+            .toSet();
+        unmatchedLocalIds.addAll(localIdsToMerge.difference(mappedLegacyKeys));
+        if (mappedLocalIds.isNotEmpty) {
+          await _client.rpc(
+            'merge_favorites',
+            params: {'p_content_item_ids': mappedLocalIds},
+          );
+        }
+      }
 
       // Merge guest favorites into the signed-in account once. Keep any
       // guest IDs that cannot yet be mapped so an incomplete catalog lookup
@@ -159,6 +207,9 @@ class FavoritesProvider extends ChangeNotifier {
         }
       }
 
+      // Preserve local IDs that could not yet be mapped to content_items.
+      // They remain on-device and can be retried after the catalog is repaired.
+      nextIds.addAll(unmatchedLocalIds);
       debugPrint('[MITA_SYNC][FAVORITES] cloud favorites mapped; count=${nextIds.length}');
       _ids
         ..clear()
