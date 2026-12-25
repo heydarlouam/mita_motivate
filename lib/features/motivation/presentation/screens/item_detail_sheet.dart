@@ -232,7 +232,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final bg = isDark ? cs.onSurface.withOpacity(0.08) : cs.onSurface.withOpacity(0.04);
+    final bg = isDark ? cs.onSurface.withValues(alpha: 0.08) : cs.onSurface.withValues(alpha: 0.04);
 
     final notif = context.read<NotificationService>();
     final np = context.watch<NotificationsProvider>();
@@ -246,7 +246,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             color: bg,
-            border: Border.all(color: cs.onSurface.withOpacity(isDark ? 0.10 : 0.06)),
+            border: Border.all(color: cs.onSurface.withValues(alpha: isDark ? 0.10 : 0.06)),
           ),
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -269,7 +269,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
               const SizedBox(height: 6),
               Text(
                 "این آیتم رو به یکی از کانفیگ‌های زمان‌بندی وصل کن تا سر وقت بهت یادآوری بده.",
-                style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface.withOpacity(0.75)),
+                style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface.withValues(alpha: 0.75)),
               ),
               const SizedBox(height: 12),
 
@@ -295,7 +295,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                 const SizedBox(height: 6),
                 Text(
                   "بدون مجوز اعلان، ساخت/انتخاب کانفیگ ممکن نیست.",
-                  style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70)),
+                  style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.70)),
                 ),
                 const SizedBox.shrink(),
               ],
@@ -333,7 +333,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                 const SizedBox(height: 8),
                 Text(
                   "برای ساخت کانفیگ‌های بیشتر: منو → شخصی‌سازی → اعلان‌ها",
-                  style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70)),
+                  style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.70)),
                 ),
               ] else ...[
                 ...np.configs.map((c) {
@@ -362,8 +362,8 @@ class _NotificationSectionState extends State<_NotificationSection> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: cs.onSurface.withOpacity(isDark ? 0.10 : 0.06)),
-                            color: isDark ? cs.onSurface.withOpacity(0.06) : cs.onSurface.withOpacity(0.03),
+                            border: Border.all(color: cs.onSurface.withValues(alpha: isDark ? 0.10 : 0.06)),
+                            color: isDark ? cs.onSurface.withValues(alpha: 0.06) : cs.onSurface.withValues(alpha: 0.03),
                           ),
                           child: Row(
                             children: [
@@ -379,7 +379,7 @@ class _NotificationSectionState extends State<_NotificationSection> {
                                     Text(
                                       subtitle,
                                       style: theme.textTheme.bodySmall?.copyWith(
-                                        color: cs.onSurface.withOpacity(0.70),
+                                        color: cs.onSurface.withValues(alpha: 0.70),
                                       ),
                                     ),
                                   ],
@@ -680,7 +680,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
               const SizedBox(height: 6),
               Text(
                 _weekdays.isEmpty ? "حداقل یک روز انتخاب کن." : "روزهای انتخاب‌شده: ${_weekdays.map(_weekdayFaShort).join("، ")}",
-                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70)),
+                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.70)),
               ),
             ],
 
@@ -796,8 +796,8 @@ class _GlassSheetShell extends StatelessWidget {
     }
 
     final bg = isDark
-        ? Color.alphaBlend(cs.surface.withOpacity(0.88), Colors.black)
-        : cs.surface.withOpacity(0.92);
+        ? Color.alphaBlend(cs.surface.withValues(alpha: 0.88), Colors.black)
+        : cs.surface.withValues(alpha: 0.92);
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -808,12 +808,12 @@ class _GlassSheetShell extends StatelessWidget {
             color: bg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border.all(
-              color: cs.onSurface.withOpacity(isDark ? 0.10 : 0.06),
+              color: cs.onSurface.withValues(alpha: isDark ? 0.10 : 0.06),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.45 : 0.18),
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.18),
                 blurRadius: 28,
                 offset: const Offset(0, -6),
               ),
@@ -862,7 +862,7 @@ class _HeaderBar extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface.withOpacity(0.70)),
+                style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface.withValues(alpha: 0.70)),
               ),
             ],
           ),
@@ -908,7 +908,7 @@ class _IconPillButton extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final bg = isDark ? cs.onSurface.withOpacity(0.10) : cs.onSurface.withOpacity(0.06);
+    final bg = isDark ? cs.onSurface.withValues(alpha: 0.10) : cs.onSurface.withValues(alpha: 0.06);
 
     if (Theme.of(context).extension<NeumorphicThemeData>() != null) {
       return Tooltip(
@@ -952,7 +952,7 @@ class _ContentCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final bg = isDark ? cs.onSurface.withOpacity(0.08) : cs.onSurface.withOpacity(0.04);
+    final bg = isDark ? cs.onSurface.withValues(alpha: 0.08) : cs.onSurface.withValues(alpha: 0.04);
 
     if (theme.extension<NeumorphicThemeData>() != null) {
       return NeumorphicSurface(
@@ -974,7 +974,7 @@ class _ContentCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         color: bg,
         border: Border.all(
-          color: cs.onSurface.withOpacity(isDark ? 0.10 : 0.06),
+          color: cs.onSurface.withValues(alpha: isDark ? 0.10 : 0.06),
         ),
       ),
       padding: const EdgeInsets.all(16),
