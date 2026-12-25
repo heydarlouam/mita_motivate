@@ -252,12 +252,16 @@ class _SyncSettingsCardState extends State<_SyncSettingsCard> {
             ),
             _SyncStatusRow(
               label: "وضعیت پشتیبان‌گیری اعلان‌ها",
-              value: sync.notificationsSyncPending
-                  ? "در انتظار پشتیبان‌گیری"
-                  : "همگام‌شده",
-              valueColor: sync.notificationsSyncPending
-                  ? theme.colorScheme.error
-                  : theme.colorScheme.primary,
+              value: !auth.isAuthenticated
+                  ? "پس از ورود قابل بررسی"
+                  : sync.notificationsSyncPending
+                      ? "در انتظار پشتیبان‌گیری"
+                      : "همگام‌شده",
+              valueColor: !auth.isAuthenticated
+                  ? theme.colorScheme.onSurfaceVariant
+                  : sync.notificationsSyncPending
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
             ),
             const Divider(height: 20),
             _SyncStatusRow(
