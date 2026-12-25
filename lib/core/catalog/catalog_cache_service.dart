@@ -202,15 +202,10 @@ class CatalogCacheService {
           'music' => 'audio',
           _ => null,
         };
-
-        final selection = contentType == 'audio'
-            ? 'legacy_key, id, content_type, title, body, description, icon_key, language, '
-                'display_order, updated_at, categories!inner(slug), '
-                'subcategories!inner(slug), '
-                'audio_assets(bucket_id, object_path, duration_seconds)'
-            : 'legacy_key, id, title, body, description, icon_key, language, access_level, '
-                'display_order, updated_at, categories!inner(slug), '
-                'subcategories!inner(slug)';
+        const selection = 'legacy_key, id, content_type, title, body, description, '
+            'icon_key, language, display_order, updated_at, '
+            'categories!inner(slug), subcategories!inner(slug), '
+            'audio_assets(bucket_id, object_path, duration_seconds)';
 
         final rows = <dynamic>[];
         const pageSize = 500;
@@ -259,7 +254,7 @@ class CatalogCacheService {
             'language': row['language']?.toString() ?? 'fa',
             'description': row['description']?.toString(),
             'accessLevel': 'free',
-            'contentType': contentType,
+            'contentType': row['content_type']?.toString() ?? contentType,
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
             'audioBucketId': audioAsset?['bucket_id']?.toString() ??
@@ -383,7 +378,7 @@ class CatalogCacheService {
           iconKey: iconKey,
           description: description,
           language: row['language']?.toString() ?? 'fa',
-          accessLevel: row['access_level']?.toString() ?? 'free',
+          description: row['description']?.toString(),
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
           audioBucketId: asset['bucket_id']?.toString() ?? 'private-audio',
           audioObjectPath: asset['object_path']?.toString(),
