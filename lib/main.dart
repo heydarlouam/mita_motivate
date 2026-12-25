@@ -3,7 +3,6 @@ import "dart:ui";
 
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
-import "package:sentry_flutter/sentry_flutter.dart";
 import "core/theme/neumorphic_theme_data.dart";
 import "core/sync/central_sync_service.dart";
 import "core/engagement/engagement_repository.dart";
@@ -26,49 +25,22 @@ import 'core/services/service_locator.dart';
 import 'core/notifications/notification_service.dart';
 
 Future<void> main() async {
-  await SentryFlutter.init(
-    (options) {
-      options
-        ..dsn = const String.fromEnvironment(
-          "SENTRY_DSN",
-          defaultValue:
-              "https://053603dded494cb0b9c0b0ae2e46e4ac@app.glitchtip.com/30953",
-        )
-        ..tracesSampleRate = 0.01
-        ..enableAutoSessionTracking = false
-        ..sendDefaultPii = false;
-    },
-    appRunner: () async {
-      // Keep binding initialization and runApp in the same Zone managed by
-      // SentryFlutter.init. A nested runZonedGuarded here causes Zone mismatch.
-      WidgetsFlutterBinding.ensureInitialized();
+  WidgetsFlutterBinding.ensureInitialized();
 
-      await Supabase.initialize(
-        url: const String.fromEnvironment(
-          "SUPABASE_URL",
-          defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
-        ),
-        publishableKey: const String.fromEnvironment(
-          "SUPABASE_PUBLISHABLE_KEY",
-          defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
-        ),
-      );
-      await setupLocator();
-
-      // Send one explicit test event only when SENTRY_TEST=true is supplied.
-      // This avoids generating test issues during normal app launches.
-      if (const bool.fromEnvironment("SENTRY_TEST", defaultValue: false)) {
-        await Sentry.captureException(
-          Exception("GlitchTip integration test event"),
-        );
-        await Sentry.flush(timeout: const Duration(seconds: 10));
-      }
-
-      runApp(const MyApp());
-    },
+  await Supabase.initialize(
+    url: const String.fromEnvironment(
+      "SUPABASE_URL",
+      defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
+    ),
+    publishableKey: const String.fromEnvironment(
+      "SUPABASE_PUBLISHABLE_KEY",
+      defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
+    ),
   );
-}
+  await setupLocator();
 
+  runApp(const MyApp());
+}
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
