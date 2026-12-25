@@ -209,31 +209,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
                     ),
                   )
-                else ...[
-                  const _GuestWelcomeCard(),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: _HomeQuickAction(
-                        icon: Icons.favorite_border_rounded,
-                        label: "علاقه‌مندی‌ها",
-                        onTap: () => Navigator.push(
-                          context,
-                          SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                        ),
-                      )),
-                      const SizedBox(width: 10),
-                      Expanded(child: _HomeQuickAction(
-                        icon: Icons.route_rounded,
-                        label: "رد پای تو در میتا",
-                        onTap: () => Navigator.push(
-                          context,
-                          SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
-                        ),
-                      )),
-                    ],
+                else
+                  _GuestWelcomeCard(
+                    onFavoritesTap: () => Navigator.push(
+                      context,
+                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
+                    ),
+                    onFootprintTap: () => Navigator.push(
+                      context,
+                      SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
+                    ),
                   ),
-                ],
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
                 const SizedBox(height: 12),
@@ -303,7 +289,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
 class _GuestWelcomeCard extends StatelessWidget {
-  const _GuestWelcomeCard();
+  const _GuestWelcomeCard({
+    required this.onFavoritesTap,
+    required this.onFootprintTap,
+  });
+
+  final VoidCallback onFavoritesTap;
+  final VoidCallback onFootprintTap;
 
   @override
   Widget build(BuildContext context) {
@@ -340,6 +332,26 @@ class _GuestWelcomeCard extends StatelessWidget {
             SlowMaterialPageRoute(builder: (_) => const AuthScreen()),
           ),
           child: const Text("ورود یا ساخت حساب"),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _HomeQuickAction(
+                icon: Icons.favorite_border_rounded,
+                label: "علاقه‌مندی‌ها",
+                onTap: onFavoritesTap,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _HomeQuickAction(
+                icon: Icons.route_rounded,
+                label: "رد پای تو در میتا",
+                onTap: onFootprintTap,
+              ),
+            ),
+          ],
         ),
       ],
     );
