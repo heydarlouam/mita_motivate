@@ -400,18 +400,20 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5)),
           ],
         )),
-        const SizedBox(height: 12),
-        _reportPanel(theme, Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _sectionTitle(theme, 'موضوعات پرتفاعل'),
-            const SizedBox(height: 12),
-            if (categories.isEmpty)
-              _message(theme, 'هنوز داده کافی برای تشخیص موضوعات پرتفاعل وجود ندارد.')
-            else
-              ...categories.map((entry) => _bar(theme, _categoryLabel(entry.key), entry.value, maxCategory)),
-          ],
-        )),
+        if (!widget.homePreview) ...[
+          const SizedBox(height: 12),
+          _reportPanel(theme, Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _sectionTitle(theme, 'موضوعات پرتفاعل'),
+              const SizedBox(height: 12),
+              if (categories.isEmpty)
+                _message(theme, 'هنوز داده کافی برای تشخیص موضوعات پرتفاعل وجود ندارد.')
+              else
+                ...categories.map((entry) => _bar(theme, _categoryLabel(entry.key), entry.value, maxCategory)),
+            ],
+          )),
+        ],
       ],
     );
   }
