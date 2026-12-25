@@ -8,6 +8,7 @@ class MantraItemModel extends ItemEntity {
     required super.categoryId,
     required super.subcategoryId,
     super.iconKey,
+    super.description,
     super.language,
     super.accessLevel,
   });
