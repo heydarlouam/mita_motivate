@@ -1,0 +1,77 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Persistent, device-only cache for audio files.
+/// Cached files are never uploaded or included in account synchronization.
+class LocalAudioCacheService {
+  LocalAudioCacheService({SupabaseClient? client})
+      : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
+  final Map<String, Future<File>> _inFlight = <String, Future<File>>{};
+
+  Future<String> getOrDownload({
+    required String itemId,
+    required String bucketId,
+    required String objectPath,
+  }) async {
+    final cacheKey = base64Url.encode(
+      utf8.encode('$bucketId/$objectPath'),
+    ).replaceAll('=', '');
+    final extension = _safeExtension(objectPath);
+    final directory = await getApplicationSupportDirectory();
+    final audioDirectory = Directory('${directory.path}/audio_cache');
+    if (!await audioDirectory.exists()) {
+      await audioDirectory.create(recursive: true);
+    }
+
+    final file = File('${audioDirectory.path}/$cacheKey.$extension');
+    if (await file.exists() && await file.length() > 0) {
+      return file.path;
+    }
+
+    final active = _inFlight[cacheKey];
+    if (active != null) return (await active).path;
+
+    final request = _download(file, bucketId, objectPath);
+    _inFlight[cacheKey] = request;
+    try {
+      return (await request).path;
+    } finally {
+      if (identical(_inFlight[cacheKey], request)) {
+        _inFlight.remove(cacheKey);
+      }
+    }
+  }
+
+  Future<File> _download(
+    File destination,
+    String bucketId,
+    String objectPath,
+  ) async {
+    final bytes = await _client.storage.from(bucketId).download(objectPath);
+    if (bytes.isEmpty) {
+      throw StateError('Downloaded audio file is empty.');
+    }
+
+    final temporary = File('${destination.path}.part');
+    await temporary.writeAsBytes(bytes, flush: true);
+    if (await destination.exists()) {
+      await destination.delete();
+    }
+    return temporary.rename(destination.path);
+  }
+
+  String _safeExtension(String objectPath) {
+    final name = objectPath.split('/').last;
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 || dot == name.length - 1) return 'audio';
+    final extension = name.substring(dot + 1).toLowerCase();
+    return RegExp(r'^[a-z0-9]{1,8}$').hasMatch(extension)
+        ? extension
+        : 'audio';
+  }
+}
