@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -478,6 +479,7 @@ class NotificationService {
     // Keep the failure visible in release logs and allow a later call to retry.
     return _initialization ??= _init().catchError(
       (Object error, StackTrace stackTrace) {
+        MitaErrorReporter.report('notification_service_initialize', stackTrace);
         _initialization = null;
         debugPrint(
           '[MITA_REMINDER][INIT] initialization failed; '
@@ -528,7 +530,8 @@ class NotificationService {
     if (!_isAndroid) return true;
     try {
       return await _batteryChannel.invokeMethod<bool>('canScheduleExactAlarms') ?? false;
-    } on PlatformException catch (error) {
+    } on PlatformException catch (error, stackTrace) {
+      MitaErrorReporter.report('exact_alarm_permission_status', stackTrace);
       debugPrint('[MITA_REMINDER][EXACT_PERMISSION] status check failed: ${error.code}');
       return false;
     } on MissingPluginException {
@@ -543,7 +546,8 @@ class NotificationService {
     if (await canScheduleExactAlarms()) return true;
     try {
       return await _batteryChannel.invokeMethod<bool>('requestExactAlarmPermission') ?? false;
-    } on PlatformException catch (error) {
+    } on PlatformException catch (error, stackTrace) {
+      MitaErrorReporter.report('exact_alarm_permission_request', stackTrace);
       debugPrint('[MITA_REMINDER][EXACT_PERMISSION] request failed: ${error.code}');
       return false;
     } on MissingPluginException {
@@ -563,7 +567,8 @@ class NotificationService {
               'requestNotificationPermission',
             ) ??
             false;
-      } on PlatformException catch (error) {
+      } on PlatformException catch (error, stackTrace) {
+        MitaErrorReporter.report('notification_permission_request', stackTrace);
         debugPrint('Notification permission request failed: ${error.code}');
         return false;
       } on MissingPluginException {
@@ -589,7 +594,8 @@ class NotificationService {
           'shouldOpenNotificationSettings',
         );
         if (nativeDecision == true) return true;
-      } on PlatformException {
+      } on PlatformException catch (error, stackTrace) {
+        MitaErrorReporter.report('notification_settings_status', stackTrace);
         // Continue with plugin-based checks if native status is unavailable.
       } on MissingPluginException {
         // Older native builds may not expose this method yet.
@@ -628,9 +634,11 @@ class NotificationService {
     if (!_isAndroid) return true;
     try {
       return await _batteryChannel.invokeMethod<bool>('isIgnoringBatteryOptimizations') ?? false;
-    } on PlatformException {
+    } on PlatformException catch (error, stackTrace) {
+      MitaErrorReporter.report('battery_optimization_status', stackTrace);
       return false;
-    } on MissingPluginException {
+    } on MissingPluginException catch (error, stackTrace) {
+      MitaErrorReporter.report('battery_optimization_status_channel', stackTrace);
       return false;
     }
   }
@@ -639,14 +647,23 @@ class NotificationService {
     if (!_isAndroid) return true;
     try {
       return await _batteryChannel.invokeMethod<bool>('requestIgnoreBatteryOptimizations') ?? false;
-    } on PlatformException {
+    } on PlatformException catch (error, stackTrace) {
+      MitaErrorReporter.report('battery_optimization_request', stackTrace);
       return false;
-    } on MissingPluginException {
+    } on MissingPluginException catch (error, stackTrace) {
+      MitaErrorReporter.report('battery_optimization_request_channel', stackTrace);
       return false;
     }
   }
 
-  Future<bool> openApplicationSettings() => ph.openAppSettings();
+  Future<bool> openApplicationSettings() async {
+    try {
+      return await ph.openAppSettings();
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('open_application_settings', stackTrace);
+      rethrow;
+    }
+  }
 
   /// Opens the notification channel settings for Mita reminders, falling back
   /// to the app's notification settings on Android versions/OEMs that do not
@@ -660,9 +677,11 @@ class NotificationService {
       await _batteryChannel.invokeMethod<void>('openNotificationSettings', {
         'channelId': channelId,
       });
-    } on PlatformException {
+    } on PlatformException catch (error, stackTrace) {
+      MitaErrorReporter.report('open_notification_settings', stackTrace);
       await openApplicationSettings();
-    } on MissingPluginException {
+    } on MissingPluginException catch (error, stackTrace) {
+      MitaErrorReporter.report('open_notification_settings_channel', stackTrace);
       await openApplicationSettings();
     }
   }
@@ -674,9 +693,11 @@ class NotificationService {
     }
     try {
       await _batteryChannel.invokeMethod<void>('openAppBatterySettings');
-    } on PlatformException {
+    } on PlatformException catch (error, stackTrace) {
+      MitaErrorReporter.report('open_battery_settings', stackTrace);
       await openApplicationSettings();
-    } on MissingPluginException {
+    } on MissingPluginException catch (error, stackTrace) {
+      MitaErrorReporter.report('open_battery_settings_channel', stackTrace);
       await openApplicationSettings();
     }
   }
