@@ -326,9 +326,12 @@ class EngagementRepository {
   }
 
   Future<void> _syncAggregateShards(String userId, String scope) async {
-    final deviceId = await _deviceId();
-    final snapshotKey = 'engagement_aggregate_snapshot_v1::$userId::$deviceId';
-    final rawSnapshot = await _database.readSyncValue(snapshotKey);
+    final snapshotKey = 'engagement_aggregate_snapshot_v2::$userId';
+    var rawSnapshot = await _database.readSyncValue(snapshotKey);
+    if (rawSnapshot == null || rawSnapshot.isEmpty) {
+      final legacyDeviceId = await _deviceId();
+      rawSnapshot = await _database.readSyncValue('engagement_aggregate_snapshot_v1::$userId::$legacyDeviceId');
+    }
     Map<String, dynamic> snapshot;
     try {
       final decoded = jsonDecode(rawSnapshot ?? '{}');
@@ -535,7 +538,7 @@ class EngagementRepository {
 
     final now = DateTime.now().toUtc().toIso8601String();
     final itemRows = changedItems.map((key) => items[key]!).map((value) => <String, dynamic>{
-      'user_id': userId, 'device_id': deviceId,
+      'user_id': userId,
       ...EngagementCounterPayload.normalize(Map<String, dynamic>.from(value as Map)), 'updated_at': now,
     }).toList();
     final itemDailyRows = changedItemDays.map((key) => itemDaily[key]!).map((value) => <String, dynamic>{
@@ -585,16 +588,16 @@ class EngagementRepository {
 
     debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_item_engagement_summary rows=${itemRows.length}');
     await upsertChunks('user_item_engagement_summary', itemRows,
-        'user_id,device_id,content_item_id');
+        'user_id,content_item_id');
     debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_item_engagement_daily rows=${itemDailyRows.length}');
     await upsertChunks('user_item_engagement_daily', itemDailyRows,
-        'user_id,device_id,content_item_id,activity_date');
+        'user_id,content_item_id,activity_date');
     debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_engagement_daily_summary rows=${dailyRows.length}');
     await upsertChunks('user_engagement_daily_summary', dailyRows,
-        'user_id,device_id,activity_date');
+        'user_id,activity_date');
     debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_topic_engagement_daily rows=${topicRows.length}');
     await upsertChunks('user_topic_engagement_daily', topicRows,
-        'user_id,device_id,topic_id,topic_type,activity_date');
+        'user_id,topic_id,topic_type,activity_date');
     // Commit the local absolute snapshot and its event checkpoint atomically.
     await _database.commitEngagementSnapshot(
       snapshotKey: snapshotKey,
