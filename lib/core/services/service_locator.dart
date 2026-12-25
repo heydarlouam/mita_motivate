@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
+import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/settings/settings_local_datasource.dart';
@@ -60,6 +61,14 @@ Future<void> setupLocator() async {
     () => CentralSyncService(
       storage: locator<AppStorage>(),
       engagementRepository: locator<EngagementRepository>(),
+    ),
+  );
+
+  locator.registerLazySingleton<AccountLocalDataCleanupService>(
+    () => AccountLocalDataCleanupService(
+      storage: locator<AppStorage>(),
+      database: locator<MitaDatabase>(),
+      centralSync: locator<CentralSyncService>(),
     ),
   );
 
