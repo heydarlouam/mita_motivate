@@ -34,7 +34,7 @@ class _SplashGateState extends State<SplashGate> {
   }
 
   Future<void> _boot() async {
-    print('🚀 SPLASH GATE BOOT STARTED');
+    debugPrint('🚀 SPLASH GATE BOOT STARTED');
 
     final notif = context.read<NotificationService>();
     final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
@@ -43,21 +43,21 @@ class _SplashGateState extends State<SplashGate> {
     await locator<SettingsProvider>().setUserScope(userId);
 
     _seenOnboarding = appLaunchDS.loadOnboardingSeen();
-    print('📱 Onboarding seen: $_seenOnboarding');
+    debugPrint('📱 Onboarding seen: $_seenOnboarding');
 
     await notif.ensureInitialized();
 
     final motivationProvider = locator<MotivationProvider>();
-    print('📦 Loading categories from local cache...');
+    debugPrint('📦 Loading categories from local cache...');
     await motivationProvider.loadCategories();
-    print('📦 Categories ready: ${motivationProvider.categories.length}');
+    debugPrint('📦 Categories ready: ${motivationProvider.categories.length}');
 
     await motivationProvider.loadRecommendationItems();
 
     if (mounted) setState(() => _ready = true);
 
     if (await notif.isPermissionGranted()) {
-      print('🔔 Rescheduling notifications...');
+      debugPrint('🔔 Rescheduling notifications...');
       final notificationsProvider = locator<NotificationsProvider>();
       await notificationsProvider.reschedule();
     }
@@ -68,7 +68,7 @@ class _SplashGateState extends State<SplashGate> {
       });
     }
 
-    print('🚀 SPLASH GATE BOOT FINISHED');
+    debugPrint('🚀 SPLASH GATE BOOT FINISHED');
   }
 
   @override
