@@ -40,36 +40,36 @@ class _CircleChipState extends State<CircleChip> {
 
     // لایه‌ی شیشه‌ای: در لایت روشن‌تر، در دارک تیره‌تر
     final Color glassTint = isDark
-        ? cs.surface.withOpacity(0.22)
-        : Colors.white.withOpacity(0.22);
+        ? cs.surface.withValues(alpha: 0.22)
+        : Colors.white.withValues(alpha: 0.22);
 
     // رنگ براقِ رینگ
     final Color ringColor = isDark
-        ? cs.primary.withOpacity(0.70)
-        : cs.primary.withOpacity(0.55);
+        ? cs.primary.withValues(alpha: 0.70)
+        : cs.primary.withValues(alpha: 0.55);
 
     // سایه‌ها: لایت نرم، دارک گلو + عمق
     final shadows = isDark
         ? <BoxShadow>[
       BoxShadow(
-        color: cs.primary.withOpacity(0.30),
+        color: cs.primary.withValues(alpha: 0.30),
         blurRadius: 26,
         offset: const Offset(0, 14),
       ),
       BoxShadow(
-        color: Colors.black.withOpacity(0.45),
+        color: Colors.black.withValues(alpha: 0.45),
         blurRadius: 30,
         offset: const Offset(0, 16),
       ),
     ]
         : <BoxShadow>[
       BoxShadow(
-        color: Colors.black.withOpacity(0.12),
+        color: Colors.black.withValues(alpha: 0.12),
         blurRadius: 20,
         offset: const Offset(0, 10),
       ),
       BoxShadow(
-        color: Colors.black.withOpacity(0.05),
+        color: Colors.black.withValues(alpha: 0.05),
         blurRadius: 8,
         offset: const Offset(0, 3),
       ),
@@ -161,14 +161,14 @@ class _CircleChipState extends State<CircleChip> {
                           end: Alignment.bottomRight,
                           colors: isDark
                               ? [
-                            cs.primary.withOpacity(0.22),
+                            cs.primary.withValues(alpha: 0.22),
                             Colors.transparent,
-                            Colors.black.withOpacity(0.18),
+                            Colors.black.withValues(alpha: 0.18),
                           ]
                               : [
-                            Colors.white.withOpacity(0.55),
+                            Colors.white.withValues(alpha: 0.55),
                             Colors.transparent,
-                            Colors.black.withOpacity(0.06),
+                            Colors.black.withValues(alpha: 0.06),
                           ],
                           stops: const [0.0, 0.55, 1.0],
                         ),
@@ -195,8 +195,8 @@ class _CircleChipState extends State<CircleChip> {
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
                             colors: [
-                              Colors.white.withOpacity(isDark ? 0.22 : 0.55),
-                              Colors.white.withOpacity(isDark ? 0.08 : 0.16),
+                              Colors.white.withValues(alpha: isDark ? 0.22 : 0.55),
+                              Colors.white.withValues(alpha: isDark ? 0.08 : 0.16),
                               Colors.transparent,
                             ],
                             stops: const [0.0, 0.38, 1.0],
@@ -218,7 +218,7 @@ class _CircleChipState extends State<CircleChip> {
                             gradient: LinearGradient(
                               colors: [
                                 Colors.transparent,
-                                Colors.white.withOpacity(isDark ? 0.10 : 0.22),
+                                Colors.white.withValues(alpha: isDark ? 0.10 : 0.22),
                                 Colors.transparent,
                               ],
                               stops: const [0.0, 0.5, 1.0],
@@ -292,10 +292,10 @@ class _GlassInnerPainter extends CustomPainter {
       ..strokeWidth = ringWidth
       ..shader = SweepGradient(
         colors: [
-          Colors.white.withOpacity(isDark ? 0.12 : 0.35),
-          ringColor.withOpacity(isDark ? 0.65 : 0.45),
-          Colors.white.withOpacity(isDark ? 0.10 : 0.25),
-          ringColor.withOpacity(isDark ? 0.55 : 0.35),
+          Colors.white.withValues(alpha: isDark ? 0.12 : 0.35),
+          ringColor.withValues(alpha: isDark ? 0.65 : 0.45),
+          Colors.white.withValues(alpha: isDark ? 0.10 : 0.25),
+          ringColor.withValues(alpha: isDark ? 0.55 : 0.35),
         ],
         stops: const [0.0, 0.35, 0.60, 1.0],
       ).createShader(rect);
@@ -306,7 +306,7 @@ class _GlassInnerPainter extends CustomPainter {
     final innerShadow = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = ringWidth * 1.25
-      ..color = Colors.black.withOpacity(isDark ? 0.22 : 0.10)
+      ..color = Colors.black.withValues(alpha: isDark ? 0.22 : 0.10)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
 
     canvas.drawCircle(center, radius - ringWidth * 1.8, innerShadow);
