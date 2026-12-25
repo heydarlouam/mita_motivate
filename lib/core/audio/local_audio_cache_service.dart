@@ -14,7 +14,6 @@ class LocalAudioCacheService {
   final Map<String, Future<File>> _inFlight = <String, Future<File>>{};
 
   Future<String> getOrDownload({
-    required String itemId,
     required String bucketId,
     required String objectPath,
   }) async {
@@ -52,17 +51,23 @@ class LocalAudioCacheService {
     String bucketId,
     String objectPath,
   ) async {
-    final bytes = await _client.storage.from(bucketId).download(objectPath);
-    if (bytes.isEmpty) {
-      throw StateError('Downloaded audio file is empty.');
-    }
-
     final temporary = File('${destination.path}.part');
-    await temporary.writeAsBytes(bytes, flush: true);
-    if (await destination.exists()) {
-      await destination.delete();
+    try {
+      final bytes = await _client.storage.from(bucketId).download(objectPath);
+      if (bytes.isEmpty) {
+        throw StateError('Downloaded audio file is empty.');
+      }
+      await temporary.writeAsBytes(bytes, flush: true);
+      if (await destination.exists()) {
+        await destination.delete();
+      }
+      return await temporary.rename(destination.path);
+    } catch (_) {
+      if (await temporary.exists()) {
+        await temporary.delete();
+      }
+      rethrow;
     }
-    return temporary.rename(destination.path);
   }
 
   String _safeExtension(String objectPath) {
