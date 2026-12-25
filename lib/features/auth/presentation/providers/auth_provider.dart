@@ -1,6 +1,4 @@
 import 'dart:async';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
