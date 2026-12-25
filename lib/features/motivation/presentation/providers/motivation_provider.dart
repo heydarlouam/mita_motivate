@@ -20,7 +20,6 @@ import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_
 import '../../data/models/category_model.dart';
 import '../../data/models/subcategory_model.dart';
 import '../../data/models/item_entity.dart';
-import '../../data/models/music_item_model.dart';
 
 class MotivationProvider extends ChangeNotifier {
   late final QuoteRepository _quoteRepo;
