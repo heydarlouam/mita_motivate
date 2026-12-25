@@ -373,13 +373,16 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
           if (group.events.any((event) => event.metadata['cloud_summary_only'] != true))
             Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
+            child: OutlinedButton.icon(
               onPressed: () => _showInteractionHistory(group),
-              icon: const Icon(Icons.bar_chart_rounded, size: 19),
+              icon: const Icon(Icons.bar_chart_rounded, size: 18),
               label: Text('جزئیات رویدادهای این دستگاه (' + group.events.where((event) => event.metadata['cloud_summary_only'] != true).length.toString() + ')'),
-              style: TextButton.styleFrom(
+              style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
