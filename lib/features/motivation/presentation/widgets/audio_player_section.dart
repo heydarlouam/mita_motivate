@@ -185,6 +185,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   Future<void> _saveProgress({
     required bool completed,
     bool force = false,
+    Duration? positionOverride,
   }) {
     final now = DateTime.now();
     if (!force &&
@@ -193,9 +194,13 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     }
 
     _lastProgressSave = now;
-    final latestPosition = _player.state.position;
-    if (latestPosition > Duration.zero || _position == Duration.zero) {
-      _position = latestPosition;
+    if (positionOverride != null) {
+      _position = positionOverride;
+    } else {
+      final latestPosition = _player.state.position;
+      if (latestPosition > Duration.zero || _position == Duration.zero) {
+        _position = latestPosition;
+      }
     }
     final positionSeconds = _position.inSeconds;
     // Serialize writes to the local store. Position ticks, seeks, completion,
@@ -219,7 +224,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         // resume point and the notification never lag behind the audio.
         _position = _player.state.position;
         _resumePosition = _position;
-        await _saveProgress(completed: false, force: true);
+        await _saveProgress(
+          completed: false,
+          force: true,
+          positionOverride: _position,
+        );
         await widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
           title: widget.item.title,
@@ -273,7 +282,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     _resumePosition = target;
     _resumeAppliedOnPlay = true;
     _seeking = false;
-    await _saveProgress(completed: false, force: true);
+    await _saveProgress(
+      completed: false,
+      force: true,
+      positionOverride: target,
+    );
     if (mounted) setState(() {});
   }
 
