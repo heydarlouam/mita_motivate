@@ -48,7 +48,22 @@ class _ItemCardState extends State<ItemCard> {
           child: Row(
             children: [
               if (widget.indexLabel != null) ...[
-                Icon(Icons.format_quote_rounded, color: cs.primary, size: 24),
+                Container(
+                  width: 39,
+                  height: 39,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Text(
+                    widget.indexLabel!,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: cs.primary,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 12),
               ],
               Expanded(
