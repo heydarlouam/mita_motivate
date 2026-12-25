@@ -193,8 +193,18 @@ class CentralSyncService extends ChangeNotifier {
     }
 
     try {
-      final userId = Supabase.instance.client.auth.currentUser?.id;
-      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=${userId != null}; domains=notifications,favorites,footprint');
+      final client = Supabase.instance.client;
+      final userId = client.auth.currentUser?.id;
+      if (userId == null) throw StateError('authentication_required');
+      final claim = await client.rpc(
+        'claim_account_installation',
+        params: {'p_transfer': false},
+      );
+      final claimPayload = claim is Map ? Map<String, dynamic>.from(claim) : <String, dynamic>{};
+      if (claimPayload['status'] != 'active') {
+        throw StateError('این حساب روی دستگاه دیگری فعال است؛ ابتدا انتقال حساب را انجام دهید.');
+      }
+      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=true; domains=notifications,favorites,footprint');
       await runTask('NOTIFICATIONS', _syncNotificationsOnly);
       await runTask('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true));
       await runTask('FOOTPRINT', _engagementRepository.syncPendingForCurrentUser);
@@ -210,6 +220,7 @@ class CentralSyncService extends ChangeNotifier {
               'همگام‌سازی کامل نشد؛ $pendingChangesCount تغییر در انتظار ارسال باقی مانده است.';
           debugPrint('[MITA_SYNC][CENTRAL] incomplete; pending=$pendingChangesCount');
         } else {
+          await client.rpc('mark_account_installation_synced');
           final now = DateTime.now();
           lastSuccessfulSync = now;
           await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
