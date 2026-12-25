@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mita_motivate/core/notifications/notification_models.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
@@ -169,20 +170,7 @@ class NotificationService {
 
     // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
-      final responseKey = '${response.id ?? 'no-id'}|${response.payload ?? ''}';
-      final now = DateTime.now();
-      final previousAt = _lastOpenResponseAt;
-      if (_lastOpenResponseKey == responseKey &&
-          previousAt != null &&
-          now.difference(previousAt) < const Duration(seconds: 5)) {
-        debugPrint(
-          '[MITA_REMINDER][OPEN] duplicate response ignored; '
-          'notificationId=${response.id}',
-        );
-        return;
-      }
-      _lastOpenResponseKey = responseKey;
-      _lastOpenResponseAt = now;
+      if (!await _claimNotificationOpenResponse(response)) return;
       // ItemDetailSheet records exactly one open event after the item loads.
       // The notification source is forwarded into that event so the footprint
       // can distinguish notification opens from in-app opens without double counting.
@@ -208,6 +196,7 @@ class NotificationService {
     // while the repeating scheduled reminder remains registered for its next
     // occurrence. ItemDetailSheet records the single notification-open event.
     if (response.actionId == null) {
+      if (!await _claimNotificationOpenResponse(response)) return;
       debugPrint(
         '[MITA_REMINDER][OPEN] notification body tapped; '
         'notificationId=${response.id}, payload=${response.payload}',
@@ -221,6 +210,62 @@ class NotificationService {
       'actionId=${response.actionId}',
     );
     return;
+  }
+
+  /// Claims a notification-open response across both the notification callback
+  /// and cold-start launch-details path. The short persisted window survives a
+  /// process death, while allowing the same repeating reminder to be opened
+  /// again on a later occurrence.
+  Future<bool> _claimNotificationOpenResponse(
+    NotificationResponse response,
+  ) async {
+    final responseKey =
+        '${response.id ?? 'no-id'}|${response.payload ?? ''}';
+    final now = DateTime.now();
+    final previousAt = _lastOpenResponseAt;
+    if (_lastOpenResponseKey == responseKey &&
+        previousAt != null &&
+        now.difference(previousAt) < const Duration(minutes: 2)) {
+      debugPrint(
+        '[MITA_REMINDER][OPEN] duplicate response ignored in memory; '
+        'notificationId=${response.id}',
+      );
+      return false;
+    }
+
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      const keyPreference = 'notification_open_response_key';
+      const timePreference = 'notification_open_response_time_ms';
+      final savedKey = preferences.getString(keyPreference);
+      final savedTime = preferences.getInt(timePreference);
+      final nowMs = now.millisecondsSinceEpoch;
+      if (savedKey == responseKey &&
+          savedTime != null &&
+          nowMs >= savedTime &&
+          nowMs - savedTime < const Duration(minutes: 2).inMilliseconds) {
+        debugPrint(
+          '[MITA_REMINDER][OPEN] duplicate response ignored after restart; '
+          'notificationId=${response.id}',
+        );
+        _lastOpenResponseKey = responseKey;
+        _lastOpenResponseAt = now;
+        return false;
+      }
+
+      // Persist before navigation so a process restart cannot replay this
+      // launch response and reopen the same item.
+      await preferences.setString(keyPreference, responseKey);
+      await preferences.setInt(timePreference, nowMs);
+    } catch (error) {
+      debugPrint(
+        '[MITA_REMINDER][OPEN] persistent deduplication unavailable: $error',
+      );
+    }
+
+    _lastOpenResponseKey = responseKey;
+    _lastOpenResponseAt = now;
+    return true;
   }
 
   Future<void> _recordNotificationEvent(
