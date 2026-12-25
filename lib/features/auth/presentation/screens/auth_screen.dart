@@ -268,7 +268,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               SizedBox(height: 8),
                               Text('این حساب روی دستگاه دیگری فعال است.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
                               SizedBox(height: 6),
-                              Text('برای ادامه، حساب را به این گوشی منتقل کنید. دستگاه قبلی بلافاصله از دسترسی همگام‌سازی خارج می‌شود.', textAlign: TextAlign.center),
+                              Text('این گزینه انتقال اضطراری است؛ دستگاه قبلی فوراً از دسترسی ابری خارج می‌شود و اطلاعات همگام‌نشده آن منتقل نمی‌شوند.', textAlign: TextAlign.center),
                             ],
                           ),
                         ),
@@ -277,7 +277,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           onPressed: auth.isLoading || centralSync.isSyncing ? null : _transferAccount,
                           child: const Padding(
                             padding: EdgeInsets.symmetric(vertical: 13),
-                            child: Text('انتقال حساب به این گوشی'),
+                            child: Text('انتقال اضطراری به این گوشی'),
                           ),
                         ),
                       ],
@@ -295,7 +295,7 @@ class _AuthScreenState extends State<AuthScreen> {
                               SizedBox(height: 8),
                               Text('این حساب روی دستگاه دیگری فعال است.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
                               SizedBox(height: 6),
-                              Text('برای ادامه، حساب را به این گوشی منتقل کنید. دستگاه قبلی از دسترسی به اطلاعات ابری خارج می‌شود.', textAlign: TextAlign.center),
+                              Text('با انتقال اضطراری، این گوشی فعال و دستگاه قبلی از دسترسی به اطلاعات ابری خارج می‌شود. برای حفظ آخرین اطلاعات، ابتدا در گوشی قبلی همگام‌سازی و خروج عادی انجام بده.', textAlign: TextAlign.center),
                               SizedBox(height: 8),
                               Text(
                                 auth.activeDeviceLastSyncAt == null
