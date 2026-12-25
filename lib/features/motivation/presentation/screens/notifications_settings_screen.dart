@@ -168,10 +168,13 @@ class _ConfigTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: NeumorphicCard(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NeumorphicCard(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -237,10 +240,10 @@ class _ConfigTile extends StatelessWidget {
                 ],
           ),
         ),
-      ),
-      const SizedBox(height: 10),
-      NeumorphicCard(
-        margin: EdgeInsets.zero,
+          ),
+          const SizedBox(height: 10),
+          NeumorphicCard(
+            margin: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
           child: Column(
@@ -277,6 +280,8 @@ class _ConfigTile extends StatelessWidget {
             ],
           ),
         ),
+          ),
+        ],
       ),
     );
   }
