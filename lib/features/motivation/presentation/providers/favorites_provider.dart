@@ -150,7 +150,7 @@ class FavoritesProvider extends ChangeNotifier {
         ..clear()
         ..addAll(nextIds);
       await _storage.setStringList(accountCacheKey, _ids.toList());
-      await _saveItemSnapshots(user.id);
+      await _hydrateMissing();
 
       // Guest favorites are now safely merged into this account. Clear the
       // device-only staging area so a later account on this device cannot inherit them.
