@@ -83,6 +83,9 @@ class MusicDataSourceImpl implements MusicDataSource {
               (audioAsset?['duration_seconds'] as num?)?.toInt() ??
               (metadata['duration_seconds'] as num?)?.toInt(),
           source: source,
+          audioBucketId: audioAsset?['bucket_id']?.toString() ??
+              (audioAsset == null ? null : 'private-audio'),
+          audioObjectPath: audioAsset?['object_path']?.toString(),
         ),
       );
     }
