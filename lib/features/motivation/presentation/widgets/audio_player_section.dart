@@ -49,6 +49,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   bool _resumeAppliedOnPlay = false;
   DateTime _lastNotificationUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   bool _resourcesReleased = false;
+  bool _playbackActionInProgress = false;
+  Future<void>? _prepareTask;
   Future<void> _progressSaveQueue = Future<void>.value();
   late final LocalAudioCacheService _audioCache = LocalAudioCacheService();
 
@@ -96,7 +98,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         _error = 'پخش فایل صوتی با مشکل مواجه شد.';
       });
     });
-    _prepare();
+    _prepareTask = _prepare();
   }
 
   Future<void> _prepare() async {
@@ -239,10 +241,12 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   }
 
   Future<void> _togglePlayback() async {
-    if (_loading || _error != null) return;
+    if (_loading || _error != null || _resourcesReleased || _playbackActionInProgress) return;
+    _playbackActionInProgress = true;
     try {
       if (_isPlaying) {
         await _player.pause();
+        _isPlaying = false;
         debugPrint('[MITA_AUDIO][PLAYER] pause; item=${widget.item.id}; '
             'position=${_player.state.position.inSeconds}s');
         // Read the native player's final position after pause so the local
@@ -303,10 +307,18 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         );
       }
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _error = 'پخش فایل صوتی با مشکل مواجه شد.';
-      });
+      if (mounted) {
+        setState(() {
+          _error = 'پخش فایل صوتی با مشکل مواجه شد.';
+        });
+      }
+    } finally {
+      _playbackActionInProgress = false;
+      // If the sheet was closed while playback was starting/pausing, finish
+      // the native operation first and only then release the Player.
+      if (!mounted && !_isPlaying) {
+        await _releasePlayerResources();
+      }
     }
   }
 
@@ -341,6 +353,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     _resourcesReleased = true;
     widget.notificationService.setNowPlayingActionHandler(null);
     widget.notificationService.setNowPlayingSeekHandler(null);
+    // Do not dispose libmpv while open/seek/resume preparation is still in
+    // flight. Its native callbacks must remain alive until the operation ends.
+    try {
+      await _prepareTask;
+    } catch (_) {}
     await _positionSubscription?.cancel();
     await _durationSubscription?.cancel();
     await _playingSubscription?.cancel();
@@ -356,10 +373,10 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
       unawaited(_saveProgress(completed: _completed, force: true));
     }
 
-    if (_isPlaying) {
-      // Keep the Player, its streams and notification action alive while
-      // audio is playing. The bottom sheet can close without stopping audio.
-      // The notification Pause action will save progress and release resources.
+    if (_isPlaying || _playbackActionInProgress) {
+      // Keep the Player alive while playing or while a native play/pause
+      // operation is still in flight. The notification action releases it
+      // after playback has actually paused.
     } else {
       unawaited(_releasePlayerResources());
     }
@@ -412,7 +429,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
                       _loading = true;
                       _error = null;
                     });
-                    _prepare();
+                    _prepareTask = _prepare();
                   },
                   icon: const Icon(Icons.refresh),
                   label: const Text('تلاش دوباره'),
