@@ -8,6 +8,8 @@ class MantraItemModel extends ItemEntity {
     required super.categoryId,
     required super.subcategoryId,
     super.iconKey,
+    super.language,
+    super.accessLevel,
   });
 
   factory MantraItemModel.fromJson(Map<String, dynamic> json, {
@@ -29,6 +31,8 @@ class MantraItemModel extends ItemEntity {
       'title': title,
       'content': content,
       'subcategoryId': subcategoryId,
+      'language': language,
+      'accessLevel': accessLevel,
     };
   }
 }
