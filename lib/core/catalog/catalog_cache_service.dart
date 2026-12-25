@@ -38,6 +38,8 @@ class CatalogCacheService {
   String _itemsScope(String categoryId, String subcategoryId) =>
       'items:$visibilityScope:$categoryId:$subcategoryId';
 
+  Future<bool> categoriesNeedRefresh() => needsRefresh(_categoryScope);
+
   Future<bool> subcategoriesNeedRefresh(String categoryId) =>
       needsRefresh(_subcategoryScope(categoryId));
 
