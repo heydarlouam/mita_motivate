@@ -203,14 +203,27 @@ class CentralSyncService extends ChangeNotifier {
         lastError = 'همگام‌سازی ناموفق بود: ${failureDetails.join(' | ')}';
         debugPrint('[MITA_SYNC][CENTRAL] finished with failures: ${failedDomains.join(', ')}');
       } else {
-        final now = DateTime.now();
-        lastSuccessfulSync = now;
-        await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
-        debugPrint('[MITA_SYNC][CENTRAL] all domains completed successfully at ${now.toIso8601String()}');
+        await _refreshPendingCount();
+        if (pendingChangesCount > 0) {
+          failed = true;
+          lastError =
+              'همگام‌سازی کامل نشد؛ $pendingChangesCount تغییر در انتظار ارسال باقی مانده است.';
+          debugPrint('[MITA_SYNC][CENTRAL] incomplete; pending=$pendingChangesCount');
+        } else {
+          final now = DateTime.now();
+          lastSuccessfulSync = now;
+          await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
+          succeeded = true;
+          debugPrint('[MITA_SYNC][CENTRAL] all domains completed successfully at ${now.toIso8601String()}');
+        }
       }
-      succeeded = !failed;
     } finally {
       await _refreshPendingCount();
+      if (succeeded && pendingChangesCount > 0) {
+        succeeded = false;
+        lastError =
+            'پس از همگام‌سازی تغییر جدیدی ثبت شد؛ $pendingChangesCount مورد هنوز در انتظار ارسال است.';
+      }
       debugPrint('[MITA_SYNC][CENTRAL] final state; pending=$pendingChangesCount, lastError=${lastError ?? 'none'}');
       isSyncing = false;
       notifyListeners();
