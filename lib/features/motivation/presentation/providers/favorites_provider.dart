@@ -629,6 +629,8 @@ class FavoritesProvider extends ChangeNotifier {
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
             iconKey: common['iconKey'],
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
             durationSec: (row['durationSec'] as num?)?.toInt(),
           );
         } else if (type == 'mantra') {
