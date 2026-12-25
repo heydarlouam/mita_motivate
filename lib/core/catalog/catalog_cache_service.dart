@@ -195,15 +195,19 @@ class CatalogCacheService {
       entityType: 'item',
       scopeKey: scope,
       loader: () async {
-        final contentType = switch (categoryId) {
-          'quotes' => 'quote',
-          'mantra' => 'mantra',
-          'music' => 'audio',
-          _ => null,
-        };
+        // Resolve the selected subcategory to its real database UUIDs.
+        // Filtering through nested PostgREST relations was returning empty
+        // collections on some app builds despite the rows existing in SQL.
+        final subcategoryRow = await _client
+            .from('subcategories')
+            .select('id, category_id')
+            .eq('slug', subcategoryId)
+            .single();
+        final subcategoryUuid = subcategoryRow['id'].toString();
+        final categoryUuid = subcategoryRow['category_id'].toString();
+
         const selection = 'legacy_key, id, content_type, title, body, description, '
             'icon_key, language, display_order, updated_at, '
-            'categories!inner(slug), subcategories!inner(slug), '
             'audio_assets(bucket_id, object_path, duration_seconds)';
 
         final rows = <dynamic>[];
@@ -213,8 +217,8 @@ class CatalogCacheService {
               .from('content_items')
               .select(selection)
               .eq('is_published', true)
-              .eq('categories.slug', categoryId)
-              .eq('subcategories.slug', subcategoryId)
+              .eq('category_id', categoryUuid)
+              .eq('subcategory_id', subcategoryUuid)
               .order('display_order')
               .order('id')
               .range(offset, offset + pageSize - 1);
@@ -225,15 +229,6 @@ class CatalogCacheService {
 
         return rows.map((value) {
           final row = Map<String, dynamic>.from(value as Map);
-          final categoryRelation = row['categories'];
-          final subcategoryRelation = row['subcategories'];
-          final category = categoryRelation is List
-              ? Map<String, dynamic>.from(categoryRelation.first as Map)
-              : Map<String, dynamic>.from(categoryRelation as Map);
-          final subcategory = subcategoryRelation is List
-              ? Map<String, dynamic>.from(subcategoryRelation.first as Map)
-              : Map<String, dynamic>.from(subcategoryRelation as Map);
-
           Map<String, dynamic>? audioAsset;
           final rawAssets = row['audio_assets'];
           if (rawAssets is List && rawAssets.isNotEmpty) {
@@ -247,8 +242,8 @@ class CatalogCacheService {
             'id': itemId,
             'title': row['title']?.toString() ?? '',
             'content': (row['body'] ?? row['description'] ?? '').toString(),
-            'categoryId': category['slug'].toString(),
-            'subcategoryId': subcategory['slug'].toString(),
+            'categoryId': categoryId,
+            'subcategoryId': subcategoryId,
             'iconKey': row['icon_key']?.toString(),
             'language': row['language']?.toString() ?? 'fa',
             'description': row['description']?.toString(),
