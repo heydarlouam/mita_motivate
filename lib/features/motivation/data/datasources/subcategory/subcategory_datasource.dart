@@ -15,7 +15,10 @@ class SubcategoryDataSourceImpl implements SubcategoryDataSource {
   Future<List<SubcategoryModel>> _fetch({String? categoryId}) async {
     var query = _client
         .from('subcategories')
-        .select('slug, title, icon_key, categories!inner(slug)')
+        .select(
+          'slug, title, icon_key, access_level, sku, price_display, currency, '
+          'categories!inner(slug)',
+        )
         .eq('is_published', true)
         .eq('categories.is_published', true);
 
@@ -32,6 +35,10 @@ class SubcategoryDataSourceImpl implements SubcategoryDataSource {
         title: row['title']?.toString() ?? '',
         categoryId: category['slug'].toString(),
         iconKey: row['icon_key']?.toString(),
+        accessLevel: row['access_level']?.toString() ?? 'free',
+        sku: row['sku']?.toString(),
+        priceDisplay: row['price_display']?.toString(),
+        currency: row['currency']?.toString(),
       );
     }).toList(growable: false);
   }
