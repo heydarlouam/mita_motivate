@@ -28,8 +28,6 @@ dependencies:
   flutter_neumorphism_ui: ^1.0.2
   drift: ^2.36.0
   drift_flutter: ^0.3.1
-  sentry_flutter: ^9.30.2
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
