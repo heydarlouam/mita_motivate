@@ -35,7 +35,7 @@ class LocalAudioCacheService {
   }) async {
     try {
       await getOrDownload(bucketId: bucketId, objectPath: objectPath);
-    } catch (error) {
+    } catch (_) {
       // Playback continues from the streaming URL if the cache download fails.
       // A later playback attempt can retry the cache.
     }
