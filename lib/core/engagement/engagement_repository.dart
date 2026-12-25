@@ -454,7 +454,7 @@ class EngagementRepository {
         items[event.itemId] = item;
         changedItems.add(event.itemId);
 
-        final itemDayKey = '${event.itemId}::${date}';
+        final itemDayKey = '${event.itemId}::$date';
         final itemDay = Map<String, dynamic>.from(itemDaily[itemDayKey] as Map? ?? {
           'content_item_id': contentId,
           'item_key': event.itemId,
