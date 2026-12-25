@@ -8,7 +8,9 @@ import "package:mita_motivate/features/motivation/presentation/widgets/neumorphi
 import "package:provider/provider.dart";
 
 class PermissionStatusBanner extends StatefulWidget {
-  const PermissionStatusBanner({super.key});
+  const PermissionStatusBanner({super.key, this.showWhenGranted = false});
+
+  final bool showWhenGranted;
 
   @override
   State<PermissionStatusBanner> createState() => _PermissionStatusBannerState();
@@ -64,6 +66,16 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
       _exactAlarmGranted = _showAndroidPermissions ? values[1] : true;
       _batteryExempt = _showAndroidPermissions ? values[2] : true;
     });
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('permission_status_banner_refresh', stackTrace);
+      if (mounted) {
+        setState(() {
+          _notificationsGranted = false;
+          _exactAlarmGranted = _showAndroidPermissions ? false : true;
+          _batteryExempt = _showAndroidPermissions ? false : true;
+        });
+      }
+    }
   }
 
   Future<void> _openManager() async {
@@ -81,7 +93,7 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     final notificationsOn = _notificationsGranted!;
     final exactOn = _exactAlarmGranted ?? true;
     final batteryOn = _batteryExempt ?? true;
-    if (notificationsOn && exactOn && batteryOn) return const SizedBox.shrink();
+    if (!widget.showWhenGranted && notificationsOn && exactOn && batteryOn) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final accent = theme.extension<NeumorphicThemeData>()?.accent ?? theme.colorScheme.primary;
@@ -200,19 +212,27 @@ class _PermissionManagerSheetState extends State<_PermissionManagerSheet>
 
   Future<void> _refresh() async {
     final service = context.read<NotificationService>();
-    final values = await Future.wait([
-      service.isPermissionGranted(),
-      if (_showAndroidPermissions) service.canScheduleExactAlarms(),
-      if (_showAndroidPermissions) service.isBatteryOptimizationExempt(),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _notificationsGranted = values[0];
-      _exactAlarmGranted = _showAndroidPermissions ? values[1] : true;
-      _batteryExempt = _showAndroidPermissions ? values[2] : true;
-    });
+    try {
+      final values = await Future.wait([
+        service.isPermissionGranted(),
+        if (_showAndroidPermissions) service.canScheduleExactAlarms(),
+        if (_showAndroidPermissions) service.isBatteryOptimizationExempt(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _notificationsGranted = values[0];
+        _exactAlarmGranted = _showAndroidPermissions ? values[1] : true;
+        _batteryExempt = _showAndroidPermissions ? values[2] : true;
+      });
     } catch (error, stackTrace) {
-      MitaErrorReporter.report('permission_status_refresh', stackTrace);
+      MitaErrorReporter.report('permission_manager_refresh', stackTrace);
+      if (mounted) {
+        setState(() {
+          _notificationsGranted = false;
+          _exactAlarmGranted = _showAndroidPermissions ? false : true;
+          _batteryExempt = _showAndroidPermissions ? false : true;
+        });
+      }
     }
   }
 
