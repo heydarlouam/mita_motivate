@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:mita_motivate/core/audio/local_audio_cache_service.dart';
+import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
@@ -98,7 +100,14 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   }
 
   Future<void> _prepare() async {
-    final source = widget.item.source;
+    var source = widget.item.source;
+    if ((source == null || source.isEmpty) &&
+        widget.item.audioObjectPath?.isNotEmpty == true) {
+      debugPrint('[MITA_AUDIO][PLAYER] resolving source; item=${widget.item.id}');
+      final resolved = await locator<CatalogCacheService>()
+          .resolveAudioSource(widget.item);
+      source = resolved.source;
+    }
     if (source == null || source.isEmpty) {
       if (mounted) {
         setState(() {
@@ -110,7 +119,11 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     }
 
     try {
+      debugPrint('[MITA_AUDIO][PLAYER] open start; item=${widget.item.id}; '
+          'source=${source.startsWith('http') ? 'stream' : 'local'}');
       await _player.open(Media(source), play: false);
+      debugPrint('[MITA_AUDIO][PLAYER] ready; item=${widget.item.id}; '
+          'duration=${_player.state.duration.inSeconds}s');
       final stateDuration = _player.state.duration;
       final duration = stateDuration > Duration.zero
           ? stateDuration
@@ -222,6 +235,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     try {
       if (_isPlaying) {
         await _player.pause();
+        debugPrint('[MITA_AUDIO][PLAYER] pause; item=${widget.item.id}; '
+            'position=${_player.state.position.inSeconds}s');
         // Read the native player's final position after pause so the local
         // resume point and the notification never lag behind the audio.
         _position = _player.state.position;
@@ -257,6 +272,8 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         }
         await _player.play();
         _hasPlayed = true;
+        debugPrint('[MITA_AUDIO][PLAYER] play; item=${widget.item.id}; '
+            'position=${_position.inSeconds}s');
         final bucketId = widget.item.audioBucketId;
         final objectPath = widget.item.audioObjectPath;
         if (bucketId != null &&
