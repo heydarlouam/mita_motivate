@@ -45,6 +45,7 @@ class AuthProvider extends ChangeNotifier {
   bool isLoading = false;
   bool isProfileLoading = false;
   bool deviceTransferRequired = false;
+  DateTime? activeDeviceLastSyncAt;
   late final Future<void> initialDeviceCheck;
   String? errorMessage;
 
@@ -137,6 +138,7 @@ class AuthProvider extends ChangeNotifier {
     );
     final payload = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
     deviceTransferRequired = payload['status'] == 'transfer_required';
+    activeDeviceLastSyncAt = DateTime.tryParse(payload['last_sync_at']?.toString() ?? '')?.toLocal();
     notifyListeners();
     if (payload['status'] != 'active' && !deviceTransferRequired) {
       throw StateError('دستگاه فعلی نتوانست برای حساب فعال شود.');
