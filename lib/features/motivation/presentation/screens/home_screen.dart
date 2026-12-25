@@ -238,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const PermissionStatusBanner(),
                 const SizedBox(height: 12),
               if (recommendation != null) ...[
-                const SizedBox(height: 24),
+                const SizedBox(height: 8),
                 _heading("لحظه‌ای برای خودت", "DAILY INSPIRATION"),
                 const SizedBox(height: 10),
                 MotionEntrance(
