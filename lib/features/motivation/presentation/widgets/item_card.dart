@@ -32,7 +32,7 @@ class _ItemCardState extends State<ItemCard> {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final bgColor = isDark
-        ? Color.alphaBlend(cs.primary.withOpacity(0.055), cs.surface)
+        ? Color.alphaBlend(cs.primary.withValues(alpha: 0.055), cs.surface)
         : cs.surface;
     final hasSubtitle = widget.subtitle?.trim().isNotEmpty == true;
 
@@ -83,7 +83,7 @@ class _ItemCardState extends State<ItemCard> {
           borderRadius: BorderRadius.circular(21),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.16 : 0.045),
+              color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.045),
               blurRadius: 15,
               offset: const Offset(0, 6),
             ),
@@ -100,7 +100,7 @@ class _ItemCardState extends State<ItemCard> {
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(21),
-                border: Border.all(color: cs.outlineVariant.withOpacity(0.65)),
+                border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.65)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -130,7 +130,7 @@ class _ItemCardState extends State<ItemCard> {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         gradient: LinearGradient(
-                          colors: [cs.primary, cs.primary.withOpacity(0.45)],
+                          colors: [cs.primary, cs.primary.withValues(alpha: 0.45)],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                         ),
