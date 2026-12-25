@@ -123,27 +123,26 @@ class FavoritesProvider extends ChangeNotifier {
             matchedGuestIds.add(legacyKey);
           }
         }
-        final rows = mappedRows
-            .map((row) => {
-                  'user_id': user.id,
-                  'content_item_id': row['id'],
-                })
-            .toList();
-        if (rows.isNotEmpty) {
-          await _client
-              .from('favorites')
-              .upsert(rows, onConflict: 'user_id,content_item_id');
+        final mappedContentIds = mappedRows
+            .map((row) => row['id'].toString())
+            .toList(growable: false);
+        if (mappedContentIds.isNotEmpty) {
+          await _client.rpc(
+            'merge_favorites',
+            params: {'p_content_item_ids': mappedContentIds},
+          );
         }
       }
 
       debugPrint('[MITA_SYNC][FAVORITES] fetching cloud favorites...');
-      final favoriteRows = await _client
+      final favoriteRow = await _client
           .from('favorites')
-          .select('content_item_id')
-          .eq('user_id', user.id);
-      final contentIds = (favoriteRows as List)
-          .map((row) => row['content_item_id'].toString())
-          .toList();
+          .select('content_item_ids')
+          .eq('user_id', user.id)
+          .maybeSingle();
+      final contentIds = ((favoriteRow?['content_item_ids'] as List?) ?? const [])
+          .map((id) => id.toString())
+          .toList(growable: false);
       debugPrint('[MITA_SYNC][FAVORITES] cloud favorite rows=${contentIds.length}');
 
       final nextIds = <String>{};
@@ -397,17 +396,13 @@ class FavoritesProvider extends ChangeNotifier {
         if (contentUuid == null) {
           throw StateError('No content_items row found for legacy_key=$itemId');
         }
-        if (favorite) {
-          await _client.from('favorites').upsert({
-            'user_id': userId,
-            'content_item_id': contentUuid,
-          }, onConflict: 'user_id,content_item_id');
-        } else {
-          await _client.from('favorites')
-              .delete()
-              .eq('user_id', userId)
-              .eq('content_item_id', contentUuid);
-        }
+        await _client.rpc(
+          'set_favorite',
+          params: {
+            'p_content_item_id': contentUuid,
+            'p_favorite': favorite,
+          },
+        );
         operations.removeAt(0);
         await _storage.setString(key, jsonEncode(operations));
       } catch (error, stackTrace) {
