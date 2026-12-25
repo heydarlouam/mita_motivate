@@ -281,6 +281,33 @@ class _AuthScreenState extends State<AuthScreen> {
                           ),
                         ),
                       ],
+                      if (auth.deviceTransferRequired) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Column(
+                            children: [
+                              Icon(Icons.devices_other_outlined, size: 34),
+                              SizedBox(height: 8),
+                              Text('این حساب روی دستگاه دیگری فعال است.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+                              SizedBox(height: 6),
+                              Text('برای ادامه، حساب را به این گوشی منتقل کنید. دستگاه قبلی از دسترسی به اطلاعات ابری خارج می‌شود.', textAlign: TextAlign.center),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        NeumorphicActionButton(
+                          onPressed: auth.isLoading || centralSync.isSyncing ? null : _transferAccount,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 13),
+                            child: Text('انتقال حساب به این گوشی'),
+                          ),
+                        ),
+                      ],
                       if (auth.errorMessage != null) ...[
                         const SizedBox(height: 8),
                         Text(
