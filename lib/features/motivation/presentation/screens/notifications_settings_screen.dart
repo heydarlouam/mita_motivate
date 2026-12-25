@@ -175,111 +175,132 @@ class _ConfigTile extends StatelessWidget {
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(config.name,
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-                ),
-                Switch(
-                  value: config.enabled,
-                  onChanged: (v) async {
-                    if (v) {
-                      final ok = await _ensureNotifPermission(context);
-                      if (!ok || !context.mounted) return;
-                    }
-                    await np.updateConfig(config.copyWith(enabled: v));
-                  },
-                ),
-              ],
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70))),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: NeumorphicIconActionButton(outlined: true, 
-                    icon: const Icon(Icons.edit),
-                    label: const Text("ویرایش"),
-                    onPressed: () async {
-                      final edited = await _showConfigEditor(context, initial: config);
-                      if (edited != null) await np.updateConfig(edited);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: NeumorphicIconActionButton(outlined: true, 
-                    icon: Icon(Icons.delete_outline, color: cs.error),
-                    label: Text("حذف", style: TextStyle(color: cs.error)),
-                    onPressed: () async {
-                      final yes = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text("حذف کانفیگ"),
-                          content: const Text("با حذف این کانفیگ، همه آیتم‌هایی که باهاش زمان‌بندی شدن هم لغو می‌شن."),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text("نه")),
-                            NeumorphicActionButton(onPressed: () => Navigator.pop(ctx, true), child: const Text("حذف")),
-                          ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          config.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                      );
-                      if (yes == true) await np.deleteConfig(config.id);
-                    },
+                      ),
+                      Switch(
+                        value: config.enabled,
+                        onChanged: (v) async {
+                          if (v) {
+                            final ok = await _ensureNotifPermission(context);
+                            if (!ok || !context.mounted) return;
+                          }
+                          await np.updateConfig(config.copyWith(enabled: v));
+                        },
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: cs.onSurface.withOpacity(0.70),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: NeumorphicIconActionButton(
+                          outlined: true,
+                          icon: const Icon(Icons.edit),
+                          label: const Text("ویرایش"),
+                          onPressed: () async {
+                            final edited = await _showConfigEditor(
+                              context,
+                              initial: config,
+                            );
+                            if (edited != null) await np.updateConfig(edited);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: NeumorphicIconActionButton(
+                          outlined: true,
+                          icon: Icon(Icons.delete_outline, color: cs.error),
+                          label: Text("حذف", style: TextStyle(color: cs.error)),
+                          onPressed: () async {
+                            final yes = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text("حذف کانفیگ"),
+                                content: const Text(
+                                  "با حذف این کانفیگ، همه آیتم‌هایی که باهاش زمان‌بندی شدن هم لغو می‌شن.",
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(ctx, false),
+                                    child: const Text("نه"),
+                                  ),
+                                  NeumorphicActionButton(
+                                    onPressed: () => Navigator.pop(ctx, true),
+                                    child: const Text("حذف"),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (yes == true) await np.deleteConfig(config.id);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
-          ),
-        ),
+              ),
+            ),
           ),
           const SizedBox(height: 10),
           NeumorphicCard(
             margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.tune_rounded, color: cs.primary, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "آیتم‌های این اعلان",
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
+                  Row(
+                    children: [
+                      Icon(Icons.tune_rounded, color: cs.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          "آیتم‌های این اعلان",
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
-                    ),
+                      Text(
+                        "$activeItemCount فعال",
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    "$activeItemCount فعال",
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: cs.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  const SizedBox(height: 8),
+                  NeumorphicIconActionButton(
+                    outlined: true,
+                    icon: const Icon(Icons.list_alt_rounded),
+                    label: const Text("انتخاب و مدیریت آیتم‌ها"),
+                    onPressed: () => _showNotificationItems(context, config),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              NeumorphicIconActionButton(
-                outlined: true,
-                icon: const Icon(Icons.list_alt_rounded),
-                label: const Text("انتخاب و مدیریت آیتم‌ها"),
-                onPressed: () => _showNotificationItems(context, config),
-              ),
-            ],
-          ),
-        ),
+            ),
           ),
         ],
       ),
