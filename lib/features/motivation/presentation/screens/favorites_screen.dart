@@ -49,11 +49,23 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text("علاقه‌مندی‌ها")),
+        appBar: AppBar(title: const Text("علاقه‌مندی‌ها"), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text("${all.length} مورد", style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))))]),
         body: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
+              NeumorphicSurface(
+                radius: 20,
+                depth: 5,
+                padding: const EdgeInsets.all(14),
+                child: Row(children: [
+                  Icon(Icons.favorite_rounded, color: Theme.of(context).colorScheme.error, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text("محتواهایی که برای خودت نگه داشته‌ای",
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w800))),
+                ]),
+              ),
+              const SizedBox(height: 14),
               _filterBar(all),
               const SizedBox(height: 12),
               Expanded(
@@ -74,6 +86,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
                         child: ItemCard(
                       title: it.title,
+                      subtitle: it.language.toUpperCase(),
                       trailing: Container(
                         width: 38,
                         height: 38,
