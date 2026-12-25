@@ -296,6 +296,13 @@ class _AuthScreenState extends State<AuthScreen> {
                               Text('این حساب روی دستگاه دیگری فعال است.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
                               SizedBox(height: 6),
                               Text('برای ادامه، حساب را به این گوشی منتقل کنید. دستگاه قبلی از دسترسی به اطلاعات ابری خارج می‌شود.', textAlign: TextAlign.center),
+                              SizedBox(height: 8),
+                              Text(
+                                auth.activeDeviceLastSyncAt == null
+                                    ? 'زمان آخرین پشتیبان در دسترس نیست.'
+                                    : 'آخرین همگام‌سازی موفق: ${auth.activeDeviceLastSyncAt!.toString().substring(0, 16)}',
+                                textAlign: TextAlign.center,
+                              ),
                             ],
                           ),
                         ),
