@@ -1,5 +1,6 @@
 import "package:flutter/material.dart";
 import "package:flutter/foundation.dart";
+import "package:mita_motivate/core/monitoring/mita_error_reporter.dart";
 import "package:mita_motivate/core/notifications/notification_service.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/settings/app_launch_local_datasource.dart";
