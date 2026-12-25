@@ -50,7 +50,7 @@ class _AuthScreenState extends State<AuthScreen> {
           );
 
     var syncSucceeded = true;
-    if (success && auth.isAuthenticated) {
+    if (success && auth.isAuthenticated && !auth.deviceTransferRequired) {
       // Login and completed registration are explicit lifecycle events. Run
       // the existing central sync pipeline without changing its domains.
       try {
@@ -68,7 +68,7 @@ class _AuthScreenState extends State<AuthScreen> {
     }
 
     if (!mounted) return;
-    if (success && auth.isAuthenticated) {
+    if (success && auth.isAuthenticated && !auth.deviceTransferRequired) {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
       if (!syncSucceeded) {
@@ -83,6 +83,21 @@ class _AuthScreenState extends State<AuthScreen> {
     } else if (success && _isRegister) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('ثبت‌نام انجام شد. اکنون ایمیل خود را بررسی کنید.')),
+      );
+    }
+  }
+
+  Future<void> _transferAccount() async {
+    final auth = context.read<AuthProvider>();
+    final transferred = await auth.transferAccountToThisDevice();
+    if (!mounted || !transferred) return;
+    final sync = context.read<CentralSyncService>();
+    final syncSucceeded = await sync.syncNow();
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    if (!syncSucceeded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('حساب منتقل شد؛ بازیابی اطلاعات کامل نشد. از تنظیمات دوباره همگام‌سازی کنید.')),
       );
     }
   }
@@ -239,6 +254,33 @@ class _AuthScreenState extends State<AuthScreen> {
                             child: const Text('فراموشی رمز عبور؟'),
                           ),
                         ),
+                      if (auth.deviceTransferRequired) ...[
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: const Column(
+                            children: [
+                              Icon(Icons.devices_other_outlined, size: 34),
+                              SizedBox(height: 8),
+                              Text('این حساب روی دستگاه دیگری فعال است.', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+                              SizedBox(height: 6),
+                              Text('برای ادامه، حساب را به این گوشی منتقل کنید. دستگاه قبلی بلافاصله از دسترسی همگام‌سازی خارج می‌شود.', textAlign: TextAlign.center),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        NeumorphicActionButton(
+                          onPressed: auth.isLoading || centralSync.isSyncing ? null : _transferAccount,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 13),
+                            child: Text('انتقال حساب به این گوشی'),
+                          ),
+                        ),
+                      ],
                       if (auth.errorMessage != null) ...[
                         const SizedBox(height: 8),
                         Text(
