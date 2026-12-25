@@ -1,4 +1,6 @@
 import "dart:async";
+import "dart:convert";
+import "dart:math";
 
 import "package:codeskop_tracker/codeskop_tracker.dart";
 
@@ -10,6 +12,7 @@ import "core/engagement/engagement_repository.dart";
 import "core/navigation/slow_material_page_route.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
 import "package:shared_preferences/shared_preferences.dart";
+import "package:flutter_secure_storage/flutter_secure_storage.dart";
 import "package:uuid/uuid.dart";
 import "features/auth/presentation/providers/auth_provider.dart";
 import "features/auth/presentation/screens/password_recovery_screen.dart";
@@ -47,8 +50,20 @@ void main() {
       await preferences.setString(installationKey, installationId);
     }
 
+    const secureStorage = FlutterSecureStorage();
+    const deviceTokenKey = 'mita_device_token_v1';
+    var deviceToken = await secureStorage.read(key: deviceTokenKey);
+    if (deviceToken == null || deviceToken.length < 32) {
+      final random = Random.secure();
+      deviceToken = base64UrlEncode(List<int>.generate(48, (_) => random.nextInt(256))).replaceAll('=', '');
+      await secureStorage.write(key: deviceTokenKey, value: deviceToken);
+    }
+
     await Supabase.initialize(
-      headers: {'x-mita-installation-id': installationId},
+      headers: {
+        'x-mita-installation-id': installationId,
+        'x-mita-device-token': deviceToken,
+      },
       url: const String.fromEnvironment(
         "SUPABASE_URL",
         defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
