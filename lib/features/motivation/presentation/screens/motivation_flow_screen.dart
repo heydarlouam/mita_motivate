@@ -127,25 +127,20 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     setState(() => _isLoadingStep = false);
   }
 
-  Future<bool> _onWillPop() async {
-    if (_step == _Step.detail) {
-      setState(() => _step = _Step.items);
-      return false;
-    }
-    if (_step == _Step.items) {
-      setState(() {
-        _step = _Step.subcategories;
-      });
-      return false;
-    }
-    return true;
-  }
 
   @override
   Widget build(BuildContext context) {
     final p = context.watch<MotivationProvider>();
-    return WillPopScope(
-      onWillPop: _onWillPop,
+    return PopScope(
+      canPop: _step == _Step.subcategories,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_step == _Step.detail) {
+          setState(() => _step = _Step.items);
+        } else if (_step == _Step.items) {
+          setState(() => _step = _Step.subcategories);
+        }
+      },
       child: Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
