@@ -61,7 +61,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void attachMotivation(MotivationProvider mp) {
-    print('✅ attachMotivation called');
+    debugPrint('✅ attachMotivation called');
     _mp = mp;
   }
 
@@ -278,7 +278,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   // متد جدید برای reschedule از بیرون
   Future<void> reschedule() async {
-    print('🔔 NotificationsProvider.reschedule() called');
+    debugPrint('🔔 NotificationsProvider.reschedule() called');
     await _reschedule();
   }
 
