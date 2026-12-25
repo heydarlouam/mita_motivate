@@ -33,28 +33,103 @@ void main() {
     expect(events.single['synced'], isFalse);
     expect(events.single['metadata']['content_type'], 'quote');
 
-    await database.upsertDailyProgressCache('user:user-1', [
-      {
-        'progress_date': '2026-12-24',
-        'activity_type': 'quote_opened',
-        'count': 7,
-        'metadata': <String, dynamic>{},
-        'updated_at': occurredAt,
-      },
-    ]);
-    final progress =
-        await database.readDailyProgressCache('user:user-1');
-    expect(progress.single['count'], 7);
+    await database.replaceCatalogCacheScope(
+      entityType: 'item',
+      scopeKey: 'items:anon:quotes:calm',
+      entries: [
+        {
+          'entity_id': 'quote-1',
+          'display_order': 1,
+          'server_updated_at': occurredAt,
+          'payload': {
+            'id': 'quote-1',
+            'title': 'First title',
+            'content': 'First content',
+            'categoryId': 'quotes',
+            'subcategoryId': 'calm',
+            'contentType': 'quote',
+          },
+        },
+      ],
+      fetchedAt: DateTime.utc(2026, 12, 24, 10),
+    );
 
-    await database.upsertContentViewsCache('user:user-1', [
-      {
-        'item_id': 'quote-1',
-        'viewed_on': '2026-12-24',
-        'last_viewed_at': occurredAt,
-      },
-    ]);
-    final views = await database.readContentViewsCache('user:user-1');
-    expect(views.single['item_id'], 'quote-1');
+    final cached = await database.readCatalogEntries(
+      entityType: 'item',
+      scopeKey: 'items:anon:quotes:calm',
+    );
+    expect(cached, hasLength(1));
+    expect(cached.single['title'], 'First title');
+
+    await database.replaceCatalogCacheScope(
+      entityType: 'item',
+      scopeKey: 'items:anon:quotes:calm',
+      entries: [
+        {
+          'entity_id': 'quote-1',
+          'display_order': 2,
+          'server_updated_at': '2026-12-24T10:05:00Z',
+          'payload': {
+            'id': 'quote-1',
+            'title': 'Updated title',
+            'content': 'Updated content',
+            'categoryId': 'quotes',
+            'subcategoryId': 'calm',
+            'contentType': 'quote',
+          },
+        },
+        {
+          'entity_id': 'quote-2',
+          'display_order': 3,
+          'server_updated_at': occurredAt,
+          'payload': {
+            'id': 'quote-2',
+            'title': 'Second title',
+            'content': 'Second content',
+            'categoryId': 'quotes',
+            'subcategoryId': 'calm',
+            'contentType': 'quote',
+          },
+        },
+      ],
+      fetchedAt: DateTime.utc(2026, 12, 24, 10, 5),
+    );
+
+    final merged = await database.readCatalogEntries(
+      entityType: 'item',
+      scopeKey: 'items:anon:quotes:calm',
+    );
+    expect(merged, hasLength(2));
+    expect(merged.first['title'], 'Updated title');
+    expect(
+      await database.readCatalogLastSuccessfulFetch(
+        'items:anon:quotes:calm',
+      ),
+      DateTime.utc(2026, 12, 24, 10, 5),
+    );
+
+    // Catalog visibility scopes are isolated: an anonymous cache must never
+    // expose items fetched under a signed-in account's RLS permissions.
+    await database.replaceCatalogCacheScope(
+      entityType: 'item',
+      scopeKey: 'items:user:user-1:quotes:calm',
+      entries: [
+        {
+          'entity_id': 'paid-1',
+          'display_order': 1,
+          'server_updated_at': occurredAt,
+          'payload': {'id': 'paid-1', 'title': 'Private account item'},
+        },
+      ],
+      fetchedAt: DateTime.utc(2026, 12, 24, 10),
+    );
+    final anonymousRows = await database.readAllCatalogEntries(
+      entityType: 'item',
+      scopePrefix: 'items:anon:',
+    );
+    expect(anonymousRows.map((row) => row['id']), contains('quote-1'));
+    expect(anonymousRows.map((row) => row['id']), isNot(contains('paid-1')));
+
   });
 
   test('stores sync checkpoints independently by account', () async {
