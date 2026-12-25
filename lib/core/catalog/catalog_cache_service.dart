@@ -201,6 +201,7 @@ class CatalogCacheService {
               .eq('categories.slug', categoryId)
               .eq('subcategories.slug', subcategoryId)
               .order('display_order')
+              .order('id')
               .range(offset, offset + pageSize - 1);
           final pageRows = page as List;
           rows.addAll(pageRows);
