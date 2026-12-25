@@ -3,6 +3,7 @@ import "dart:ui";
 
 import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
+import "package:sentry_flutter/sentry_flutter.dart";
 import "core/theme/neumorphic_theme_data.dart";
 import "core/sync/central_sync_service.dart";
 import "core/engagement/engagement_repository.dart";
@@ -25,24 +26,40 @@ import 'core/services/service_locator.dart';
 import 'core/notifications/notification_service.dart';
 
 void main() {
-  runZonedGuarded(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+  SentryFlutter.init(
+    (options) {
+      options
+        ..dsn = const String.fromEnvironment(
+          "SENTRY_DSN",
+          defaultValue:
+              "https://053603dded494cb0b9c0b0ae2e46e4ac@app.glitchtip.com/30953",
+        )
+        ..tracesSampleRate = 0.01
+        ..enableAutoSessionTracking = false
+        ..sendDefaultPii = false;
+    },
+    appRunner: () {
+      runZonedGuarded(() async {
+        WidgetsFlutterBinding.ensureInitialized();
 
-    await Supabase.initialize(
-      url: const String.fromEnvironment(
-        "SUPABASE_URL",
-        defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
-      ),
-      publishableKey: const String.fromEnvironment(
-        "SUPABASE_PUBLISHABLE_KEY",
-        defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
-      ),
-    );
-    await setupLocator();
-    runApp(const MyApp());
-  }, (error, stack) {
-    debugPrint("Uncaught startup error: $error\\n$stack");
-  });
+        await Supabase.initialize(
+          url: const String.fromEnvironment(
+            "SUPABASE_URL",
+            defaultValue: "https://uayydykiiwydqecussvf.supabase.co",
+          ),
+          publishableKey: const String.fromEnvironment(
+            "SUPABASE_PUBLISHABLE_KEY",
+            defaultValue: "sb_publishable_aAQiHiSCvCNXB17TVTPQZQ_od8IR39b",
+          ),
+        );
+        await setupLocator();
+        runApp(const MyApp());
+      }, (error, stack) {
+        debugPrint("Uncaught startup error: $error\\n$stack");
+        Sentry.captureException(error, stackTrace: stack);
+      });
+    },
+  );
 }
 
 class MyApp extends StatelessWidget {
