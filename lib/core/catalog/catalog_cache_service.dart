@@ -46,8 +46,9 @@ class CatalogCacheService {
     final lastFetch =
         await _database.readCatalogLastSuccessfulFetch(scopeKey);
     if (lastFetch == null) return true;
-    return DateTime.now().toUtc().difference(lastFetch.toUtc()) >=
-        refreshInterval;
+    final now = DateTime.now().toUtc();
+    if (now.isBefore(lastFetch.toUtc())) return true;
+    return now.difference(lastFetch.toUtc()) >= refreshInterval;
   }
 
   Future<List<CategoryModel>> getCachedCategories() async {
