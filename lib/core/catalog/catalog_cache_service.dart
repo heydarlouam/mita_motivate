@@ -198,17 +198,26 @@ class CatalogCacheService {
         // Resolve the selected subcategory to its real database UUIDs.
         // Filtering through nested PostgREST relations was returning empty
         // collections on some app builds despite the rows existing in SQL.
+        final categoryRow = await _client
+            .from('categories')
+            .select('id')
+            .eq('slug', categoryId)
+            .single();
+        final categoryUuid = categoryRow['id'].toString();
+
         final subcategoryRow = await _client
             .from('subcategories')
-            .select('id, category_id')
+            .select('id')
             .eq('slug', subcategoryId)
+            .eq('category_id', categoryUuid)
             .single();
         final subcategoryUuid = subcategoryRow['id'].toString();
-        final categoryUuid = subcategoryRow['category_id'].toString();
 
+        // Fetch content rows independently from optional audio metadata.
+        // An embedding/relationship error in audio_assets must never hide
+        // every content item in an otherwise valid subcategory.
         const selection = 'legacy_key, id, content_type, title, body, description, '
-            'icon_key, language, display_order, updated_at, '
-            'audio_assets(bucket_id, object_path, duration_seconds)';
+            'icon_key, language, display_order, updated_at';
 
         final rows = <dynamic>[];
         const pageSize = 500;
@@ -227,16 +236,24 @@ class CatalogCacheService {
           if (pageRows.length < pageSize) break;
         }
 
+        final contentIds = rows
+            .map((value) => (value as Map)['id'].toString())
+            .toList(growable: false);
+        final audioByContentId = <String, Map<String, dynamic>>{};
+        if (contentIds.isNotEmpty) {
+          final audioRows = await _client
+              .from('audio_assets')
+              .select('content_item_id, bucket_id, object_path, duration_seconds')
+              .inFilter('content_item_id', contentIds);
+          for (final value in audioRows as List) {
+            final audio = Map<String, dynamic>.from(value as Map);
+            audioByContentId[audio['content_item_id'].toString()] = audio;
+          }
+        }
+
         return rows.map((value) {
           final row = Map<String, dynamic>.from(value as Map);
-          Map<String, dynamic>? audioAsset;
-          final rawAssets = row['audio_assets'];
-          if (rawAssets is List && rawAssets.isNotEmpty) {
-            audioAsset = Map<String, dynamic>.from(rawAssets.first as Map);
-          } else if (rawAssets is Map) {
-            audioAsset = Map<String, dynamic>.from(rawAssets);
-          }
-
+          final audioAsset = audioByContentId[row['id'].toString()];
           final itemId = (row['legacy_key'] ?? row['id']).toString();
           final payload = <String, dynamic>{
             'id': itemId,
