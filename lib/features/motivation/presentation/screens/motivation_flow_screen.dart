@@ -503,7 +503,9 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                   number: index + 1,
                   title: item.title,
                   icon: item.iconKey == null || item.iconKey!.isEmpty ? null : _catalogIconData(item.iconKey, Icons.article_outlined),
-                  preview: item.content,
+                  preview: item.description?.trim().isNotEmpty == true
+                      ? item.description!
+                      : item.content,
                   isFavorite: favorites.isFavorite(item.id),
                   onTap: () => ItemDetailSheet.show(context, itemId: item.id),
                 ),
