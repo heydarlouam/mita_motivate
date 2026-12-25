@@ -269,7 +269,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextButton(
-                        onPressed: auth.isLoading
+                        onPressed: auth.isLoading || centralSync.isSyncing
                             ? null
                             : () => setState(() {
                                   _isRegister = !_isRegister;
