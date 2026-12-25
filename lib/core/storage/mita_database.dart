@@ -195,21 +195,25 @@ class MitaDatabase extends GeneratedDatabase {
       final ids = entries
           .map((entry) => entry['entity_id']?.toString() ?? '')
           .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList(growable: false);
+          .toSet();
 
-      if (ids.isEmpty) {
-        await customStatement(
-          'DELETE FROM catalog_cache_entries WHERE entity_type = ? AND scope_key = ?',
-          [entityType, scopeKey],
-        );
-      } else {
-        final placeholders = List.filled(ids.length, '?').join(', ');
-        await customStatement(
-          'DELETE FROM catalog_cache_entries '
-          'WHERE entity_type = ? AND scope_key = ? AND entity_id NOT IN ($placeholders)',
-          [entityType, scopeKey, ...ids],
-        );
+      final existingRows = await customSelect(
+        'SELECT entity_id FROM catalog_cache_entries '
+        'WHERE entity_type = ? AND scope_key = ?',
+        variables: [
+          Variable.withString(entityType),
+          Variable.withString(scopeKey),
+        ],
+      ).get();
+      for (final row in existingRows) {
+        final existingId = row.data['entity_id']?.toString();
+        if (existingId != null && !ids.contains(existingId)) {
+          await customStatement(
+            'DELETE FROM catalog_cache_entries '
+            'WHERE entity_type = ? AND scope_key = ? AND entity_id = ?',
+            [entityType, scopeKey, existingId],
+          );
+        }
       }
 
       for (final entry in entries) {
