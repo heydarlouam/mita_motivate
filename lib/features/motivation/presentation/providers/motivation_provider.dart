@@ -176,6 +176,7 @@ class MotivationProvider extends ChangeNotifier {
           if (requestId != _categoriesRequestId) return;
           categories = refreshed;
         } catch (refreshError, stackTrace) {
+          if (requestId != _categoriesRequestId) return;
           debugPrint('[MITA_CATALOG][CATEGORIES] refresh failed: $refreshError');
           debugPrintStack(stackTrace: stackTrace);
           if (cached.isEmpty) {
@@ -184,6 +185,7 @@ class MotivationProvider extends ChangeNotifier {
         }
       }
     } catch (readError, stackTrace) {
+      if (requestId != _categoriesRequestId) return;
       debugPrint('[MITA_CATALOG][CATEGORIES] local read failed: $readError');
       debugPrintStack(stackTrace: stackTrace);
       error = 'خواندن دسته‌بندی‌های ذخیره‌شده انجام نشد.';
@@ -218,6 +220,7 @@ class MotivationProvider extends ChangeNotifier {
           if (requestId != _subcategoriesRequestId) return;
           subcategories = refreshed;
         } catch (refreshError, stackTrace) {
+          if (requestId != _subcategoriesRequestId) return;
           debugPrint(
             '[MITA_CATALOG][SUBCATEGORIES] category=$categoryId refresh failed: $refreshError',
           );
@@ -228,6 +231,7 @@ class MotivationProvider extends ChangeNotifier {
         }
       }
     } catch (readError, stackTrace) {
+      if (requestId != _subcategoriesRequestId) return;
       debugPrint('[MITA_CATALOG][SUBCATEGORIES] local read failed: $readError');
       debugPrintStack(stackTrace: stackTrace);
       error = 'خواندن زیر‌دسته‌های ذخیره‌شده انجام نشد.';
@@ -269,6 +273,7 @@ class MotivationProvider extends ChangeNotifier {
           }
           await loadRecommendationItems();
         } catch (refreshError, stackTrace) {
+          if (requestId != _itemsRequestId) return;
           debugPrint(
             '[MITA_CATALOG][ITEMS] category=$categoryId subcategory=$subcategoryId refresh failed: $refreshError',
           );
@@ -281,6 +286,7 @@ class MotivationProvider extends ChangeNotifier {
         await loadRecommendationItems();
       }
     } catch (readError, stackTrace) {
+      if (requestId != _itemsRequestId) return;
       debugPrint('[MITA_CATALOG][ITEMS] local read failed: $readError');
       debugPrintStack(stackTrace: stackTrace);
       error = 'خواندن محتوای ذخیره‌شده انجام نشد.';
