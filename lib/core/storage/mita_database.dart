@@ -174,6 +174,14 @@ class MitaDatabase extends GeneratedDatabase {
     }).where((row) => row.isNotEmpty).toList(growable: false);
   }
 
+  Future<bool> hasCatalogSnapshot(String scopeKey) async {
+    final rows = await customSelect(
+      'SELECT 1 FROM catalog_sync_state WHERE scope_key = ? LIMIT 1',
+      variables: [Variable.withString(scopeKey)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
   Future<DateTime?> readCatalogLastSuccessfulFetch(String scopeKey) async {
     final rows = await customSelect(
       'SELECT last_successful_fetch_at FROM catalog_sync_state WHERE scope_key = ?',
