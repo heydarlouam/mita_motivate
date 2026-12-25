@@ -426,6 +426,17 @@ class MitaDatabase extends GeneratedDatabase {
         'DELETE FROM sync_tombstones WHERE owner_scope = ?',
         [ownerScope],
       );
+      // Catalog rows fetched under an account may include paid content. Keep
+      // them isolated from Guest/other accounts and purge them on secure logout.
+      await customStatement(
+        "DELETE FROM catalog_cache_entries "
+        "WHERE entity_type = 'item' AND scope_key LIKE ?",
+        ['items:user:$userId:%'],
+      );
+      await customStatement(
+        'DELETE FROM catalog_sync_state WHERE scope_key LIKE ?',
+        ['items:user:$userId:%'],
+      );
       await customStatement(
         '''
         DELETE FROM sync_metadata
