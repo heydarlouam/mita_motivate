@@ -561,7 +561,7 @@ class _DailyQuoteCard extends StatelessWidget {
       );
     }
     return Material(
-      color: cs.surfaceContainerHighest.withOpacity(0.72),
+      color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
       borderRadius: BorderRadius.circular(24),
       child: InkWell(
         borderRadius: BorderRadius.circular(24),
@@ -692,7 +692,7 @@ class _CategoryCard extends StatelessWidget {
         onTap: onTap, borderRadius: BorderRadius.circular(22),
         child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withOpacity(0.8))),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.8))),
           child: Row(children: [
             Container(width: 52, height: 52, decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(17)),
               child: Icon(_catalogIconData(category.icon, data.$1), color: cs.onPrimaryContainer, size: 27)),
