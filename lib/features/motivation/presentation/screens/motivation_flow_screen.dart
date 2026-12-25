@@ -235,15 +235,15 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   }
 
   Widget _subcategoriesView(MotivationProvider p) {
-    if (p.subcategories.isEmpty) {
-      return const Center(child: Text("هنوز محتوایی در این دسته ثبت نشده."));
-    }
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final visibleSubcategories = p.subcategories
         .where((sub) => sub.isPublished)
         .toList()
       ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    if (visibleSubcategories.isEmpty) {
+      return const Center(child: Text("هنوز محتوایی در این دسته ثبت نشده."));
+    }
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 28),
