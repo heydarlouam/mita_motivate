@@ -394,7 +394,7 @@ class CatalogCacheService {
           id: key, title: title, content: body, categoryId: categoryId,
           subcategoryId: subcategoryId, iconKey: iconKey,
           language: row['language']?.toString() ?? 'fa',
-          accessLevel: row['access_level']?.toString() ?? 'free',
+          description: row['description']?.toString(),
         );
       }
       found[key] = item;
