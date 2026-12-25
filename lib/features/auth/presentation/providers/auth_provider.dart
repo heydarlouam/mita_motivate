@@ -108,7 +108,11 @@ class AuthProvider extends ChangeNotifier {
         );
       }
       _user = response.user;
-      await _applyUserChanged(_user?.id);
+      try {
+        await _applyUserChanged(_user?.id);
+      } catch (error) {
+        debugPrint('[MITA_AUTH] post-registration local migration failed: $error');
+      }
       await _loadProfile();
     });
   }
