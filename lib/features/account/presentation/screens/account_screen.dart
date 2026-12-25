@@ -11,6 +11,7 @@ import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
+import 'package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -117,6 +118,8 @@ class _AccountScreenState extends State<AccountScreen> {
                     const SizedBox(height: 4),
                     Text(auth.email, textAlign: TextAlign.center),
                     const SizedBox(height: 24),
+                    const PermissionStatusBanner(showWhenGranted: true),
+                    const SizedBox(height: 12),
                     NeumorphicCard(
                       child: ListTile(
                         leading: const Icon(Icons.person_outline),
@@ -191,6 +194,8 @@ class _AccountScreenState extends State<AccountScreen> {
                           'برای همگام‌سازی علاقه‌مندی‌ها و اطلاعاتت بین دستگاه‌ها وارد شو یا حساب بساز.',
                           textAlign: TextAlign.center,
                         ),
+                        const PermissionStatusBanner(showWhenGranted: true),
+                        const SizedBox(height: 12),
                         NeumorphicCard(
                           child: ListTile(
                             leading: const Icon(Icons.tune_rounded),
