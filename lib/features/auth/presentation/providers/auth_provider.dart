@@ -9,12 +9,18 @@ class AuthProvider extends ChangeNotifier {
     this.onUserChanged,
   }) {
     _user = _client.auth.currentUser;
-    unawaited(_applyUserChanged(_user?.id));
+    unawaited(_applyUserChanged(_user?.id).catchError((error) {
+      debugPrint('[MITA_AUTH] initial local scope switch failed: $error');
+    }));
     _authSubscription = _client.auth.onAuthStateChange.listen((state) async {
       _user = state.session?.user;
       // Switch the active local profile before notifying screens about the
       // newly authenticated identity. Duplicate SDK events share one operation.
-      await _applyUserChanged(_user?.id);
+      try {
+        await _applyUserChanged(_user?.id);
+      } catch (error) {
+        debugPrint('[MITA_AUTH] local scope switch failed: $error');
+      }
       if (state.event == AuthChangeEvent.passwordRecovery) {
         onPasswordRecovery();
       }
@@ -72,7 +78,11 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       _user = response.user;
-      await _applyUserChanged(_user?.id);
+      try {
+        await _applyUserChanged(_user?.id);
+      } catch (error) {
+        debugPrint('[MITA_AUTH] post-login local migration failed: $error');
+      }
       await _loadProfile();
     });
   }
@@ -150,7 +160,13 @@ class AuthProvider extends ChangeNotifier {
       await _client.auth.signOut();
       _user = null;
       _profile = null;
-      await _applyUserChanged(null);
+      try {
+        await _applyUserChanged(null);
+      } catch (error) {
+        // Supabase has already signed the user out; local scope recovery must
+        // not turn a completed sign-out into a reported authentication failure.
+        debugPrint('[MITA_AUTH] post-logout local scope switch failed: $error');
+      }
       success = true;
     } on AuthException catch (error) {
       errorMessage = _friendlyMessage(error.message);
