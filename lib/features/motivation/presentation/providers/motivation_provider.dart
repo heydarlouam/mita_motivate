@@ -127,6 +127,7 @@ class MotivationProvider extends ChangeNotifier {
       final cached = await _catalogCache.getAllCachedItems();
       if (requestId == _recommendationRequestId) {
         recommendationItems = cached;
+        _itemCache.clear();
         for (final item in cached) {
           _cacheItem(item);
         }
