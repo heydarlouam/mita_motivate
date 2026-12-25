@@ -270,6 +270,10 @@ class _SecureLogoutSheetState extends State<_SecureLogoutSheet> {
   Future<void> _logoutSecurely() async {
     if (!_syncCompleted || _isLoggingOut) return;
     final auth = context.read<AuthProvider>();
+    final favorites = context.read<FavoritesProvider>();
+    final activity = context.read<UserActivityProvider>();
+    final centralSync = context.read<CentralSyncService>();
+    final cleanup = locator<AccountLocalDataCleanupService>();
     final userId = auth.user?.id;
     if (userId == null) {
       setState(() => _errorMessage = 'حساب کاربری فعال پیدا نشد.');
@@ -283,16 +287,16 @@ class _SecureLogoutSheetState extends State<_SecureLogoutSheet> {
 
     try {
       // The cleanup service rechecks the pending count before deleting data.
-      await locator<AccountLocalDataCleanupService>().clearUserData(userId);
+      await cleanup.clearUserData(userId);
       final signedOut = await auth.signOut();
       if (!signedOut) {
         throw StateError(auth.errorMessage ?? 'خروج از حساب انجام نشد.');
       }
       // Clear account-scoped provider snapshots from memory before returning
       // to the guest home screen.
-      await context.read<FavoritesProvider>().refreshLocalForCurrentAccount();
-      await context.read<UserActivityProvider>().load();
-      await context.read<CentralSyncService>().resetAfterLogout();
+      await favorites.refreshLocalForCurrentAccount();
+      await activity.load();
+      await centralSync.resetAfterLogout();
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
