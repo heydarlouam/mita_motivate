@@ -324,39 +324,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
     final storedTitle = group.events
         .map((event) => event.metadata['item_title']?.toString())
         .firstWhere((value) => value != null && value.isNotEmpty, orElse: () => null);
-    final cloud = _cloudItemSummaries[group.itemId];
-    late final Map<String, int> counts;
-    if (cloud == null) {
-      counts = {
-        'بازشدن داخل برنامه': group.count('item_opened'),
-        'تکمیل': group.count('item_completed'),
-        'علاقه‌مندی': group.count('item_favorited'),
-        'حذف علاقه‌مندی': group.count('item_unfavorited'),
-        'یادآوری': group.count('notification_scheduled'),
-        'بازشدن از اعلان': group.count('notification_opened'),
-        'بستن با دکمه': group.count('notification_dismissed'),
-        'خواندم': group.count('notification_marked_read'),
-      };
-    } else {
-      int total(String key, String eventType) =>
-          FootprintCountCalculator.total(
-            cloudCount: (cloud[key] as num?)?.toInt() ?? 0,
-            localEvents: group.events,
-            eventType: eventType,
-          );
-      counts = {
-        'بازشدن داخل برنامه': total('item_opened_count', 'item_opened'),
-        'تکمیل': total('item_completed_count', 'item_completed'),
-        'علاقه‌مندی': total('item_favorited_count', 'item_favorited'),
-        'حذف علاقه‌مندی': total('item_unfavorited_count', 'item_unfavorited'),
-        'یادآوری': total('notification_scheduled_count', 'notification_scheduled'),
-        'بازشدن از اعلان': total('notification_opened_count', 'notification_opened'),
-        'بستن با دکمه': total('notification_dismissed_count', 'notification_dismissed'),
-        'خواندم': total('notification_marked_read_count', 'notification_marked_read'),
-      };
-    }
-    counts.removeWhere((_, value) => value == 0);
-
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -380,18 +347,6 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
               const SizedBox(height: 4),
               Text(_eventLabel(group.latest.eventType) + ' · ' + _dateLabel(group.latest.occurredAt),
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
-              if (counts.isNotEmpty) ...[
-                const SizedBox(height: 9),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 5,
-                  children: counts.entries.map((entry) => Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: colors.surfaceContainerHighest, borderRadius: BorderRadius.circular(20)),
-                    child: Text(entry.key + ' ' + entry.value.toString(), style: theme.textTheme.labelSmall),
-                  )).toList(),
-                ),
-              ],
             ],
           ),
         ),
