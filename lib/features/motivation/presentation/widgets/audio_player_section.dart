@@ -193,6 +193,10 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     }
 
     _lastProgressSave = now;
+    final latestPosition = _player.state.position;
+    if (latestPosition > Duration.zero || _position == Duration.zero) {
+      _position = latestPosition;
+    }
     final positionSeconds = _position.inSeconds;
     // Serialize writes to the local store. Position ticks, seeks, completion,
     // pause and dispose can otherwise race and let an older write win.
@@ -211,10 +215,20 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
     try {
       if (_isPlaying) {
         await _player.pause();
+        // Read the native player's final position after pause so the local
+        // resume point and the notification never lag behind the audio.
+        _position = _player.state.position;
+        _resumePosition = _position;
         await _saveProgress(completed: false, force: true);
-        // If the sheet was already dismissed, a notification Pause ends the
-        // background session after persisting the exact playback position.
-        if (!mounted) await _releasePlayerResources();
+        await widget.notificationService.showNowPlaying(
+          itemId: widget.item.id,
+          title: widget.item.title,
+          isPlaying: false,
+          position: _position,
+          duration: _duration ?? Duration.zero,
+        );
+        // Keep the paused player and its notification action alive when the
+        // item sheet has been dismissed. The notification can resume playback.
       } else {
         if (_completed) {
           await _player.seek(Duration.zero);
