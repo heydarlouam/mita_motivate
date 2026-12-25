@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
 import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
@@ -217,6 +218,27 @@ class FavoritesProvider extends ChangeNotifier {
       await _storage.setStringList(accountCacheKey, _ids.toList());
       await _mergeGuestItemSnapshots(user.id, matchedGuestIds);
       await _hydrateMissing();
+
+      // Resolve cloud favorite IDs into renderable catalog models.
+      final missingFavoriteIds = _ids
+          .where((id) => !_cache.containsKey(id))
+          .toList(growable: false);
+      if (missingFavoriteIds.isNotEmpty) {
+        try {
+          final hydratedItems = await locator<CatalogCacheService>()
+              .fetchItemsByLegacyKeys(missingFavoriteIds);
+          for (final item in hydratedItems) {
+            _cache[item.id] = item;
+          }
+          await _saveItemSnapshots(user.id);
+          debugPrint(
+            '[MITA_SYNC][FAVORITES] item details hydrated=${hydratedItems.length}/${missingFavoriteIds.length}',
+          );
+        } catch (hydrateError, hydrateStack) {
+          debugPrint('[MITA_SYNC][FAVORITES] item detail hydration failed: $hydrateError');
+          debugPrintStack(stackTrace: hydrateStack);
+        }
+      }
 
       // Remove only the guest rows that were confirmed as mapped and merged.
       // Unmatched rows and their snapshots remain local for a later retry.
