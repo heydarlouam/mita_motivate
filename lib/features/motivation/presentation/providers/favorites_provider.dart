@@ -503,6 +503,8 @@ class FavoritesProvider extends ChangeNotifier {
         'categoryId': item.categoryId,
         'subcategoryId': item.subcategoryId,
         'iconKey': item.iconKey,
+        'language': item.language,
+        'accessLevel': item.accessLevel,
         if (item is MusicItemModel && item.durationSec != null)
           'durationSec': item.durationSec,
         'type': item is QuoteItemModel
@@ -604,6 +606,8 @@ class FavoritesProvider extends ChangeNotifier {
           'categoryId': row['categoryId']?.toString() ?? '',
           'subcategoryId': row['subcategoryId']?.toString() ?? '',
           'iconKey': row['iconKey']?.toString(),
+          'language': row['language']?.toString() ?? 'fa',
+          'accessLevel': row['accessLevel']?.toString() ?? 'free',
         };
         final type = row['type']?.toString();
         if (type == 'quote') {
@@ -614,6 +618,8 @@ class FavoritesProvider extends ChangeNotifier {
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
             iconKey: common['iconKey'],
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
           );
         } else if (type == 'music') {
           _cache[id] = MusicItemModel(
