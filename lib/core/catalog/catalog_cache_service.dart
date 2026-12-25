@@ -276,6 +276,49 @@ class CatalogCacheService {
     }).toList(growable: false);
   }
 
+  /// Returns a local snapshot immediately when available and refreshes it
+  /// when stale. A failed refresh never discards a usable local snapshot.
+  Future<List<CategoryModel>> loadCategories() async {
+    final cached = await getCachedCategories();
+    if (cached.isNotEmpty && !await categoriesNeedRefresh()) return cached;
+    try {
+      return await refreshCategories();
+    } catch (_) {
+      if (cached.isNotEmpty) return cached;
+      rethrow;
+    }
+  }
+
+  Future<List<SubcategoryModel>> loadSubcategories(String categoryId) async {
+    final cached = await getCachedSubcategories(categoryId);
+    if (cached.isNotEmpty && !await subcategoriesNeedRefresh(categoryId)) {
+      return cached;
+    }
+    try {
+      return await refreshSubcategories(categoryId);
+    } catch (_) {
+      if (cached.isNotEmpty) return cached;
+      rethrow;
+    }
+  }
+
+  Future<List<ItemEntity>> loadItems(
+    String categoryId,
+    String subcategoryId,
+  ) async {
+    final cached = await getCachedItems(categoryId, subcategoryId);
+    if (cached.isNotEmpty &&
+        !await itemsNeedRefresh(categoryId, subcategoryId)) {
+      return cached;
+    }
+    try {
+      return await refreshItems(categoryId, subcategoryId);
+    } catch (_) {
+      if (cached.isNotEmpty) return cached;
+      rethrow;
+    }
+  }
+
   /// Hydrates favorite item details by stable legacy keys after login.
   Future<List<ItemEntity>> fetchItemsByLegacyKeys(List<String> legacyKeys) async {
     if (legacyKeys.isEmpty) return const <ItemEntity>[];
