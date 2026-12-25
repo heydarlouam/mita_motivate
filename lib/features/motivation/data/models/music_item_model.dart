@@ -3,6 +3,8 @@ import 'item_entity.dart';
 class MusicItemModel extends ItemEntity {
   final int? durationSec;
   final String? source;
+  final String? audioBucketId;
+  final String? audioObjectPath;
 
   const MusicItemModel({
     required super.id,
@@ -13,6 +15,8 @@ class MusicItemModel extends ItemEntity {
     super.iconKey,
     this.durationSec,
     this.source,
+    this.audioBucketId,
+    this.audioObjectPath,
   });
 
   factory MusicItemModel.fromJson(Map<String, dynamic> json, {
@@ -38,6 +42,8 @@ class MusicItemModel extends ItemEntity {
       'subcategoryId': subcategoryId,
       if (durationSec != null) 'durationSec': durationSec,
       if (source != null) 'source': source,
+      if (audioBucketId != null) 'audioBucketId': audioBucketId,
+      if (audioObjectPath != null) 'audioObjectPath': audioObjectPath,
     };
   }
 }
