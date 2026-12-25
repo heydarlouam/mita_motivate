@@ -68,13 +68,8 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
     });
     } catch (error, stackTrace) {
       MitaErrorReporter.report('permission_status_banner_refresh', stackTrace);
-      if (mounted) {
-        setState(() {
-          _notificationsGranted = false;
-          _exactAlarmGranted = _showAndroidPermissions ? false : true;
-          _batteryExempt = _showAndroidPermissions ? false : true;
-        });
-      }
+      // Keep the last known permission state; a status-query failure is not
+      // evidence that the operating-system permission was revoked.
     }
   }
 
@@ -97,16 +92,21 @@ class _PermissionStatusBannerState extends State<PermissionStatusBanner>
 
     final theme = Theme.of(context);
     final accent = theme.extension<NeumorphicThemeData>()?.accent ?? theme.colorScheme.primary;
-    final title = !notificationsOn
-        ? "اعلان‌ها غیرفعال‌اند"
-        : !exactOn
-            ? "زمان‌بندی دقیق فعال نیست"
-            : "وضعیت باتری نیاز به بررسی دارد";
-    final subtitle = !notificationsOn
-        ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
-        : !exactOn
-            ? "برای اجرای یادآورها نزدیک‌تر به ساعت انتخابی، دسترسی هشدار دقیق را فعال کن."
-            : "برای کاهش احتمال تأخیر یادآوری‌ها، تنظیمات باتری را بررسی کن.";
+    final allEnabled = notificationsOn && exactOn && batteryOn;
+    final title = allEnabled
+        ? "مجوزهای یادآوری فعال‌اند"
+        : !notificationsOn
+            ? "اعلان‌ها غیرفعال‌اند"
+            : !exactOn
+                ? "زمان‌بندی دقیق فعال نیست"
+                : "وضعیت باتری نیاز به بررسی دارد";
+    final subtitle = allEnabled
+        ? "وضعیت دسترسی‌های لازم برای یادآوری را از این بخش مدیریت کن."
+        : !notificationsOn
+            ? "برای دریافت یادآوری‌ها، دسترسی اعلان را فعال کن."
+            : !exactOn
+                ? "برای اجرای یادآورها نزدیک‌تر به ساعت انتخابی، دسترسی هشدار دقیق را فعال کن."
+                : "برای کاهش احتمال تأخیر یادآوری‌ها، تنظیمات باتری را بررسی کن.";
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
