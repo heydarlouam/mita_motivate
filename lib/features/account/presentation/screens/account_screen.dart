@@ -5,6 +5,9 @@ import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
 import 'package:mita_motivate/features/auth/presentation/providers/auth_provider.dart';
+import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
+import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
@@ -16,6 +19,19 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
+  Future<void> _showSecureLogoutSheet() async {
+    final didLogout = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _SecureLogoutSheet(),
+    );
+    if (didLogout == true && mounted) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
   Future<void> _editName(BuildContext context, String currentName) async {
     final controller = TextEditingController(text: currentName);
     final value = await showDialog<String>(
@@ -137,14 +153,9 @@ class _AccountScreenState extends State<AccountScreen> {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    NeumorphicIconActionButton(outlined: true, 
-                      onPressed: auth.isLoading
-                          ? null
-                          : () async {
-                              await auth.signOut();
-                              if (!context.mounted) return;
-                              Navigator.of(context).popUntil((route) => route.isFirst);
-                            },
+                    NeumorphicIconActionButton(
+                      outlined: true,
+                      onPressed: auth.isLoading ? null : _showSecureLogoutSheet,
                       icon: const Icon(Icons.logout),
                       label: const Text('خروج از حساب'),
                     ),
@@ -208,3 +219,169 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 }
+
+class _SecureLogoutSheet extends StatefulWidget {
+  const _SecureLogoutSheet();
+
+  @override
+  State<_SecureLogoutSheet> createState() => _SecureLogoutSheetState();
+}
+
+class _SecureLogoutSheetState extends State<_SecureLogoutSheet> {
+  bool _isSyncing = false;
+  bool _syncCompleted = false;
+  bool _isLoggingOut = false;
+  String? _errorMessage;
+
+  Future<void> _syncBeforeLogout() async {
+    if (_isSyncing || _isLoggingOut) return;
+    setState(() {
+      _isSyncing = true;
+      _errorMessage = null;
+    });
+
+    final sync = context.read<CentralSyncService>();
+    try {
+      final success = await sync.syncNow();
+      if (!mounted) return;
+      final noPendingChanges = sync.pendingChangesCount == 0;
+      setState(() {
+        _isSyncing = false;
+        _syncCompleted = success && noPendingChanges;
+        _errorMessage = _syncCompleted
+            ? null
+            : sync.lastError ??
+                (noPendingChanges
+                    ? 'همگام‌سازی کامل نشد. دوباره تلاش کن.'
+                    : 'هنوز تغییرات همگام‌نشده‌ای وجود دارد. دوباره تلاش کن.');
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSyncing = false;
+        _syncCompleted = false;
+        _errorMessage = 'همگام‌سازی انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کن.';
+      });
+    }
+  }
+
+  Future<void> _logoutSecurely() async {
+    if (!_syncCompleted || _isLoggingOut) return;
+    final auth = context.read<AuthProvider>();
+    final userId = auth.user?.id;
+    if (userId == null) {
+      setState(() => _errorMessage = 'حساب کاربری فعال پیدا نشد.');
+      return;
+    }
+
+    setState(() {
+      _isLoggingOut = true;
+      _errorMessage = null;
+    });
+
+    try {
+      // The cleanup service rechecks the pending count before deleting data.
+      await locator<AccountLocalDataCleanupService>().clearUserData(userId);
+      final signedOut = await auth.signOut();
+      if (!signedOut) {
+        throw StateError(auth.errorMessage ?? 'خروج از حساب انجام نشد.');
+      }
+      await context.read<CentralSyncService>().resetAfterLogout();
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoggingOut = false;
+        _syncCompleted = false;
+        _errorMessage = error is StateError
+            ? error.toString().replaceFirst('Bad state: ', '')
+            : 'خروج امن انجام نشد. دوباره تلاش کن.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final sync = context.watch<CentralSyncService>();
+    final busy = _isSyncing || _isLoggingOut;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(
+              _syncCompleted ? Icons.verified_user_outlined : Icons.warning_amber_rounded,
+              size: 36,
+              color: _syncCompleted
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.error,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'خروج امن از حساب',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _syncCompleted
+                  ? 'همگام‌سازی با موفقیت انجام شد. پس از خروج، اطلاعات محلی این حساب از دستگاه پاک می‌شود و در ورود بعدی از حساب بازیابی خواهد شد.'
+                  : 'با خروج، اطلاعات محلی این حساب از دستگاه پاک می‌شود. برای جلوگیری از ازدست‌رفتن اطلاعات، ابتدا باید تمام بخش‌های مجاز با موفقیت همگام شوند.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.7,
+              ),
+            ),
+            if (_errorMessage != null || sync.lastError != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _errorMessage ?? sync.lastError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: busy
+                  ? null
+                  : _syncCompleted
+                      ? _logoutSecurely
+                      : _syncBeforeLogout,
+              icon: busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(_syncCompleted ? Icons.logout_rounded : Icons.sync_rounded),
+              label: Text(
+                _isSyncing
+                    ? 'در حال همگام‌سازی...'
+                    : _isLoggingOut
+                        ? 'در حال خروج امن...'
+                        : _syncCompleted
+                            ? 'خروج امن'
+                            : 'همگام‌سازی',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: busy ? null : () => Navigator.of(context).pop(false),
+              child: const Text('انصراف'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
