@@ -111,6 +111,7 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final centralSync = context.watch<CentralSyncService>();
     final theme = Theme.of(context);
 
     return Directionality(
@@ -248,16 +249,22 @@ class _AuthScreenState extends State<AuthScreen> {
                       ],
                       const SizedBox(height: 18),
                       NeumorphicActionButton(
-                        onPressed: auth.isLoading ? null : _submit,
+                        onPressed: auth.isLoading || centralSync.isSyncing ? null : _submit,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 13),
-                          child: auth.isLoading
+                          child: auth.isLoading || centralSync.isSyncing
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
-                              : Text(_isRegister ? 'ثبت‌نام' : 'ورود'),
+                              : Text(
+                                centralSync.isSyncing
+                                    ? 'در حال همگام‌سازی...'
+                                    : _isRegister
+                                        ? 'ثبت‌نام'
+                                        : 'ورود',
+                              ),
                         ),
                       ),
                       const SizedBox(height: 12),
