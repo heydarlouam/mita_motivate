@@ -155,7 +155,6 @@ class CatalogCacheService {
             sku: row['sku']?.toString(),
             priceDisplay: row['price_display']?.toString(),
             currency: row['currency']?.toString(),
-            description: row['description']?.toString(),
             displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
             isPublished: row['is_published'] as bool? ?? true,
           );
@@ -543,6 +542,7 @@ class CatalogCacheService {
           iconKey: iconKey,
           language: json['language']?.toString() ?? 'fa',
           accessLevel: json['accessLevel']?.toString() ?? 'free',
+          description: description,
           durationSec: (json['durationSec'] as num?)?.toInt(),
           audioBucketId: json['audioBucketId']?.toString(),
           audioObjectPath: json['audioObjectPath']?.toString(),
@@ -557,6 +557,7 @@ class CatalogCacheService {
           iconKey: iconKey,
           language: json['language']?.toString() ?? 'fa',
           accessLevel: json['accessLevel']?.toString() ?? 'free',
+          description: description,
         );
       default:
         return QuoteItemModel(
