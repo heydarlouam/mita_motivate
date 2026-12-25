@@ -173,7 +173,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
     final month = date.month.toString().padLeft(2, '0');
     final hour = date.hour.toString().padLeft(2, '0');
     final minute = date.minute.toString().padLeft(2, '0');
-    return day + '/' + month + ' · ' + hour + ':' + minute;
+    return '$day/$month · $hour:$minute';
   }
 
   @override
@@ -344,7 +344,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
               Text(item?.title ?? storedTitle ?? 'محتوای در دسترس نیست', maxLines: 2, overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
-              Text(_eventLabel(group.latest.eventType) + ' · ' + _dateLabel(group.latest.occurredAt),
+              Text('${_eventLabel(group.latest.eventType)} · ${_dateLabel(group.latest.occurredAt)}',
                 style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
             ],
           ),
@@ -375,7 +375,7 @@ class _MyItemsScreenState extends State<MyItemsScreen> with WidgetsBindingObserv
             child: OutlinedButton.icon(
               onPressed: () => _showInteractionHistory(group),
               icon: const Icon(Icons.bar_chart_rounded, size: 18),
-              label: Text('جزئیات رویدادهای این دستگاه (' + group.events.where((event) => event.metadata['cloud_summary_only'] != true).length.toString() + ')'),
+              label: Text('جزئیات رویدادهای این دستگاه (${group.events.where((event) => event.metadata['cloud_summary_only'] != true).length})'),
               style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
