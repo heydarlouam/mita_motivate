@@ -21,6 +21,8 @@ abstract class ItemEntity {
   final String categoryId;
   final String subcategoryId;
   final String? iconKey;
+  final String language;
+  final String accessLevel;
 
   const ItemEntity({
     required this.id,
@@ -29,6 +31,8 @@ abstract class ItemEntity {
     required this.categoryId,
     required this.subcategoryId,
     this.iconKey,
+    this.language = 'fa',
+    this.accessLevel = 'free',
   });
 
   CategoryType get categoryType => categoryTypeFromId(categoryId);
