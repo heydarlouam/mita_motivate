@@ -545,7 +545,7 @@ class FavoritesProvider extends ChangeNotifier {
             content: common['content'] as String,
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
-            iconKey: common['iconKey'] as String?,
+            iconKey: common['iconKey'],
           );
         } else if (type == 'music') {
           _cache[id] = MusicItemModel(
@@ -554,7 +554,7 @@ class FavoritesProvider extends ChangeNotifier {
             content: common['content'] as String,
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
-            iconKey: common['iconKey'] as String?,
+            iconKey: common['iconKey'],
             durationSec: (row['durationSec'] as num?)?.toInt(),
           );
         } else if (type == 'mantra') {
@@ -564,7 +564,7 @@ class FavoritesProvider extends ChangeNotifier {
             content: common['content'] as String,
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
-            iconKey: common['iconKey'] as String?,
+            iconKey: common['iconKey'],
           );
         }
       }
