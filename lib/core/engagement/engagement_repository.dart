@@ -151,10 +151,10 @@ class EngagementRepository {
   Future<void> syncPendingForCurrentUser() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] skipped: no authenticated user');
+      debugPrint('[MITA_SYNC][FOOTPRINT] skipped: no authenticated user');
       return;
     }
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] begin');
+    debugPrint('[MITA_SYNC][FOOTPRINT] begin');
 
     final running = _syncInFlight;
     if (running != null) {
@@ -164,7 +164,7 @@ class EngagementRepository {
 
     final lastRaw = await _database.readSyncValue(_lastSyncKey(userId));
     final lastSync = DateTime.tryParse(lastRaw ?? '')?.toUtc();
-    debugPrint('[MITA_SYNC][GROWTH] previous successful sync=${lastSync?.toIso8601String() ?? 'never'}');
+    debugPrint('[MITA_SYNC][FOOTPRINT] previous successful sync=${lastSync?.toIso8601String() ?? 'never'}');
     final future = _syncScope(userId, lastSync: lastSync);
     _syncInFlight = future;
     try {
@@ -182,95 +182,25 @@ class EngagementRepository {
     final scope = 'user:$userId';
     var syncStage = 'prepare local events';
     try {
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] importing legacy local events');
+      debugPrint('[MITA_SYNC][FOOTPRINT] importing legacy local events');
       await _importLegacyPreferencesEvents();
       if (_client.auth.currentUser?.id != userId) return;
       await _migrateGuestEvents(userId);
       if (_client.auth.currentUser?.id != userId) return;
 
       // Only aggregate shards are uploaded. Raw interaction events remain local.
-      final overlapStart = lastSync?.subtract(const Duration(minutes: 5));
       syncStage = 'upload aggregate shards';
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] uploading aggregate shards');
+      debugPrint('[MITA_SYNC][FOOTPRINT] uploading aggregate shards');
       await _syncAggregateShards(userId, scope);
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] aggregate shards uploaded');
+      debugPrint('[MITA_SYNC][FOOTPRINT] aggregate shards uploaded');
       if (_client.auth.currentUser?.id != userId) return;
-
-      // Refresh the existing Growth/XP caches after the aggregate projection.
-      syncStage = 'download daily_progress';
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading daily_progress');
-      dynamic progressQuery = _client
-          .from('daily_progress')
-          .select('progress_date, activity_type, count, metadata, updated_at')
-          .eq('user_id', userId);
-      if (overlapStart != null) {
-        progressQuery = progressQuery.gte(
-          'updated_at',
-          overlapStart.toIso8601String(),
-        );
-      }
-      debugPrint('[MITA_SYNC][GROWTH] downloading daily_progress cache...');
-      final progressRows = await progressQuery
-          .order('progress_date', ascending: false)
-          .limit(1200);
-      debugPrint('[MITA_SYNC][GROWTH] daily_progress rows=${progressRows.length}');
-      final progressCacheRows = <Map<String, dynamic>>[];
-      for (final row in progressRows) {
-        if (row is! Map<String, dynamic>) continue;
-        progressCacheRows.add({
-          'progress_date': row['progress_date']?.toString(),
-          'activity_type': row['activity_type']?.toString(),
-          'count': row['count'] ?? 0,
-          'metadata': row['metadata'] is Map
-              ? Map<String, dynamic>.from(row['metadata'] as Map)
-              : <String, dynamic>{},
-          'updated_at': row['updated_at']?.toString(),
-        });
-      }
-      await _database.upsertDailyProgressCache(scope, progressCacheRows);
-
-      syncStage = 'download user_content_views';
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading user_content_views');
-      dynamic viewsQuery = _client
-          .from('user_content_views')
-          .select(
-            'content_item_id, viewed_on, last_viewed_at, '
-            'content_items(legacy_key)',
-          )
-          .eq('user_id', userId);
-      if (overlapStart != null) {
-        viewsQuery = viewsQuery.gte(
-          'last_viewed_at',
-          overlapStart.toIso8601String(),
-        );
-      }
-      debugPrint('[MITA_SYNC][GROWTH] downloading user_content_views cache...');
-      final viewRows = await viewsQuery
-          .order('last_viewed_at', ascending: false)
-          .limit(600);
-      debugPrint('[MITA_SYNC][GROWTH] user_content_views rows=${viewRows.length}');
-      final viewCacheRows = <Map<String, dynamic>>[];
-      for (final row in viewRows) {
-        if (row is! Map<String, dynamic>) continue;
-        final relation = row['content_items'];
-        final legacyKey = relation is Map
-            ? relation['legacy_key']?.toString()
-            : null;
-        if (legacyKey == null || legacyKey.isEmpty) continue;
-        viewCacheRows.add({
-          'item_id': legacyKey,
-          'viewed_on': row['viewed_on']?.toString(),
-          'last_viewed_at': row['last_viewed_at']?.toString(),
-        });
-      }
-      await _database.upsertContentViewsCache(scope, viewCacheRows);
 
       // Materialize cross-device aggregate reports into SQLite. UI screens
       // consume these snapshots locally and never call report RPCs themselves.
       syncStage = 'download engagement reports';
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading aggregate reports (7/30/90 days)');
+      debugPrint('[MITA_SYNC][FOOTPRINT] downloading aggregate reports (7/30/90 days)');
       for (final days in const [7, 30, 90]) {
-        debugPrint('[MITA_SYNC][GROWTH] requesting engagement report; days=$days');
+        debugPrint('[MITA_SYNC][FOOTPRINT] requesting engagement report; days=$days');
         final report = await _client.rpc(
           'get_user_engagement_report',
           params: {'p_days': days},
@@ -284,8 +214,8 @@ class EngagementRepository {
       }
 
       syncStage = 'download item engagement summaries';
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] downloading item summaries');
-      debugPrint('[MITA_SYNC][GROWTH] downloading item engagement summaries...');
+      debugPrint('[MITA_SYNC][FOOTPRINT] downloading item summaries');
+      debugPrint('[MITA_SYNC][FOOTPRINT] downloading item engagement summaries...');
       final summaryRows = await _client
           .from('user_item_engagement_summary')
           .select(
@@ -328,9 +258,9 @@ class EngagementRepository {
         _lastSyncKey(userId),
         DateTime.now().toUtc().toIso8601String(),
       );
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] completed');
+      debugPrint('[MITA_SYNC][FOOTPRINT] completed');
     } catch (error, stackTrace) {
-      debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] FAILED at "$syncStage": $error');
+      debugPrint('[MITA_SYNC][FOOTPRINT] FAILED at "$syncStage": $error');
       debugPrintStack(stackTrace: stackTrace);
       // Keep all unconfirmed rows pending. The next profile sync retries them.
       rethrow;
@@ -378,7 +308,7 @@ class EngagementRepository {
             row['topic_id']?.toString() ??
             'unknown';
         debugPrint(
-          '[MITA_SYNC][GROWTH_FOOTPRINT] invalid UUID payload; '
+          '[MITA_SYNC][FOOTPRINT] invalid UUID payload; '
           'table=$table column=$column value=$value row=$rowKey',
         );
         throw FormatException(
@@ -426,7 +356,7 @@ class EngagementRepository {
     final pending = events.where((event) =>
       !event.synced && _counterByEvent.containsKey(event.eventType)
     ).toList(growable: false);
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] local events=${events.length}; pending syncable=${pending.length}');
+    debugPrint('[MITA_SYNC][FOOTPRINT] local events=${events.length}; pending syncable=${pending.length}');
     if (pending.isNotEmpty) {
       final keys = pending.map((event) => event.itemId).toSet().toList();
       final catalog = <String, Map<String, dynamic>>{};
@@ -473,14 +403,14 @@ class EngagementRepository {
             metadataSubcategoryId ?? _uuidOrNull(content?['subcategory_id']);
         if (metadata['category_id'] != null && metadataCategoryId == null) {
           debugPrint(
-            '[MITA_SYNC][GROWTH_FOOTPRINT] ignored non-UUID metadata category_id='
+            '[MITA_SYNC][FOOTPRINT] ignored non-UUID metadata category_id='
             '${metadata['category_id']}; using catalog category id',
           );
         }
         if (metadata['subcategory_id'] != null &&
             metadataSubcategoryId == null) {
           debugPrint(
-            '[MITA_SYNC][GROWTH_FOOTPRINT] ignored non-UUID metadata subcategory_id='
+            '[MITA_SYNC][FOOTPRINT] ignored non-UUID metadata subcategory_id='
             '${metadata['subcategory_id']}; using catalog subcategory id',
           );
         }
@@ -630,7 +560,7 @@ class EngagementRepository {
       const ['topic_id'],
     );
     debugPrint(
-      '[MITA_SYNC][GROWTH_FOOTPRINT] UUID preflight passed; '
+      '[MITA_SYNC][FOOTPRINT] UUID preflight passed; '
       'items=${itemRows.length}, itemDays=${itemDailyRows.length}, '
       'days=${dailyRows.length}, topics=${topicRows.length}',
     );
@@ -646,22 +576,18 @@ class EngagementRepository {
       }
     }
 
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_item_engagement_summary rows=${itemRows.length}');
+    debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_item_engagement_summary rows=${itemRows.length}');
     await upsertChunks('user_item_engagement_summary', itemRows,
         'user_id,device_id,content_item_id');
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_item_engagement_daily rows=${itemDailyRows.length}');
+    debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_item_engagement_daily rows=${itemDailyRows.length}');
     await upsertChunks('user_item_engagement_daily', itemDailyRows,
         'user_id,device_id,content_item_id,activity_date');
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_engagement_daily_summary rows=${dailyRows.length}');
+    debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_engagement_daily_summary rows=${dailyRows.length}');
     await upsertChunks('user_engagement_daily_summary', dailyRows,
         'user_id,device_id,activity_date');
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] upsert user_topic_engagement_daily rows=${topicRows.length}');
+    debugPrint('[MITA_SYNC][FOOTPRINT] upsert user_topic_engagement_daily rows=${topicRows.length}');
     await upsertChunks('user_topic_engagement_daily', topicRows,
         'user_id,device_id,topic_id,topic_type,activity_date');
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] call sync_user_engagement_growth RPC');
-    await _client.rpc('sync_user_engagement_growth', params: {'p_device_id': deviceId});
-    debugPrint('[MITA_SYNC][GROWTH_FOOTPRINT] sync_user_engagement_growth RPC completed');
-
     // Commit the local absolute snapshot and its event checkpoint atomically.
     await _database.commitEngagementSnapshot(
       snapshotKey: snapshotKey,
