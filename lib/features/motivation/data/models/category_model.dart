@@ -6,6 +6,9 @@ class CategoryModel {
   final String icon;
   final CategoryType type;
   final String dataFile;
+  final String? description;
+  final int displayOrder;
+  final bool isPublished;
 
   const CategoryModel({
     required this.id,
@@ -13,6 +16,9 @@ class CategoryModel {
     required this.icon,
     required this.type,
     required this.dataFile,
+    this.description,
+    this.displayOrder = 0,
+    this.isPublished = true,
   });
 
   factory CategoryModel.fromJson(Map<String, dynamic> json) {
@@ -35,6 +41,9 @@ class CategoryModel {
       icon: json['icon']?.toString() ?? _getDefaultIcon(type),
       type: type,
       dataFile: json['dataFile']?.toString() ?? '${json['id']}.json',
+      description: json['description']?.toString(),
+      displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+      isPublished: json['isPublished'] as bool? ?? true,
     );
   }
 
@@ -55,5 +64,8 @@ class CategoryModel {
     'icon': icon,
     'type': type.name,
     'dataFile': dataFile,
+    'description': description,
+    'displayOrder': displayOrder,
+    'isPublished': isPublished,
   };
 }
