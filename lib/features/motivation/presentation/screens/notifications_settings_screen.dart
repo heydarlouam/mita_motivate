@@ -91,7 +91,7 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
                     Text(
                       "کانفیگ‌های زمان‌بندی رو اینجا می‌سازی/ویرایش می‌کنی. بعدش آیتم‌های موردنظرت رو داخل خود هر اعلان انتخاب می‌کنی.",
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.75),
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
                       ),
                     ),
                     if (!granted) ...[
@@ -207,7 +207,7 @@ class _ConfigTile extends StatelessWidget {
                     child: Text(
                       subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurface.withOpacity(0.70),
+                        color: cs.onSurface.withValues(alpha: 0.70),
                       ),
                     ),
                   ),
@@ -402,7 +402,7 @@ class _NotificationItemsSheetState extends State<_NotificationItemsSheet> {
                   const SizedBox(height: 6),
                   Text(
                     "همه محتواهای منتشرشده را می‌بینی؛ می‌توانی جست‌وجو کنی و موارد فعال یا غیرفعال را جدا کنی.",
-                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.72)),
+                    style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.72)),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -786,7 +786,7 @@ class _ConfigEditorSheetState extends State<_ConfigEditorSheet> {
               const SizedBox(height: 6),
               Text(
                 _weekdays.isEmpty ? "حداقل یک روز انتخاب کن." : "روزهای انتخاب‌شده: ${_weekdays.map(_weekdayFaShort).join("، ")}",
-                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withOpacity(0.70)),
+                style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.70)),
               ),
             ],
 
