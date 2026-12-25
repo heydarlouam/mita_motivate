@@ -89,7 +89,8 @@ class _NotificationsOnboardingScreenState
       if (granted && mounted) {
         await context.read<NotificationsProvider>().reschedule();
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('onboarding_notification_permission', stackTrace);
       // Permission is optional. Continue even if the platform request fails.
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -127,7 +128,8 @@ class _NotificationsOnboardingScreenState
       } else {
         setState(() => _exactAlarmGranted = false);
       }
-    } catch (_) {
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('onboarding_exact_alarm_permission', stackTrace);
       _waitingForExactAlarmSettings = false;
       // Exact scheduling is optional; inexact reminders remain available.
     } finally {
@@ -147,7 +149,8 @@ class _NotificationsOnboardingScreenState
       await context
           .read<NotificationService>()
           .requestBatteryOptimizationExemption();
-    } catch (_) {
+    } catch (error, stackTrace) {
+      MitaErrorReporter.report('onboarding_battery_optimization', stackTrace);
       // This is optional and must never block the user from entering the app.
     } finally {
       if (mounted) setState(() => _busy = false);
