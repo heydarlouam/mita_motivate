@@ -8,16 +8,13 @@ import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
-import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
+import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
+import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FavoritesProvider extends ChangeNotifier {
   late final FavoritesLocalDataSource _local;
-  late final QuoteRepository _quoteRepo;
-  late final MusicRepository _musicRepo;
-  late final MantraRepository _mantraRepo;
 
   final SupabaseClient _client = Supabase.instance.client;
   final AppStorage _storage = locator<AppStorage>();
@@ -32,9 +29,6 @@ class FavoritesProvider extends ChangeNotifier {
 
   FavoritesProvider() {
     _local = FavoritesLocalDataSource(locator.get<AppStorage>());
-    _quoteRepo = locator<QuoteRepository>();
-    _musicRepo = locator<MusicRepository>();
-    _mantraRepo = locator<MantraRepository>();
     locator<CentralSyncService>().registerFavoritesSync(
       () => _syncForCurrentAccount(notifyState: false),
     );
@@ -67,6 +61,7 @@ class FavoritesProvider extends ChangeNotifier {
     _ids
       ..clear()
       ..addAll(ids);
+    _cache.clear();
     await _hydrateMissing();
     notifyListeners();
   }
@@ -155,7 +150,7 @@ class FavoritesProvider extends ChangeNotifier {
         ..clear()
         ..addAll(nextIds);
       await _storage.setStringList(accountCacheKey, _ids.toList());
-      await _hydrateMissing();
+      await _saveItemSnapshots(user.id);
 
       // Guest favorites are now safely merged into this account. Clear the
       // device-only staging area so a later account on this device cannot inherit them.
@@ -198,7 +193,7 @@ class FavoritesProvider extends ChangeNotifier {
           _cache[item.id] = item;
         }
         await _local.saveIds(_ids.toList());
-        await _hydrateMissing();
+        await _saveItemSnapshots(null);
         await locator<EngagementRepository>().record(
           itemId: item.id,
           eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
@@ -220,6 +215,7 @@ class FavoritesProvider extends ChangeNotifier {
       // process is killed between writes, Central Sync can still replay it.
       await _queueFavoriteOperation(user.id, item.id, nextFavorite);
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      await _saveItemSnapshots(user.id);
       await locator<EngagementRepository>().record(
         itemId: item.id,
         eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
@@ -239,6 +235,7 @@ class FavoritesProvider extends ChangeNotifier {
         _ids.remove(itemId);
         _cache.remove(itemId);
         await _local.saveIds(_ids.toList());
+        await _saveItemSnapshots(null);
         if (wasFavorite) {
           await locator<EngagementRepository>().record(
             itemId: itemId,
@@ -258,6 +255,7 @@ class FavoritesProvider extends ChangeNotifier {
         await _queueFavoriteOperation(user.id, itemId, false);
       }
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      await _saveItemSnapshots(user.id);
       if (wasFavorite) {
         await locator<EngagementRepository>().record(
           itemId: itemId,
@@ -281,6 +279,7 @@ class FavoritesProvider extends ChangeNotifier {
       final user = _client.auth.currentUser;
       if (user == null) {
         await _local.clear();
+        await _storage.remove(_itemSnapshotsKey(null));
       } else {
         for (final itemId in removedIds) {
           await _queueFavoriteOperation(user.id, itemId, false);
@@ -288,6 +287,7 @@ class FavoritesProvider extends ChangeNotifier {
         _ids.clear();
         _cache.clear();
         await _storage.setStringList(_favoritesCacheKey(user.id), const []);
+        await _storage.remove(_itemSnapshotsKey(user.id));
       }
       if (user == null) {
         _ids.clear();
@@ -397,21 +397,93 @@ class FavoritesProvider extends ChangeNotifier {
     debugPrint('[MITA_SYNC][FAVORITES] pending queue cleared');
   }
 
+  String _itemSnapshotsKey(String? userId) =>
+      'favorites_item_snapshots_v1::${userId ?? 'guest'}';
+
+  Future<void> _saveItemSnapshots(String? userId) async {
+    final snapshots = <Map<String, dynamic>>[];
+    for (final id in _ids) {
+      final item = _cache[id];
+      if (item == null) continue;
+      snapshots.add({
+        'id': item.id,
+        'title': item.title,
+        'content': item.content,
+        'categoryId': item.categoryId,
+        'subcategoryId': item.subcategoryId,
+        'iconKey': item.iconKey,
+        if (item is MusicItemModel && item.durationSec != null)
+          'durationSec': item.durationSec,
+        'type': item is QuoteItemModel
+            ? 'quote'
+            : item is MusicItemModel
+                ? 'music'
+                : item is MantraItemModel
+                    ? 'mantra'
+                    : 'unknown',
+      });
+    }
+    await _storage.setString(_itemSnapshotsKey(userId), jsonEncode(snapshots));
+  }
+
   Future<void> _hydrateMissing() async {
-    // Repository lookups below await. Meanwhile favorites can be added or
-    // removed and mutate _ids, so iterate over a stable snapshot.
-    final idsToHydrate = _ids.toList(growable: false);
-    for (final id in idsToHydrate) {
-      if (!_ids.contains(id) || _cache.containsKey(id)) continue;
+    // This method is intentionally local-only. Opening Favorites must never
+    // fetch catalog rows or signed Storage URLs from Supabase.
+    final raw = _storage.getString(_itemSnapshotsKey(
+      _client.auth.currentUser?.id,
+    ));
+    if (raw == null || raw.isEmpty) return;
 
-      ItemEntity? item = await _quoteRepo.getQuoteById(id);
-      item ??= await _musicRepo.getMusicById(id);
-      item ??= await _mantraRepo.getMantraById(id);
-
-      // Do not reinsert an item that was unfavorited while loading it.
-      if (item != null && _ids.contains(id)) {
-        _cache[id] = item;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      for (final value in decoded.whereType<Map>()) {
+        final row = Map<String, dynamic>.from(value);
+        final id = row['id']?.toString();
+        if (id == null || !_ids.contains(id) || _cache.containsKey(id)) {
+          continue;
+        }
+        final common = {
+          'id': id,
+          'title': row['title']?.toString() ?? '',
+          'content': row['content']?.toString() ?? '',
+          'categoryId': row['categoryId']?.toString() ?? '',
+          'subcategoryId': row['subcategoryId']?.toString() ?? '',
+          'iconKey': row['iconKey']?.toString(),
+        };
+        final type = row['type']?.toString();
+        if (type == 'quote') {
+          _cache[id] = QuoteItemModel(
+            id: common['id'] as String,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            iconKey: common['iconKey'] as String?,
+          );
+        } else if (type == 'music') {
+          _cache[id] = MusicItemModel(
+            id: common['id'] as String,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            iconKey: common['iconKey'] as String?,
+            durationSec: (row['durationSec'] as num?)?.toInt(),
+          );
+        } else if (type == 'mantra') {
+          _cache[id] = MantraItemModel(
+            id: common['id'] as String,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            iconKey: common['iconKey'] as String?,
+          );
+        }
       }
+    } catch (e) {
+      debugPrint('[MITA_FAVORITES][LOCAL] item snapshot restore failed: $e');
     }
   }
 
