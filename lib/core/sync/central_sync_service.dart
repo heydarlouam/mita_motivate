@@ -58,13 +58,13 @@ class CentralSyncService extends ChangeNotifier {
   }
 
   /// Explicit user action from Settings & Personalization. Runs every sync domain.
-  Future<void> syncNow() {
+  Future<bool> syncNow() {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     debugPrint('[MITA_SYNC][CENTRAL] user requested sync; authenticated=${userId != null}');
     if (userId == null) {
       lastError = 'برای همگام‌سازی ابتدا وارد حساب کاربری شوید.';
       notifyListeners();
-      return Future<void>.value();
+      return Future<bool>.value(false);
     }
     return _run();
   }
@@ -145,19 +145,16 @@ class CentralSyncService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _run() async {
+  Future<bool> _run() async {
     final running = _inFlight;
-    if (running != null) {
-      await running;
-      return;
-    }
+    if (running != null) return running;
 
-    late final Future<void> tracked;
+    late final Future<bool> tracked;
     tracked = _execute().whenComplete(() {
       if (identical(_inFlight, tracked)) _inFlight = null;
     });
     _inFlight = tracked;
-    await tracked;
+    return tracked;
   }
 
   Future<void> _execute() async {
@@ -168,6 +165,7 @@ class CentralSyncService extends ChangeNotifier {
     var failed = false;
     final failedDomains = <String>[];
     final failureDetails = <String>[];
+    var succeeded = false;
     Future<void> runTask(String domain, Future<void> Function()? task) async {
       if (task == null) {
         failed = true;
@@ -210,12 +208,22 @@ class CentralSyncService extends ChangeNotifier {
         await _storage.setString(_lastSuccessKey, now.toUtc().toIso8601String());
         debugPrint('[MITA_SYNC][CENTRAL] all domains completed successfully at ${now.toIso8601String()}');
       }
+      succeeded = !failed;
     } finally {
       await _refreshPendingCount();
       debugPrint('[MITA_SYNC][CENTRAL] final state; pending=$pendingChangesCount, lastError=${lastError ?? 'none'}');
       isSyncing = false;
       notifyListeners();
     }
+    return succeeded;
+  }
+
+  Future<void> resetAfterLogout() async {
+    lastSuccessfulSync = null;
+    lastError = null;
+    await _storage.remove(_lastSuccessKey);
+    await _refreshPendingCount();
+    notifyListeners();
   }
 
   Future<void> _refreshPendingCount() async {
