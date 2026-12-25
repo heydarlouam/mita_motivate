@@ -36,6 +36,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
   @override
   void initState() {
     super.initState();
+    if (widget.homePreview) _days = 7;
     WidgetsBinding.instance.addObserver(this);
     final engagement = locator<EngagementRepository>();
     _engagementSubscription = engagement.changes.listen((_) {
@@ -154,7 +155,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
             else if (_error != null)
               _message(theme, _error!)
             else ...[
-              _rangeSelector(),
+              if (!widget.homePreview) _rangeSelector(),
               const SizedBox(height: 12),
               _sectionTitle(theme, 'روند فعالیت روزانه'),
               const SizedBox(height: 8),
