@@ -1,5 +1,6 @@
+import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
 import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract class QuoteDataSource {
   Future<List<QuoteItemModel>> getAll();
@@ -9,58 +10,43 @@ abstract class QuoteDataSource {
 }
 
 class QuoteDataSourceImpl implements QuoteDataSource {
-  final SupabaseClient _client = Supabase.instance.client;
-  List<QuoteItemModel>? _cache;
+  QuoteDataSourceImpl(this._catalog);
 
-  Future<List<QuoteItemModel>> _fetch({String? subcategoryId}) async {
-    var query = _client
-        .from('content_items')
-        .select('legacy_key, id, title, body, description, icon_key, categories!inner(slug), subcategories!inner(slug)')
-        .eq('content_type', 'quote')
-        .eq('is_published', true)
-        .eq('categories.slug', 'quotes');
+  final CatalogCacheService _catalog;
 
-    if (subcategoryId != null) {
-      query = query.eq('subcategories.slug', subcategoryId);
-    }
-
-    final rows = await query.order('display_order');
-    return (rows as List).map((value) {
-      final row = value as Map<String, dynamic>;
-      final category = row['categories'] as Map<String, dynamic>;
-      final subcategory = row['subcategories'] as Map<String, dynamic>;
-      return QuoteItemModel(
-        id: (row['legacy_key'] ?? row['id']).toString(),
-        title: row['title']?.toString() ?? '',
-        content: (row['body'] ?? row['description'] ?? '').toString(),
-        categoryId: category['slug'].toString(),
-        subcategoryId: subcategory['slug'].toString(),
-        iconKey: row['icon_key']?.toString(),
-      );
-    }).toList(growable: false);
-  }
+  List<QuoteItemModel> _quotes(List<ItemEntity> items) =>
+      items.whereType<QuoteItemModel>().toList(growable: false);
 
   @override
   Future<List<QuoteItemModel>> getAll() async {
-    _cache ??= await _fetch();
-    return _cache!;
+    final result = <QuoteItemModel>[];
+    for (final category in await _catalog.loadCategories()) {
+      if (category.id != 'quotes') continue;
+      for (final box in await _catalog.loadSubcategories(category.id)) {
+        result.addAll(_quotes(
+          await _catalog.loadItems(category.id, box.id),
+        ));
+      }
+    }
+    return result;
   }
 
   @override
   Future<QuoteItemModel?> getById(String id) async {
-    final all = await getAll();
-    for (final item in all) {
+    for (final item in await getAll()) {
       if (item.id == id) return item;
     }
     return null;
   }
 
   @override
-  Future<List<QuoteItemModel>> getBySubcategoryId(String subcategoryId) =>
-      _fetch(subcategoryId: subcategoryId);
+  Future<List<QuoteItemModel>> getBySubcategoryId(String subcategoryId) async {
+    final box = await _catalog.loadSubcategories('quotes');
+    final match = box.where((item) => item.id == subcategoryId);
+    if (match.isEmpty) return const [];
+    return _quotes(await _catalog.loadItems('quotes', subcategoryId));
+  }
 
   @override
-  Future<void> clearCache() async {
-    _cache = null;
-  }
+  Future<void> clearCache() async {}
 }
