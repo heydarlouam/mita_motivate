@@ -2,6 +2,7 @@ import "dart:async";
 import "package:flutter/foundation.dart";
 import "package:flutter/widgets.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
+import "package:mita_motivate/core/monitoring/mita_error_reporter.dart";
 import "package:mita_motivate/core/engagement/engagement_repository.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
@@ -230,6 +231,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint('[MITA_SYNC][NOTIFICATIONS] pending marker cleared');
       }
     } catch (error, stackTrace) {
+      MitaErrorReporter.report('notification_preferences_sync', stackTrace);
       debugPrint('[MITA_SYNC][NOTIFICATIONS] ERROR: $error');
       debugPrintStack(stackTrace: stackTrace);
       rethrow;
@@ -252,7 +254,12 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     unawaited(() async {
       // Refresh special access after the user returns from Android Settings.
       // This remains entirely local; no cloud synchronization is triggered.
-      final exactAllowed = await _notif.canScheduleExactAlarms();
+      bool exactAllowed = false;
+      try {
+        exactAllowed = await _notif.canScheduleExactAlarms();
+      } catch (error, stackTrace) {
+        MitaErrorReporter.report('notification_lifecycle_permission_check', stackTrace);
+      }
       debugPrint(
         '[MITA_REMINDER][LIFECYCLE] app resumed; '
         'exactAlarmAllowed=$exactAllowed',
@@ -282,7 +289,8 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       (_) => _performReschedule(allowCloudFallback: allowCloudFallback),
     );
     _rescheduleQueue = operation.catchError((Object error, StackTrace stackTrace) {
-      debugPrint('[MITA_REMINDER][PROVIDER] queued reschedule failed: $error');
+      MitaErrorReporter.report('notification_reschedule_queue', stackTrace);
+      debugPrint('[MITA_REMINDER][PROVIDER] queued reschedule failed');
       debugPrintStack(stackTrace: stackTrace);
     });
     return operation;
@@ -469,7 +477,8 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     final operation = _itemScheduleQueue.then((_) => action());
     _itemScheduleQueue = operation.catchError(
       (Object error, StackTrace stackTrace) {
-        debugPrint('[MITA_REMINDER][PROVIDER] item schedule update failed: $error');
+        MitaErrorReporter.report('notification_item_schedule_update', stackTrace);
+        debugPrint('[MITA_REMINDER][PROVIDER] item schedule update failed');
         debugPrintStack(stackTrace: stackTrace);
       },
     );
