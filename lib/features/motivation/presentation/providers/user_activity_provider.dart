@@ -161,6 +161,19 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
         };
       }
     }
+    // Keep cross-device recommendation history from the footprint's
+    // existing item-summary cache; no Growth tables are needed for this.
+    final cloudSummaries = await repository.loadCachedCloudItemSummaries();
+    for (final entry in cloudSummaries.entries) {
+      final lastViewedAt = entry.value['last_activity_at']?.toString();
+      if (lastViewedAt == null || lastViewedAt.isEmpty) continue;
+      final key = '${entry.key}::cloud';
+      views.putIfAbsent(key, () => {
+        'item_id': entry.key,
+        'last_viewed_at': lastViewedAt,
+      });
+    }
+
     contentViews = views.values.toList(growable: false);
 
     final playback = _readLocalPlayback(_userId);
