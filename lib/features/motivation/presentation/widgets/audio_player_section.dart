@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:mita_motivate/core/audio/local_audio_cache_service.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
@@ -47,6 +48,7 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
   DateTime _lastNotificationUpdate = DateTime.fromMillisecondsSinceEpoch(0);
   bool _resourcesReleased = false;
   Future<void> _progressSaveQueue = Future<void>.value();
+  late final LocalAudioCacheService _audioCache = LocalAudioCacheService();
 
   @override
   void initState() {
@@ -255,6 +257,18 @@ class _AudioPlayerSectionState extends State<AudioPlayerSection> {
         }
         await _player.play();
         _hasPlayed = true;
+        final bucketId = widget.item.audioBucketId;
+        final objectPath = widget.item.audioObjectPath;
+        if (bucketId != null &&
+            bucketId.isNotEmpty &&
+            objectPath != null &&
+            objectPath.isNotEmpty) {
+          // Do not await the download: playback must remain responsive.
+          unawaited(_audioCache.prefetchInBackground(
+            bucketId: bucketId,
+            objectPath: objectPath,
+          ));
+        }
         await widget.notificationService.showNowPlaying(
           itemId: widget.item.id,
           title: widget.item.title,
