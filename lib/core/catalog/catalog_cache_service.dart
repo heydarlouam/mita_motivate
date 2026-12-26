@@ -41,7 +41,7 @@ class CatalogCacheService {
       'subcategories:v2:$categoryId';
 
   String _itemsScope(String categoryId, String subcategoryId) =>
-      'items:$visibilityScope:v2:$categoryId:$subcategoryId';
+      'items:$visibilityScope:v3:$categoryId:$subcategoryId';
 
   Future<bool> categoriesNeedRefresh() => needsRefresh(_categoryScope);
 
@@ -218,7 +218,7 @@ class CatalogCacheService {
         // An embedding/relationship error in audio_assets must never hide
         // every content item in an otherwise valid subcategory.
         const selection = 'legacy_key, id, content_type, title, body, description, '
-            'icon_key, language, display_order, updated_at';
+            'icon_key, language, display_order, published_at, is_published, updated_at';
 
         final rows = <dynamic>[];
         const pageSize = 500;
@@ -266,15 +266,21 @@ class CatalogCacheService {
           final itemId = (row['legacy_key'] ?? row['id']).toString();
           final payload = <String, dynamic>{
             'id': itemId,
+            'contentItemId': row['id']?.toString(),
+            'contentType': row['content_type']?.toString() ?? 'quote',
             'title': row['title']?.toString() ?? '',
-            'content': (row['body'] ?? row['description'] ?? '').toString(),
+            'content': (row['body'] ?? '').toString(),
+            'description': row['description']?.toString(),
             'categoryId': categoryId,
             'subcategoryId': subcategoryId,
+            'categoryUuid': categoryUuid,
+            'subcategoryUuid': subcategoryUuid,
             'iconKey': row['icon_key']?.toString(),
             'language': row['language']?.toString() ?? 'fa',
-            'description': row['description']?.toString(),
             'accessLevel': subcategoryRow['access_level']?.toString() ?? 'free',
-            'contentType': row['content_type']?.toString() ?? 'quote',
+            'displayOrder': (row['display_order'] as num?)?.toInt() ?? 0,
+            'publishedAt': row['published_at']?.toString(),
+            'isPublished': row['is_published'] as bool? ?? true,
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
             'audioBucketId': audioAsset?['bucket_id']?.toString() ??
@@ -354,7 +360,8 @@ class CatalogCacheService {
 
     final rows = await _client.from('content_items').select(
       'legacy_key, id, content_type, title, body, description, icon_key, language, '
-      'categories!inner(slug), subcategories!inner(slug, access_level), '
+      'display_order, published_at, is_published, category_id, subcategory_id, '
+      'categories!inner(id, slug), subcategories!inner(id, slug, access_level), '
       'audio_assets(bucket_id, object_path, duration_seconds)',
     ).inFilter('legacy_key', missing).eq('is_published', true);
 
@@ -391,33 +398,56 @@ class CatalogCacheService {
       if (type == 'audio') {
         item = MusicItemModel(
           id: key,
+          contentItemId: row['id']?.toString(),
+          contentType: type ?? 'audio',
           title: title,
           content: body,
           categoryId: categoryId,
           subcategoryId: subcategoryId,
+          categoryUuid: category['id']?.toString(),
+          subcategoryUuid: subcategory['id']?.toString(),
           iconKey: iconKey,
           accessLevel: subcategory['access_level']?.toString() ?? 'free',
           description: row['description']?.toString(),
           language: row['language']?.toString() ?? 'fa',
+          displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
+          publishedAt: row['published_at']?.toString(),
+          isPublished: row['is_published'] as bool? ?? true,
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
-          audioBucketId: asset['bucket_id']?.toString() ?? 'private-audio',
+          audioBucketId: asset['bucket_id']?.toString(),
           audioObjectPath: asset['object_path']?.toString(),
         );
       } else if (type == 'mantra') {
         item = MantraItemModel(
-          id: key, title: title, content: body, categoryId: categoryId,
-          subcategoryId: subcategoryId, iconKey: iconKey,
+          id: key, contentItemId: row['id']?.toString(),
+          contentType: type ?? 'mantra',
+          title: title, content: body, categoryId: categoryId,
+          subcategoryId: subcategoryId,
+          categoryUuid: category['id']?.toString(),
+          subcategoryUuid: subcategory['id']?.toString(),
+          iconKey: iconKey,
           accessLevel: subcategory['access_level']?.toString() ?? 'free',
           language: row['language']?.toString() ?? 'fa',
           description: row['description']?.toString(),
+          displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
+          publishedAt: row['published_at']?.toString(),
+          isPublished: row['is_published'] as bool? ?? true,
         );
       } else {
         item = QuoteItemModel(
-          id: key, title: title, content: body, categoryId: categoryId,
-          subcategoryId: subcategoryId, iconKey: iconKey,
+          id: key, contentItemId: row['id']?.toString(),
+          contentType: type ?? 'quote',
+          title: title, content: body, categoryId: categoryId,
+          subcategoryId: subcategoryId,
+          categoryUuid: category['id']?.toString(),
+          subcategoryUuid: subcategory['id']?.toString(),
+          iconKey: iconKey,
           accessLevel: subcategory['access_level']?.toString() ?? 'free',
           language: row['language']?.toString() ?? 'fa',
           description: row['description']?.toString(),
+          displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
+          publishedAt: row['published_at']?.toString(),
+          isPublished: row['is_published'] as bool? ?? true,
         );
       }
       found[key] = item;
@@ -430,7 +460,7 @@ class CatalogCacheService {
   Future<List<ItemEntity>> getAllCachedItems() async {
     final rows = await _database.readAllCatalogEntries(
       entityType: 'item',
-      scopePrefix: 'items:$visibilityScope:v2:',
+      scopePrefix: 'items:$visibilityScope:v3:',
     );
     return rows.map(_itemFromPayload).toList(growable: false);
   }
@@ -567,6 +597,19 @@ class CatalogCacheService {
           language: json['language']?.toString() ?? 'fa',
           accessLevel: json['accessLevel']?.toString() ?? 'free',
           description: description,
+          contentItemId: json['contentItemId']?.toString(),
+          contentType: json['contentType']?.toString() ?? 'quote',
+          categoryUuid: json['categoryUuid']?.toString(),
+          subcategoryUuid: json['subcategoryUuid']?.toString(),
+          displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+          publishedAt: json['publishedAt']?.toString(),
+          isPublished: json['isPublished'] as bool? ?? true,
+          contentItemId: json['contentItemId']?.toString(),
+          categoryUuid: json['categoryUuid']?.toString(),
+          subcategoryUuid: json['subcategoryUuid']?.toString(),
+          displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+          publishedAt: json['publishedAt']?.toString(),
+          isPublished: json['isPublished'] as bool? ?? true,
           durationSec: (json['durationSec'] as num?)?.toInt(),
           audioBucketId: json['audioBucketId']?.toString(),
           audioObjectPath: json['audioObjectPath']?.toString(),
