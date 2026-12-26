@@ -25,6 +25,17 @@ abstract class ItemEntity {
   final String language;
   final String accessLevel;
 
+  /// Supabase content_items.id (UUID). [id] remains the stable local legacy_key.
+  final String? contentItemId;
+  final String contentType;
+  final String? categoryUuid;
+  final String? subcategoryUuid;
+  final int displayOrder;
+  final String? publishedAt;
+  final bool isPublished;
+
+  String get legacyKey => id;
+
   const ItemEntity({
     required this.id,
     required this.title,
@@ -35,6 +46,13 @@ abstract class ItemEntity {
     this.description,
     this.language = 'fa',
     this.accessLevel = 'free',
+    this.contentItemId,
+    this.contentType = 'quote',
+    this.categoryUuid,
+    this.subcategoryUuid,
+    this.displayOrder = 0,
+    this.publishedAt,
+    this.isPublished = true,
   });
 
   CategoryType get categoryType => categoryTypeFromId(categoryId);
