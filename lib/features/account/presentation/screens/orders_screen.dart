@@ -5,7 +5,9 @@ import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 class OrdersScreen extends StatefulWidget {
-  const OrdersScreen({super.key});
+  const OrdersScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<OrdersScreen> createState() => _OrdersScreenState();
@@ -96,7 +98,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('سفارش‌های من')),
+        appBar: widget.embedded ? null : AppBar(title: const Text('سفارش‌های من')),
         body: RefreshIndicator(
           onRefresh: _refresh,
           child: FutureBuilder<List<Map<String, dynamic>>>(
