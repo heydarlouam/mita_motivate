@@ -103,12 +103,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                         child: ListTile(
                           leading: const Icon(Icons.account_balance_wallet_outlined),
                           title: Text(_amount(row)),
-                          subtitle: Text('فروشگاه: ${row['store'] ?? '—'}\nشناسه سفارش: ${row['order_id']?.toString().substring(0, 8) ?? '—'}\n${_date(row['created_at'])}'),
+                          subtitle: Text('فروشگاه: ${row['store'] ?? '—'}\nشناسه سفارش: ${(row['order_id']?.toString().length ?? 0) >= 8 ? row['order_id'].toString().substring(0, 8) : '—'}\n${_date(row['created_at'])}'),
                           isThreeLine: true,
                           trailing: Text(
                             _statusLabel(row['status']?.toString() ?? 'unknown'),
                             style: TextStyle(
-                              color: row['status'] == 'verified' ? Colors.green : Theme.of(context).colorScheme.error,
+                              color: row['status'] == 'verified'
+                                  ? Colors.green
+                                  : row['status'] == 'pending'
+                                      ? Theme.of(context).colorScheme.tertiary
+                                      : Theme.of(context).colorScheme.error,
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
                             ),
