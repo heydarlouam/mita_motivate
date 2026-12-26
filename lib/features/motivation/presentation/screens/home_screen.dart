@@ -297,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 20),
               _heading("روند فعالیت و تعاملات تو", "YOUR ACTIVITY"),
               const SizedBox(height: 10),
-              const EngagementReportScreen(
+              EngagementReportScreen(
                 embedded: true,
                 homePreview: true,
                 onHomeSectionTap: _showFootprintSheet,
