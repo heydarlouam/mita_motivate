@@ -1,4 +1,7 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/services/service_locator.dart";
+import "package:mita_motivate/core/payments/myket_purchase_service.dart";
+import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
 import "package:provider/provider.dart";
@@ -81,6 +84,82 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     };
   }
 
+  Future<void> _openSubcategory(BuildContext context, box) async {
+    void openItems({bool forceRefresh = false}) {
+      Navigator.push(context, MaterialPageRoute(
+        builder: (_) => ItemsScreen(
+          category: widget.category,
+          subcategory: box,
+          forceRefreshOnOpen: forceRefresh,
+        ),
+      ));
+    }
+
+    if (!box.isPaid) {
+      openItems();
+      return;
+    }
+
+    if (!context.read<AuthProvider>().isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("برای خرید این بخش ابتدا وارد حساب کاربری شوید.")),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text("خرید ${box.title}"),
+        content: Text(
+          box.priceDisplay?.isNotEmpty == true
+              ? "برای دسترسی دائمی به این بخش، خرید را از طریق مایکت تکمیل کنید. قیمت نمایش‌داده‌شده: ${box.priceDisplay} ${box.currency ?? ''}"
+              : "برای دسترسی دائمی به این بخش، خرید را از طریق مایکت تکمیل کنید.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("انصراف"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("ادامه و خرید"),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+
+    try {
+      final receipt = await locator<MyketPurchaseService>()
+          .purchaseSubcategory(box.id);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      if (receipt.subcategoryId != box.id) {
+        throw StateError("خرید تأیید شد اما بخش خریداری‌شده با درخواست مطابقت ندارد.");
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی دائمی فعال شد.")),
+      );
+      openItems(forceRefresh: true);
+    } catch (error) {
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("خرید تکمیل نشد: $error")),
+      );
+    }
+  }
+
   Widget _body(BuildContext context, MotivationProvider p) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -114,9 +193,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
           return MotionEntrance(
             delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
             child: NeumorphicSurface(
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => ItemsScreen(category: widget.category, subcategory: box),
-              )),
+              onTap: () => _openSubcategory(context, box),
               radius: 21, depth: 7, padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
