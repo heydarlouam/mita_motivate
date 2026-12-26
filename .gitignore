@@ -44,3 +44,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /assets/app-debug.apk
+
+# Local Myket test build configuration (contains the RSA public key)
+/myket.test.json

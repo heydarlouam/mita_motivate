@@ -1,6 +1,10 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/services/service_locator.dart";
+import "package:mita_motivate/core/payments/myket_purchase_service.dart";
+import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
+import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
@@ -81,6 +85,152 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     };
   }
 
+  Future<void> _openSubcategory(SubcategoryModel tappedBox) async {
+    final navigator = Navigator.of(context);
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+
+    // Never trust a possibly stale local access_level when deciding whether
+    // to expose a subcategory. Revalidate the catalog record before routing.
+    debugPrint('[MITA_PURCHASE_FLOW][UI] tap received; '
+        'categorySlug=${widget.category.id}; subcategorySlug=${tappedBox.id}; '
+        'cachedAccess=${tappedBox.accessLevel}');
+
+    final catalog = context.read<MotivationProvider>();
+    final refreshWatch = Stopwatch()..start();
+    debugPrint('[MITA_PURCHASE_TRACE][CATALOG] refresh request; category=${widget.category.id}; tapped=${tappedBox.id}');
+    final refreshed = await catalog.loadSubcategories(
+      widget.category.id,
+      forceRefresh: true,
+    );
+    debugPrint('[MITA_PURCHASE_TRACE][CATALOG] refresh response; success=$refreshed; elapsedMs=${refreshWatch.elapsedMilliseconds}; count=${catalog.subcategories.length}; error=${catalog.error}');
+    if (!mounted) return;
+    if (!refreshed) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('وضعیت دسترسی این بخش بررسی نشد. لطفاً دوباره تلاش کنید.'),
+        ),
+      );
+      return;
+    }
+
+    SubcategoryModel? activeBox;
+    for (final candidate in catalog.subcategories) {
+      if (candidate.id == tappedBox.id) {
+        activeBox = candidate;
+        break;
+      }
+    }
+    if (activeBox == null || !activeBox.isPublished) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('این زیر‌دسته در حال حاضر در دسترس نیست.')),
+      );
+      return;
+    }
+
+    debugPrint('[MITA_PURCHASE_FLOW][UI] authoritative access resolved; '
+        'subcategorySlug=${activeBox.id}; access=${activeBox.accessLevel}; '
+        'databaseId=${activeBox.databaseId}; sku=${activeBox.sku}; published=${activeBox.isPublished}; price=${activeBox.priceDisplay}');
+
+    void openItems({bool forceRefresh = false}) {
+      navigator.push(MaterialPageRoute(
+        builder: (_) => ItemsScreen(
+          category: widget.category,
+          subcategory: activeBox!,
+          forceRefreshOnOpen: forceRefresh,
+        ),
+      ));
+    }
+
+    // Free content opens directly. Paid content must go through entitlement
+    // verification and checkout; no ItemsScreen is created before purchase.
+    if (!activeBox.isPaid) {
+      debugPrint('[MITA_PURCHASE_FLOW][UI] verified free subcategory -> open items');
+      openItems();
+      return;
+    }
+
+    final isAuthenticated = context.read<AuthProvider>().isAuthenticated;
+    debugPrint('[MITA_PURCHASE_FLOW][UI] paid subcategory; authenticated=$isAuthenticated');
+    if (!isAuthenticated) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("برای خرید این بخش ابتدا وارد حساب کاربری شوید.")),
+      );
+      return;
+    }
+
+    final databaseSubcategoryId = activeBox.databaseId;
+    if (databaseSubcategoryId == null || databaseSubcategoryId.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("شناسه پایگاه‌داده این بخش دریافت نشده است. فهرست را تازه‌سازی کنید.")),
+      );
+      return;
+    }
+
+    try {
+      final entitlementWatch = Stopwatch()..start();
+      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check started; userAuthenticated=true; databaseSubcategoryId=$databaseSubcategoryId');
+      final alreadyOwned = await locator<MyketPurchaseService>()
+          .hasVerifiedEntitlement(databaseSubcategoryId);
+      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check finished; owned=$alreadyOwned; elapsedMs=${entitlementWatch.elapsedMilliseconds}');
+      if (!mounted) return;
+      if (alreadyOwned) {
+        openItems(forceRefresh: true);
+        return;
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text("بررسی مجوز خرید انجام نشد: $error")),
+      );
+      return;
+    }
+
+    debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] entitlement absent -> checkout branch entered; subcategoryId=$databaseSubcategoryId');
+    debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement absent; starting checkout directly');
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+
+    try {
+      final checkoutWatch = Stopwatch()..start();
+      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory CALL');
+      final receipt = await locator<MyketPurchaseService>()
+          .purchaseSubcategory(databaseSubcategoryId);
+      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory RETURN; elapsedMs=${checkoutWatch.elapsedMilliseconds}; orderId=${receipt.orderId}; purchaseIdPresent=${receipt.purchaseId?.isNotEmpty == true}; receiptSubcategory=${receipt.subcategoryId}; requestedSubcategory=$databaseSubcategoryId; sku=${receipt.sku}; restored=${receipt.restored}');
+      debugPrint('[MITA_PURCHASE_FLOW][UI] purchase service returned; '
+          'subcategoryMatches=${receipt.subcategoryId == databaseSubcategoryId}; '
+          'restored=${receipt.restored}; sku=${receipt.sku}');
+      if (!mounted) return;
+      if (receipt.subcategoryId != databaseSubcategoryId) {
+        throw StateError("خرید تأیید شد اما بخش خریداری‌شده با درخواست مطابقت ندارد.");
+      }
+      rootNavigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی دائمی فعال شد.")),
+      );
+      debugPrint('[MITA_PURCHASE_TRACE][NAVIGATION] verified receipt accepted -> pushing ItemsScreen; forceRefresh=true');
+      debugPrint('[MITA_PURCHASE_FLOW][UI] opening items after verified purchase');
+      openItems(forceRefresh: true);
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory ERROR: $error');
+      debugPrint('[MITA_PURCHASE_FLOW][UI] purchase flow failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      rootNavigator.pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text("خرید تکمیل نشد: $error")),
+      );
+    }
+  }
+
   Widget _body(BuildContext context, MotivationProvider p) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -114,9 +264,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
           return MotionEntrance(
             delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
             child: NeumorphicSurface(
-              onTap: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => ItemsScreen(category: widget.category, subcategory: box),
-              )),
+              onTap: () => _openSubcategory(box),
               radius: 21, depth: 7, padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [

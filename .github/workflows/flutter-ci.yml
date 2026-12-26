@@ -2,9 +2,9 @@ name: Flutter CI
 
 on:
   push:
-    branches: [solid]
+    branches: [solid, test/myket-ir-tmlinks-tmtype]
   pull_request:
-    branches: [solid]
+    branches: [solid, test/myket-ir-tmlinks-tmtype]
 
 jobs:
   analyze-test:

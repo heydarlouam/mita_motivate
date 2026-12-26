@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/settings/settings_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
@@ -55,6 +57,10 @@ Future<void> setupLocator() async {
     () => CatalogCacheService(database: locator<MitaDatabase>()),
   );
 
+  locator.registerLazySingleton<OrdersCacheService>(
+    () => OrdersCacheService(database: locator<MitaDatabase>()),
+  );
+
   locator.registerLazySingleton<EngagementRepository>(
     () => EngagementRepository(
       storage: locator<AppStorage>(),
@@ -83,6 +89,9 @@ Future<void> setupLocator() async {
       navigatorKey: locator<GlobalKey<NavigatorState>>(),
       engagementRepository: locator<EngagementRepository>(),
     ),
+  );
+  locator.registerLazySingleton<MyketPurchaseService>(
+    () => MyketPurchaseService(),
   );
   locator.registerLazySingleton<CategoryDataSource>(
     () => CategoryDataSourceImpl(locator<CatalogCacheService>()),

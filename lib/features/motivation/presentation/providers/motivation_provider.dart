@@ -13,6 +13,7 @@ import 'package:mita_motivate/features/motivation/data/datasources/music/music_d
 import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
@@ -97,6 +98,67 @@ class MotivationProvider extends ChangeNotifier {
   void _cacheItem(ItemEntity it) {
     _itemCache[it.id] = it;
   }
+
+  /// Resolve access from fresh server metadata, never from a potentially
+  /// stale local ItemEntity.accessLevel value.
+  Future<bool> _canAccessSubcategory(
+    String categorySlug,
+    String subcategorySlug,
+  ) async {
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=${Supabase.instance.client.auth.currentUser != null}');
+    final loaded = await loadSubcategories(categorySlug, forceRefresh: true);
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog result; loaded=$loaded; count=${subcategories.length}; error=$error');
+    if (!loaded) return false;
+
+    SubcategoryModel? authoritative;
+    for (final candidate in subcategories) {
+      if (candidate.id == subcategorySlug && candidate.isPublished) {
+        authoritative = candidate;
+        break;
+      }
+    }
+    if (authoritative == null) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=subcategory_missing_or_unpublished'); return false; }
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] subcategory; id=${authoritative.id}; databaseId=${authoritative.databaseId}; access=${authoritative.accessLevel}; published=${authoritative.isPublished}');
+    if (!authoritative.isPaid) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] ALLOW; reason=free'); return true; }
+
+    // A guest can never own a server entitlement. Stop here: do not even
+    // invoke the entitlement service until Supabase has an authenticated user.
+    if (Supabase.instance.client.auth.currentUser == null) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=guest_paid_content'); return false; }
+
+    final databaseId = authoritative.databaseId;
+    if (databaseId == null || databaseId.isEmpty) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=missing_database_id'); return false; }
+    try {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query START; databaseId=$databaseId');
+      final owned = await locator<MyketPurchaseService>().hasVerifiedEntitlement(databaseId);
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query RESULT; owned=$owned');
+      return owned;
+    } catch (error) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query ERROR: $error');
+      debugPrint('[MITA_ACCESS][DENIED] entitlement check failed: $error');
+      return false;
+    }
+  }
+
+  Future<List<ItemEntity>> _onlyAccessibleItems(
+    List<ItemEntity> candidates,
+  ) async {
+    final groups = <String, List<ItemEntity>>{};
+    for (final item in candidates) {
+      final key = '${item.categoryId}::${item.subcategoryId}';
+      groups.putIfAbsent(key, () => <ItemEntity>[]).add(item);
+    }
+
+    final accessible = <ItemEntity>[];
+    // These checks intentionally run sequentially because loadSubcategories
+    // updates shared provider state and uses a latest-request-wins token.
+    for (final group in groups.values) {
+      final first = group.first;
+      if (await _canAccessSubcategory(first.categoryId, first.subcategoryId)) {
+        accessible.addAll(group);
+      }
+    }
+    return accessible;
+  }
   /// Home refresh always revalidates only the top-level categories.
   /// Subcategories and content keep their independent ten-minute windows.
   Future<void> refreshHomeData() async {
@@ -126,13 +188,15 @@ class MotivationProvider extends ChangeNotifier {
     try {
       final cached = await _catalogCache.getAllCachedItems();
       if (requestId == _recommendationRequestId) {
-        recommendationItems = cached;
+        final accessibleCached = await _onlyAccessibleItems(cached);
+        if (requestId != _recommendationRequestId) return;
+        recommendationItems = accessibleCached;
         _itemCache.clear();
-        for (final item in cached) {
+        for (final item in accessibleCached) {
           _cacheItem(item);
         }
         debugPrint(
-          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] cached_items=${cached.length}; '
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] cached_items=${cached.length}; accessible_items=${accessibleCached.length}; '
           'access=${_catalogCache.isAuthenticated ? 'authenticated' : 'anonymous'}',
         );
       }
@@ -202,7 +266,7 @@ class MotivationProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> loadSubcategories(String categoryId) async {
+  Future<bool> loadSubcategories(String categoryId, {bool forceRefresh = false}) async {
     final requestId = ++_subcategoriesRequestId;
     subcategories = [];
     isLoading = true;
@@ -216,8 +280,9 @@ class MotivationProvider extends ChangeNotifier {
       subcategories = cached;
       notifyListeners();
 
-      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v2:$categoryId');
-      final shouldRefresh = !hasSnapshot ||
+      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v3:$categoryId');
+      final shouldRefresh = forceRefresh ||
+          !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
       if (shouldRefresh) {
         try {
@@ -231,8 +296,8 @@ class MotivationProvider extends ChangeNotifier {
             '[MITA_CATALOG][SUBCATEGORIES] category=$categoryId refresh failed: $refreshError',
           );
           debugPrintStack(stackTrace: stackTrace);
-          if (cached.isEmpty) {
-            error = 'دریافت زیر‌دسته‌ها انجام نشد. اتصال اینترنت را بررسی کنید.';
+          if (cached.isEmpty || forceRefresh) {
+            error = 'دریافت تازهٔ زیر‌دسته‌ها انجام نشد. برای جلوگیری از باز شدن اشتباه بخش پولی، دوباره تلاش کنید.';
           }
         }
       }
@@ -249,10 +314,17 @@ class MotivationProvider extends ChangeNotifier {
     }
     return requestId == _subcategoriesRequestId && error == null &&
         (subcategories.isNotEmpty ||
-            await _catalogCache.hasSnapshot('subcategories:v2:$categoryId'));
+            await _catalogCache.hasSnapshot('subcategories:v3:$categoryId'));
   }
 
-  Future<bool> loadItems(String categoryId, String subcategoryId) async {
+  Future<bool> loadItems(
+    String categoryId,
+    String subcategoryId, {
+    bool forceRefresh = false,
+  }) async {
+    debugPrint('[MITA_ITEMS_FLOW][PROVIDER] loadItems started; '
+        'categorySlug=$categoryId; subcategorySlug=$subcategoryId; '
+        'forceRefresh=$forceRefresh');
     final requestId = ++_itemsRequestId;
     items = [];
     isLoading = true;
@@ -260,10 +332,28 @@ class MotivationProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final cached =
-          await _catalogCache.getCachedItems(categoryId, subcategoryId);
+      // Gate before reading the local item cache or querying content_items.
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] access gate START; category=$categoryId; subcategory=$subcategoryId; auth=${Supabase.instance.client.auth.currentUser != null}');
+      final accessWatch = Stopwatch()..start();
+      final allowed = await _canAccessSubcategory(categoryId, subcategoryId);
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] access gate RESULT; allowed=$allowed; elapsedMs=${accessWatch.elapsedMilliseconds}');
+      if (!allowed) {
+        if (requestId == _itemsRequestId) {
+          error = 'برای مشاهده این محتوا ابتدا باید دسترسی خریداری‌شده تأیید شود.';
+          isLoading = false;
+          notifyListeners();
+        }
+        return false;
+      }
+      if (requestId != _itemsRequestId) return false;
+
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] access passed; reading local item cache NOW');
+      final cacheWatch = Stopwatch()..start();
+      final cached = await _catalogCache.getCachedItems(categoryId, subcategoryId);
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] local cache response; count=${cached.length}; elapsedMs=${cacheWatch.elapsedMilliseconds}');
       if (requestId != _itemsRequestId) return false;
       items = cached;
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] local cache loaded; count=${cached.length}');
       for (final item in cached) {
         _cacheItem(item);
       }
@@ -271,14 +361,23 @@ class MotivationProvider extends ChangeNotifier {
 
       final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
       final hasSnapshot = await _catalogCache.hasSnapshot(scopeKey);
-      final shouldRefresh = !hasSnapshot ||
+      final cacheNeedsRefresh = cached.isEmpty ||
+          !hasSnapshot ||
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
+      final shouldRefresh = forceRefresh || cacheNeedsRefresh;
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] refresh decision; '
+          'forceRefresh=$forceRefresh; hasSnapshot=$hasSnapshot; '
+          'cachedCount=${cached.length}; cacheNeedsRefresh=$cacheNeedsRefresh; '
+          'shouldRefresh=$shouldRefresh');
       if (shouldRefresh) {
         try {
-          final refreshed =
-              await _catalogCache.refreshItems(categoryId, subcategoryId);
+          debugPrint('[MITA_ITEMS_FLOW][PROVIDER] content_items refresh START; category=$categoryId; subcategory=$subcategoryId');
+          final remoteWatch = Stopwatch()..start();
+          final refreshed = await _catalogCache.refreshItems(categoryId, subcategoryId);
+          debugPrint('[MITA_ITEMS_FLOW][PROVIDER] content_items refresh RESPONSE; count=${refreshed.length}; elapsedMs=${remoteWatch.elapsedMilliseconds}');
           if (requestId != _itemsRequestId) return false;
           items = refreshed;
+          debugPrint('[MITA_ITEMS_FLOW][PROVIDER] remote refresh completed; count=${refreshed.length}');
           for (final item in items) {
             _cacheItem(item);
           }
@@ -308,11 +407,14 @@ class MotivationProvider extends ChangeNotifier {
       }
     }
     final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
+    debugPrint('[MITA_ITEMS_FLOW][PROVIDER] loadItems finished; '
+        'count=${items.length}; error=$error; requestCurrent=${requestId == _itemsRequestId}');
     return requestId == _itemsRequestId && error == null &&
         (items.isNotEmpty || await _catalogCache.hasSnapshot(scopeKey));
   }
 
-  Future<void> loadItemDetail(String itemId) async {
+  Future<bool> loadItemDetail(String itemId) async {
+    var allowed = false;
     await _guard(() async {
       ItemEntity? item = await _catalogCache.getCachedItemById(itemId);
       item ??= _itemCache[itemId];
@@ -320,11 +422,27 @@ class MotivationProvider extends ChangeNotifier {
       item ??= await _musicRepo.getMusicById(itemId);
       item ??= await _mantraRepo.getMantraById(itemId);
 
-      // Render the cached item before resolving a temporary audio URL.
-      // AudioPlayerSection resolves its stream lazily when the player opens.
+      if (item == null) {
+        selectedItem = null;
+        return;
+      }
+
+      // Resolve authoritative access before exposing cached content in UI.
+      final canOpen = await _canAccessSubcategory(
+        item.categoryId,
+        item.subcategoryId,
+      );
+      if (!canOpen) {
+        selectedItem = null;
+        error = 'این محتوا ویژه است یا دسترسی خرید آن تأیید نشده است.';
+        return;
+      }
+
       selectedItem = item;
-      if (item != null) _cacheItem(item);
+      _cacheItem(item);
+      allowed = true;
     });
+    return allowed;
   }
 
 // اضافه کن به کلاس MotivationProvider

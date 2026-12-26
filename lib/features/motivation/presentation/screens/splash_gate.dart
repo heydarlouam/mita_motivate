@@ -16,6 +16,7 @@ import "../../../../core/settings/app_launch_local_datasource.dart";
 import "home_screen.dart";
 
 import '../../../../core/services/service_locator.dart';
+import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 
 class SplashGate extends StatefulWidget {
   const SplashGate({super.key});
@@ -58,6 +59,17 @@ class _SplashGateState extends State<SplashGate> {
     debugPrint('📦 Loading categories from local cache...');
     await motivationProvider.loadCategories();
     debugPrint('📦 Categories ready: ${motivationProvider.categories.length}');
+
+    // Fetch private purchase history only after the initial auth check.
+    // Guests never query orders or purchase receipts.
+    if (userId != null) {
+      try {
+        await locator<OrdersCacheService>().refreshAndMerge();
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_ORDERS_CACHE] startup refresh failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
 
     await motivationProvider.loadRecommendationItems();
 

@@ -15,7 +15,7 @@ class MitaDatabase extends GeneratedDatabase {
   MitaDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
@@ -40,6 +40,7 @@ class MitaDatabase extends GeneratedDatabase {
             await customStatement('DROP TABLE IF EXISTS content_views_cache');
           }
           if (from < 5) await _createCatalogCacheSchema();
+          if (from < 6) await _createOrdersCacheSchema();
         },
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -50,6 +51,37 @@ class MitaDatabase extends GeneratedDatabase {
   Future<void> _createSchema() async {
     await _createBaseSchema();
     await _createCatalogCacheSchema();
+    await _createOrdersCacheSchema();
+  }
+
+  Future<void> _createOrdersCacheSchema() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS orders_cache (
+        user_id TEXT NOT NULL,
+        order_id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (user_id, order_id)
+      )
+    ''');
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS purchase_receipts_cache (
+        user_id TEXT NOT NULL,
+        purchase_id TEXT NOT NULL,
+        order_id TEXT NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (user_id, purchase_id)
+      )
+    ''');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_purchase_receipts_cache_order '
+      'ON purchase_receipts_cache(user_id, order_id)',
+    );
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS orders_cache_state (
+        user_id TEXT PRIMARY KEY NOT NULL,
+        last_fetched_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createCatalogCacheSchema() async {
@@ -419,6 +451,82 @@ class MitaDatabase extends GeneratedDatabase {
       ''',
       [key, value, DateTime.now().toUtc().toIso8601String()],
     );
+  }
+
+  Future<void> mergeCachedOrders({
+    required String userId,
+    required List<Map<String, dynamic>> orders,
+    required List<Map<String, dynamic>> receipts,
+    required DateTime fetchedAt,
+  }) async {
+    await transaction(() async {
+      for (final order in orders) {
+        final id = order['id']?.toString();
+        if (id == null || id.isEmpty || order['user_id']?.toString() != userId) continue;
+        await customStatement(
+          '''INSERT INTO orders_cache(user_id, order_id, payload)
+             VALUES (?, ?, ?)
+             ON CONFLICT(user_id, order_id) DO UPDATE SET payload = excluded.payload''',
+          [userId, id, jsonEncode(order)],
+        );
+      }
+      for (final receipt in receipts) {
+        final id = receipt['id']?.toString();
+        final orderId = receipt['order_id']?.toString();
+        if (id == null || id.isEmpty || orderId == null || orderId.isEmpty ||
+            receipt['user_id']?.toString() != userId) continue;
+        await customStatement(
+          '''INSERT INTO purchase_receipts_cache(user_id, purchase_id, order_id, payload)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(user_id, purchase_id) DO UPDATE SET
+               order_id = excluded.order_id, payload = excluded.payload''',
+          [userId, id, orderId, jsonEncode(receipt)],
+        );
+      }
+      await customStatement(
+        '''INSERT INTO orders_cache_state(user_id, last_fetched_at)
+           VALUES (?, ?)
+           ON CONFLICT(user_id) DO UPDATE SET last_fetched_at = excluded.last_fetched_at''',
+        [userId, fetchedAt.toUtc().toIso8601String()],
+      );
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> readCachedOrders(String userId) async {
+    final rows = await customSelect(
+      'SELECT payload FROM orders_cache WHERE user_id = ?',
+      variables: [Variable.withString(userId)],
+    ).get();
+    final result = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      try {
+        result.add(Map<String, dynamic>.from(jsonDecode(row.data['payload'].toString()) as Map));
+      } catch (_) {}
+    }
+    result.sort((a, b) => (b['created_at']?.toString() ?? '').compareTo(a['created_at']?.toString() ?? ''));
+    return result;
+  }
+
+  Future<List<Map<String, dynamic>>> readCachedPurchaseReceipts(String userId) async {
+    final rows = await customSelect(
+      'SELECT payload FROM purchase_receipts_cache WHERE user_id = ?',
+      variables: [Variable.withString(userId)],
+    ).get();
+    final result = <Map<String, dynamic>>[];
+    for (final row in rows) {
+      try {
+        result.add(Map<String, dynamic>.from(jsonDecode(row.data['payload'].toString()) as Map));
+      } catch (_) {}
+    }
+    return result;
+  }
+
+  Future<void> clearCachedOrders(String userId) async {
+    await transaction(() async {
+      await customStatement('DELETE FROM orders_cache WHERE user_id = ?', [userId]);
+      await customStatement('DELETE FROM purchase_receipts_cache WHERE user_id = ?', [userId]);
+      await customStatement('DELETE FROM orders_cache_state WHERE user_id = ?', [userId]);
+    });
   }
 
   /// Deletes one signed-in account's local journal and cached cloud projections.

@@ -1,5 +1,8 @@
 class SubcategoryModel {
+  /// Stable slug used for routes and local catalog keys.
   final String id;
+  /// Real Supabase UUID used by purchases and entitlement records.
+  final String? databaseId;
   final String title;
   final String categoryId;
   final String? iconKey;
@@ -13,6 +16,7 @@ class SubcategoryModel {
 
   const SubcategoryModel({
     required this.id,
+    this.databaseId,
     required this.title,
     required this.categoryId,
     this.iconKey,
@@ -32,7 +36,8 @@ class SubcategoryModel {
     required String categoryId,
   }) {
     return SubcategoryModel(
-      id: json['id'].toString(),
+      id: json['slug']?.toString() ?? json['id'].toString(),
+      databaseId: json['databaseId']?.toString() ?? json['database_id']?.toString(),
       title: json['title'].toString(),
       categoryId: categoryId,
       iconKey: json['icon_key']?.toString(),
@@ -49,6 +54,7 @@ class SubcategoryModel {
   factory SubcategoryModel.fromJsonV2(Map<String, dynamic> json) {
     return SubcategoryModel(
       id: json['id'].toString(),
+      databaseId: json['databaseId']?.toString(),
       title: json['title'].toString(),
       categoryId: json['categoryId'].toString(),
       iconKey: json['iconKey']?.toString(),
@@ -64,6 +70,7 @@ class SubcategoryModel {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'databaseId': databaseId,
         'title': title,
         'categoryId': categoryId,
         'iconKey': iconKey,

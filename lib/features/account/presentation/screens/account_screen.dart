@@ -11,6 +11,7 @@ import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
+import 'package:mita_motivate/features/account/presentation/screens/account_purchases_screen.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
@@ -127,6 +128,18 @@ class _AccountScreenState extends State<AccountScreen> {
                         subtitle: Text(auth.displayName),
                         trailing: const Icon(Icons.edit_outlined),
                         onTap: () => _editName(context, auth.displayName),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    NeumorphicCard(
+                      child: ListTile(
+                        leading: const Icon(Icons.shopping_bag_outlined),
+                        title: const Text('خریدهای من'),
+                        subtitle: const Text('سفارش‌ها و سوابق پرداخت'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          SlowMaterialPageRoute(builder: (_) => const AccountPurchasesScreen()),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
