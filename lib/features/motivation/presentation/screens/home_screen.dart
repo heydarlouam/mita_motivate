@@ -3,6 +3,7 @@ import "package:flutter/material.dart";
 import "package:flutter/services.dart";
 import "package:mita_motivate/core/navigation/slow_material_page_route.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart";
+import "package:mita_motivate/features/motivation/presentation/widgets/notification_clock_card.dart";
 import "package:mita_motivate/features/account/presentation/screens/account_screen.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/auth/presentation/screens/auth_screen.dart";
@@ -222,6 +223,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
+                const SizedBox(height: 12),
+                const NotificationClockCard(),
                 const SizedBox(height: 12),
               if (recommendation != null) ...[
                 const SizedBox(height: 8),
