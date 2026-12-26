@@ -86,7 +86,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
                         child: ItemCard(
                       title: it.title,
-                      subtitle: it.language.toUpperCase(),
+                      subtitle: it.description?.trim().isNotEmpty == true ? it.description!.trim() : '',
                       trailing: Container(
                         width: 38,
                         height: 38,
