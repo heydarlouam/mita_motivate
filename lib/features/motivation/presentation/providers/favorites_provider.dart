@@ -249,13 +249,528 @@ class FavoritesProvider extends ChangeNotifier {
     }
   }
 
-  Future<String?> _contentUuidFor(String legacyKey) async {
-    final row = await _client
+  Future<String?> _contentUuidFor(String itemId) async {
+    // Current app snapshots use legacy_key as ItemEntity.id. Resolve that
+    // stable key first, then accept a database UUID from older snapshots.
+    final legacyRow = await _client
         .from('content_items')
         .select('id')
-        .eq('legacy_key', legacyKey)
+        .eq('legacy_key', itemId)
         .maybeSingle();
-    return row?['id']?.toString();
+    final legacyUuid = legacyRow?['id']?.toString();
+    if (legacyUuid != null && legacyUuid.isNotEmpty) return legacyUuid;
+
+    // A queued operation may have been created by an older build that stored
+    // content_items.id instead of legacy_key. Avoid sending arbitrary legacy
+    // strings (such as q2) into a UUID column comparison.
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+
+  Future<void> toggle(ItemEntity item) async {
+    await _guard(() async {
+      final wasFavorite = _ids.contains(item.id);
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        if (_ids.contains(item.id)) {
+          _ids.remove(item.id);
+          _cache.remove(item.id);
+        } else {
+          _ids.add(item.id);
+          _cache[item.id] = item;
+        }
+        await _local.saveIds(_ids.toList());
+        await _saveItemSnapshots(null);
+        await locator<EngagementRepository>().record(
+          itemId: item.id,
+          eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
+          source: 'app',
+          metadata: {'item_title': item.title},
+        );
+        return;
+      }
+
+      final nextFavorite = !wasFavorite;
+      if (nextFavorite) {
+        _ids.add(item.id);
+        _cache[item.id] = item;
+      } else {
+        _ids.remove(item.id);
+        _cache.remove(item.id);
+      }
+      // Queue the cloud operation before writing the visible snapshot. If the
+      // process is killed between writes, Central Sync can still replay it.
+      await _queueFavoriteOperation(user.id, item.id, nextFavorite);
+      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      await _saveItemSnapshots(user.id);
+      await locator<EngagementRepository>().record(
+        itemId: item.id,
+        eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
+        source: 'app',
+        metadata: {'item_title': item.title},
+      );
+    });
+  }
+
+  Future<void> remove(String itemId) async {
+    await _guard(() async {
+      final wasFavorite = _ids.contains(itemId);
+      final itemTitle = _cache[itemId]?.title;
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        if (!_ids.contains(itemId)) return;
+        _ids.remove(itemId);
+        _cache.remove(itemId);
+        await _local.saveIds(_ids.toList());
+        await _saveItemSnapshots(null);
+        if (wasFavorite) {
+          await locator<EngagementRepository>().record(
+            itemId: itemId,
+            eventType: 'item_unfavorited',
+            source: 'app',
+            metadata: {
+              'item_title': ?itemTitle,
+            },
+          );
+        }
+        return;
+      }
+
+      _ids.remove(itemId);
+      _cache.remove(itemId);
+      if (wasFavorite) {
+        await _queueFavoriteOperation(user.id, itemId, false);
+      }
+      await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
+      await _saveItemSnapshots(user.id);
+      if (wasFavorite) {
+        await locator<EngagementRepository>().record(
+          itemId: itemId,
+          eventType: 'item_unfavorited',
+          source: 'app',
+          metadata: {
+            'item_title': ?itemTitle,
+          },
+        );
+      }
+    });
+  }
+
+  Future<void> clear() async {
+    await _guard(() async {
+      final removedIds = _ids.toList(growable: false);
+      final removedTitles = {
+        for (final id in removedIds)
+          if (_cache[id]?.title != null) id: _cache[id]!.title,
+      };
+      final user = _client.auth.currentUser;
+      if (user == null) {
+        await _local.clear();
+        await _storage.remove(_itemSnapshotsKey(null));
+      } else {
+        for (final itemId in removedIds) {
+          await _queueFavoriteOperation(user.id, itemId, false);
+        }
+        _ids.clear();
+        _cache.clear();
+        await _storage.setStringList(_favoritesCacheKey(user.id), const []);
+        await _storage.remove(_itemSnapshotsKey(user.id));
+      }
+      if (user == null) {
+        _ids.clear();
+        _cache.clear();
+      }
+      for (final itemId in removedIds) {
+        await locator<EngagementRepository>().record(
+          itemId: itemId,
+          eventType: 'item_unfavorited',
+          source: 'app',
+          metadata: {
+            if (removedTitles[itemId] != null) 'item_title': removedTitles[itemId],
+          },
+        );
+      }
+    });
+  }
+
+  String _favoritesCacheKey(String userId) =>
+      '${StorageKeys.favoritesItemIds}::user_$userId';
+
+  String _favoritesPendingKey(String userId) =>
+      'favorites_pending_ops_v1::user_$userId';
+
+  Future<void> _queueFavoriteOperation(
+    String userId,
+    String itemId,
+    bool favorite,
+  ) async {
+    final key = _favoritesPendingKey(userId);
+    final raw = _storage.getString(key);
+    List<Map<String, dynamic>> operations = [];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          operations = decoded.whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList();
+        }
+      } catch (_) {}
+    }
+    operations.add({
+      'item_id': itemId,
+      'favorite': favorite,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    await _storage.setString(key, jsonEncode(operations));
+  }
+
+  Future<void> _syncPendingFavoriteOps(String userId) async {
+    if (_client.auth.currentUser?.id != userId) return;
+    final key = _favoritesPendingKey(userId);
+    final raw = _storage.getString(key);
+    if (raw == null || raw.isEmpty) return;
+    List<Map<String, dynamic>> operations;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) {
+        throw const FormatException('Pending favorites queue is not a JSON list');
+      }
+      operations = decoded.whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SYNC][FAVORITES] invalid pending queue: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
+    }
+
+    debugPrint('[MITA_SYNC][FAVORITES] pending operations=${operations.length}');
+    final unresolved = <Map<String, dynamic>>[];
+    for (var index = 0; index < operations.length; index++) {
+      if (_client.auth.currentUser?.id != userId) return;
+      final operation = operations[index];
+      final itemId = operation['item_id']?.toString() ?? '';
+      final favorite = operation['favorite'] == true;
+      if (itemId.isEmpty) {
+        debugPrint('[MITA_SYNC][FAVORITES] discarded malformed operation with empty item_id');
+        continue;
+      }
+
+      String? contentUuid;
+      try {
+        contentUuid = await _contentUuidFor(itemId);
+      } catch (error, stackTrace) {
+        // Preserve this operation and all later operations if lookup itself
+        // failed (for example, a temporary network or PostgREST error).
+        unresolved
+          ..add(operation)
+          ..addAll(operations.skip(index + 1));
+        await _storage.setString(key, jsonEncode(unresolved));
+        debugPrint('[MITA_SYNC][FAVORITES] lookup failed; itemId=$itemId, error=$error');
+        debugPrintStack(stackTrace: stackTrace);
+        rethrow;
+      }
+
+      if (contentUuid == null || contentUuid.isEmpty) {
+        // A stale/unknown legacy key must not block valid operations behind it.
+        // Keep it on-device so a later catalog repair can retry it.
+        unresolved.add(operation);
+        debugPrint('[MITA_SYNC][FAVORITES] unresolved item retained; itemId=$itemId');
+        continue;
+      }
+
+      try {
+        await _client.rpc(
+          'set_favorite',
+          params: {
+            'p_content_item_id': contentUuid,
+            'p_favorite': favorite,
+          },
+        );
+        debugPrint('[MITA_SYNC][FAVORITES] operation applied; itemId=$itemId');
+      } catch (error, stackTrace) {
+        unresolved
+          ..add(operation)
+          ..addAll(operations.skip(index + 1));
+        await _storage.setString(key, jsonEncode(unresolved));
+        debugPrint('[MITA_SYNC][FAVORITES] operation failed; itemId=$itemId, favorite=$favorite, error=$error');
+        debugPrintStack(stackTrace: stackTrace);
+        rethrow;
+      }
+    }
+
+    if (unresolved.isEmpty) {
+      await _storage.remove(key);
+      debugPrint('[MITA_SYNC][FAVORITES] pending queue cleared');
+    } else {
+      await _storage.setString(key, jsonEncode(unresolved));
+      debugPrint('[MITA_SYNC][FAVORITES] completed with unresolved operations=${unresolved.length}; retained locally');
+    }
+  }
+
+  String _itemSnapshotsKey(String? userId) =>
+      'favorites_item_snapshots_v1::${userId ?? 'guest'}';
+
+  Future<void> _saveItemSnapshots(String? userId) async {
+    final snapshots = <Map<String, dynamic>>[];
+    for (final id in _ids) {
+      final item = _cache[id];
+      if (item == null) continue;
+      snapshots.add({
+        'id': item.id,
+        'contentItemId': item.contentItemId,
+        'contentType': item.contentType,
+        'title': item.title,
+        'content': item.content,
+        'description': item.description,
+        'categoryId': item.categoryId,
+        'subcategoryId': item.subcategoryId,
+        'categoryUuid': item.categoryUuid,
+        'subcategoryUuid': item.subcategoryUuid,
+        'iconKey': item.iconKey,
+        'language': item.language,
+        'accessLevel': item.accessLevel,
+        'displayOrder': item.displayOrder,
+        'publishedAt': item.publishedAt,
+        'createdAt': item.createdAt,
+        'updatedAt': item.updatedAt,
+        'isPublished': item.isPublished,
+        if (item is MusicItemModel) ...{
+          'durationSec': item.durationSec,
+          'audioBucketId': item.audioBucketId,
+          'audioObjectPath': item.audioObjectPath,
+          'audioAssetId': item.audioAssetId,
+          'audioMimeType': item.audioMimeType,
+          'audioFileSizeBytes': item.audioFileSizeBytes,
+          'audioChecksum': item.audioChecksum,
+          'audioIsDownloadable': item.audioIsDownloadable,
+          'audioCreatedAt': item.audioCreatedAt,
+        },
+        'type': item is MusicItemModel
+            ? 'music'
+            : item is MantraItemModel
+                ? 'mantra'
+                : 'quote',
+      });
+    }
+    await _storage.setString(_itemSnapshotsKey(userId), jsonEncode(snapshots));
+  }
+
+  Future<void> _mergeGuestItemSnapshots(
+    String userId,
+    Set<String> mergedGuestIds,
+  ) async {
+    if (mergedGuestIds.isEmpty) return;
+    final guestRaw = _storage.getString(_itemSnapshotsKey(null));
+    if (guestRaw == null || guestRaw.isEmpty) return;
+
+    try {
+      final accountSnapshots = <String, Map<String, dynamic>>{};
+      final accountRaw = _storage.getString(_itemSnapshotsKey(userId));
+      if (accountRaw != null && accountRaw.isNotEmpty) {
+        final decodedAccount = jsonDecode(accountRaw);
+        if (decodedAccount is List) {
+          for (final value in decodedAccount.whereType<Map>()) {
+            final row = Map<String, dynamic>.from(value);
+            final id = row['id']?.toString();
+            if (id != null && id.isNotEmpty) accountSnapshots[id] = row;
+          }
+        }
+      }
+
+      final decodedGuest = jsonDecode(guestRaw);
+      if (decodedGuest is! List) return;
+      for (final value in decodedGuest.whereType<Map>()) {
+        final row = Map<String, dynamic>.from(value);
+        final id = row['id']?.toString();
+        if (id != null && mergedGuestIds.contains(id)) {
+          // Existing account snapshots take precedence over guest snapshots.
+          accountSnapshots.putIfAbsent(id, () => row);
+        }
+      }
+      await _storage.setString(
+        _itemSnapshotsKey(userId),
+        jsonEncode(accountSnapshots.values.toList()),
+      );
+    } catch (error) {
+      debugPrint('[MITA_SYNC][FAVORITES] guest snapshot merge failed: $error');
+      rethrow;
+    }
+  }
+
+  Future<void> _retainGuestItemSnapshots(Set<String> remainingGuestIds) async {
+    final key = _itemSnapshotsKey(null);
+    final raw = _storage.getString(key);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final remaining = decoded.whereType<Map>().where((value) {
+        return remainingGuestIds.contains(value['id']?.toString());
+      }).toList(growable: false);
+      if (remaining.isEmpty) {
+        await _storage.remove(key);
+      } else {
+        await _storage.setString(key, jsonEncode(remaining));
+      }
+    } catch (error) {
+      debugPrint('[MITA_SYNC][FAVORITES] guest snapshot filtering failed: $error');
+      rethrow;
+    }
+  }
+
+  Future<void> _hydrateMissing() async {
+    // Local-only: opening Favorites never contacts Supabase or requests URLs.
+    final raw = _storage.getString(_itemSnapshotsKey(
+      _client.auth.currentUser?.id,
+    ));
+    if (raw == null || raw.isEmpty) return;
+
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      for (final value in decoded.whereType<Map>()) {
+        final row = Map<String, dynamic>.from(value);
+        final id = row['id']?.toString();
+        if (id == null || !_ids.contains(id) || _cache.containsKey(id)) {
+          continue;
+        }
+
+        final type = row['type']?.toString();
+        final contentType = row['contentType']?.toString() ??
+            (type == 'music' ? 'audio' : type ?? 'quote');
+        final common = {
+          'id': id,
+          'contentItemId': row['contentItemId']?.toString(),
+          'contentType': contentType,
+          'title': row['title']?.toString() ?? '',
+          'content': row['content']?.toString() ?? '',
+          'description': row['description']?.toString(),
+          'categoryId': row['categoryId']?.toString() ?? '',
+          'subcategoryId': row['subcategoryId']?.toString() ?? '',
+          'categoryUuid': row['categoryUuid']?.toString(),
+          'subcategoryUuid': row['subcategoryUuid']?.toString(),
+          'iconKey': row['iconKey']?.toString(),
+          'language': row['language']?.toString() ?? 'fa',
+          'accessLevel': row['accessLevel']?.toString() ?? 'free',
+          'displayOrder': (row['displayOrder'] as num?)?.toInt() ?? 0,
+          'publishedAt': row['publishedAt']?.toString(),
+          'createdAt': row['createdAt']?.toString(),
+          'updatedAt': row['updatedAt']?.toString(),
+          'isPublished': row['isPublished'] as bool? ?? true,
+        };
+
+        if (type == 'music' || contentType == 'audio') {
+          _cache[id] = MusicItemModel(
+            id: id,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            description: common['description'] as String?,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            categoryUuid: common['categoryUuid'] as String?,
+            subcategoryUuid: common['subcategoryUuid'] as String?,
+            iconKey: common['iconKey'] as String?,
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
+            contentItemId: common['contentItemId'] as String?,
+            contentType: contentType,
+            displayOrder: common['displayOrder'] as int,
+            publishedAt: common['publishedAt'] as String?,
+            createdAt: common['createdAt'] as String?,
+            updatedAt: common['updatedAt'] as String?,
+            isPublished: common['isPublished'] as bool,
+            durationSec: (row['durationSec'] as num?)?.toInt(),
+            audioBucketId: row['audioBucketId']?.toString(),
+            audioObjectPath: row['audioObjectPath']?.toString(),
+            audioAssetId: row['audioAssetId']?.toString(),
+            audioMimeType: row['audioMimeType']?.toString(),
+            audioFileSizeBytes: (row['audioFileSizeBytes'] as num?)?.toInt(),
+            audioChecksum: row['audioChecksum']?.toString(),
+            audioIsDownloadable: row['audioIsDownloadable'] as bool?,
+            audioCreatedAt: row['audioCreatedAt']?.toString(),
+          );
+        } else if (type == 'mantra' || contentType == 'mantra') {
+          _cache[id] = MantraItemModel(
+            id: id,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            description: common['description'] as String?,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            categoryUuid: common['categoryUuid'] as String?,
+            subcategoryUuid: common['subcategoryUuid'] as String?,
+            iconKey: common['iconKey'] as String?,
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
+            contentItemId: common['contentItemId'] as String?,
+            contentType: contentType,
+            displayOrder: common['displayOrder'] as int,
+            publishedAt: common['publishedAt'] as String?,
+            createdAt: common['createdAt'] as String?,
+            updatedAt: common['updatedAt'] as String?,
+            isPublished: common['isPublished'] as bool,
+          );
+        } else {
+          // Unknown future content types retain their Supabase contentType
+          // while using the generic text-item presentation model.
+          _cache[id] = QuoteItemModel(
+            id: id,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            description: common['description'] as String?,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            categoryUuid: common['categoryUuid'] as String?,
+            subcategoryUuid: common['subcategoryUuid'] as String?,
+            iconKey: common['iconKey'] as String?,
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
+            contentItemId: common['contentItemId'] as String?,
+            contentType: contentType,
+            displayOrder: common['displayOrder'] as int,
+            publishedAt: common['publishedAt'] as String?,
+            createdAt: common['createdAt'] as String?,
+            updatedAt: common['updatedAt'] as String?,
+            isPublished: common['isPublished'] as bool,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('[MITA_FAVORITES][LOCAL] item snapshot restore failed: $e');
+    }
+  }
+
+  Future<void> _guard(Future<void> Function() action) async {
+    isLoading = true;
+    error = null;
+    notifyListeners();
+    try {
+      await action();
+    } catch (_) {
+      error = 'عملیات علاقه‌مندی‌ها انجام نشد. اتصال اینترنت را بررسی کنید.';
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.cancel();
+    super.dispose();
+  }
+}
+,
+    ).hasMatch(itemId);
+    if (!isUuid) return null;
+
+    final uuidRow = await _client
+        .from('content_items')
+        .select('id')
+        .eq('id', itemId)
+        .maybeSingle();
+    return uuidRow?['id']?.toString();
   }
 
   Future<void> toggle(ItemEntity item) async {
