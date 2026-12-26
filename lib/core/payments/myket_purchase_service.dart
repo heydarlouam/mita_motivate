@@ -58,10 +58,8 @@ class MyketPurchaseService {
   }
 
 
-  static const _rsaPublicKey = String.fromEnvironment(
-    'MYKET_RSA_PUBLIC_KEY',
-    defaultValue: '',
-  );
+  static const _rsaPublicKey =
+      'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDJRsgk9lpLsW8dYMDeaqJWjcf7jIYsCK0U8PijMUAfl8/kyMEX0absoTiMFdJt40/60n7G6FlC/1TgztX08wLB25MAerUxwJIaRhD6rgttN9VjOU+Uqk6J2TfUw3OHMEp0vrn16pBrUobEy9wpVJ+VCekCbVsq34IDcjy1ZvWe0QIDAQAB';
   static const _expectedPackageName = String.fromEnvironment(
     'MYKET_PACKAGE_NAME',
     defaultValue: 'ir.tmlinks.tmtype',
