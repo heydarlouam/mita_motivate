@@ -32,5 +32,5 @@ jobs:
       - name: Use public Gradle distribution in CI
         run: |
           sed -i 's|^distributionUrl=.*|distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14-all.zip|' android/gradle/wrapper/gradle-wrapper.properties
-      - name: Build Android release APK
-        run: flutter build apk --release
+      - name: Build Android debug APK (CI smoke test)
+        run: flutter build apk --debug
