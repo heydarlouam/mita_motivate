@@ -116,7 +116,6 @@ class _NotificationClockCardState extends State<NotificationClockCard> with Sing
     final muted = neumorphic?.mutedText ?? colors.onSurfaceVariant;
     final accent = neumorphic?.accent ?? colors.primary;
 
-    final isPersian = Localizations.localeOf(context).languageCode == 'fa';
 
     return Column(
       mainAxisSize: MainAxisSize.min,
