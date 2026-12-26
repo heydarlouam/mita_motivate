@@ -32,7 +32,19 @@ class _OrdersScreenState extends State<OrdersScreen> {
         .select('id, subcategory_id, store, sku, status, created_at, updated_at, subcategories(title)')
         .eq('user_id', user.id)
         .order('created_at', ascending: false);
-    return List<Map<String, dynamic>>.from(rows);
+    final orders = List<Map<String, dynamic>>.from(rows);
+    final purchases = await _client
+        .from('purchases')
+        .select('order_id, store_order_id, verification_status, verified_at, transaction_reference, amount, currency, transaction_status, transaction_recorded_at')
+        .eq('user_id', user.id);
+    final purchaseByOrder = <String, Map<String, dynamic>>{
+      for (final purchase in purchases)
+        purchase['order_id'].toString(): Map<String, dynamic>.from(purchase),
+    };
+    for (final order in orders) {
+      order['purchase'] = purchaseByOrder[order['id'].toString()];
+    }
+    return orders;
   }
 
   Future<void> _refresh() async {
@@ -92,6 +104,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final m = date.month.toString().padLeft(2, '0');
     return '${date.year}/$m/$d  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
+  String _orderSubtitle(Map<String, dynamic> row) {
+    final lines = <String>[
+      'شناسه محصول: ${row['sku'] ?? '—'}',
+      'تاریخ سفارش: ${_date(row['created_at'])}',
+    ];
+    final purchase = row['purchase'];
+    if (row['status'] == 'verified' && purchase is Map) {
+      lines.add('شناسه خرید مایکت: ${purchase['store_order_id'] ?? '—'}');
+      lines.add('مبلغ: ${purchase['amount'] ?? 'ثبت نشده'} ${purchase['currency'] ?? ''}');
+      lines.add('وضعیت پرداخت: ${purchase['transaction_status'] ?? purchase['verification_status'] ?? 'تأییدشده'}');
+      lines.add('تاریخ پرداخت: ${_date(purchase['transaction_recorded_at'] ?? purchase['verified_at'])}');
+    }
+    return lines.join('\\n');
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +198,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           child: ListTile(
                             leading: const Icon(Icons.receipt_long_rounded),
                             title: Text((row['subcategories'] is Map ? (row['subcategories'] as Map)['title'] : null)?.toString() ?? 'خرید محتوای Mita'),
-                            subtitle: Text('${row['sku'] ?? '—'}\n${_date(row['created_at'])}'),
+                            subtitle: Text(_orderSubtitle(row)),
                             isThreeLine: true,
                             trailing: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
