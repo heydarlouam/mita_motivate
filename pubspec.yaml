@@ -30,6 +30,7 @@ dependencies:
   drift: ^2.36.0
   drift_flutter: ^0.3.1
   codeskop_tracker: ^0.4.0
+  myket_iap: ^2.0.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
