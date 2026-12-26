@@ -640,10 +640,18 @@ class FavoritesProvider extends ChangeNotifier {
             contentType: contentType,
             displayOrder: common['displayOrder'] as int,
             publishedAt: common['publishedAt'] as String?,
+            createdAt: common['createdAt'] as String?,
+            updatedAt: common['updatedAt'] as String?,
             isPublished: common['isPublished'] as bool,
             durationSec: (row['durationSec'] as num?)?.toInt(),
             audioBucketId: row['audioBucketId']?.toString(),
             audioObjectPath: row['audioObjectPath']?.toString(),
+            audioAssetId: row['audioAssetId']?.toString(),
+            audioMimeType: row['audioMimeType']?.toString(),
+            audioFileSizeBytes: (row['audioFileSizeBytes'] as num?)?.toInt(),
+            audioChecksum: row['audioChecksum']?.toString(),
+            audioIsDownloadable: row['audioIsDownloadable'] as bool?,
+            audioCreatedAt: row['audioCreatedAt']?.toString(),
           );
         } else if (type == 'mantra' || contentType == 'mantra') {
           _cache[id] = MantraItemModel(
@@ -662,13 +670,9 @@ class FavoritesProvider extends ChangeNotifier {
             contentType: contentType,
             displayOrder: common['displayOrder'] as int,
             publishedAt: common['publishedAt'] as String?,
+            createdAt: common['createdAt'] as String?,
+            updatedAt: common['updatedAt'] as String?,
             isPublished: common['isPublished'] as bool,
-            audioAssetId: row['audioAssetId']?.toString(),
-            audioMimeType: row['audioMimeType']?.toString(),
-            audioFileSizeBytes: (row['audioFileSizeBytes'] as num?)?.toInt(),
-            audioChecksum: row['audioChecksum']?.toString(),
-            audioIsDownloadable: row['audioIsDownloadable'] as bool?,
-            audioCreatedAt: row['audioCreatedAt']?.toString(),
           );
         } else {
           // Unknown future content types retain their Supabase contentType
@@ -689,6 +693,8 @@ class FavoritesProvider extends ChangeNotifier {
             contentType: contentType,
             displayOrder: common['displayOrder'] as int,
             publishedAt: common['publishedAt'] as String?,
+            createdAt: common['createdAt'] as String?,
+            updatedAt: common['updatedAt'] as String?,
             isPublished: common['isPublished'] as bool,
           );
         }
