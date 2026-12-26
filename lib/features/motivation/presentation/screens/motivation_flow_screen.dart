@@ -56,6 +56,20 @@ IconData _catalogIconData(String? key, IconData fallback) {
 
 enum _Step { subcategories, items, detail }
 
+enum _PurchaseSheetStatus { purchased, cancelled, failed }
+
+class _PurchaseSheetResult {
+  final _PurchaseSheetStatus status;
+  final Object? error;
+  final StackTrace? stackTrace;
+
+  const _PurchaseSheetResult(
+    this.status, {
+    this.error,
+    this.stackTrace,
+  });
+}
+
 class MotivationFlowScreen extends StatefulWidget {
   final CategoryModel category;
 
@@ -193,53 +207,43 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
 
         if (!owned) {
           debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] PURCHASE CONFIRMATION SHEET OPEN');
-          final shouldPurchase = await _showPurchaseConfirmationSheet(activeSubcategory);
+          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT START; confirmation sheet remains visible');
+          final purchaseResult = await _showPurchaseConfirmationSheet(
+            activeSubcategory,
+            onPurchase: () async {
+              final checkoutWatch = Stopwatch()..start();
+              debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory CALL');
+              final receipt = await locator<MyketPurchaseService>().purchaseSubcategory(databaseId);
+              debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory RETURN; elapsedMs=${checkoutWatch.elapsedMilliseconds}; receiptSubcategory=${receipt.subcategoryId}; expected=$databaseId; purchaseIdPresent=${receipt.purchaseId?.isNotEmpty == true}');
+              if (receipt.subcategoryId != databaseId ||
+                  receipt.purchaseId == null ||
+                  receipt.purchaseId!.isEmpty) {
+                throw StateError('رسید خرید با زیر‌دسته انتخاب‌شده مطابقت ندارد.');
+              }
+              // The service returns only after server verification.
+              _verifiedSubcategoryIds.add(databaseId);
+            },
+          );
           if (!mounted) return;
-          if (!shouldPurchase) {
-            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] PURCHASE CANCELLED BY USER');
-            setState(() => _isLoadingStep = false);
-            return;
-          }
 
-          // The confirmation sheet is fully dismissed before starting the
-          // Myket SDK flow, which then opens Myket's native billing UI.
-          // Loading may begin now, but never while the access sheet is open.
-          if (mounted) setState(() => _isLoadingStep = true);
-          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT START; user confirmed');
-          try {
-            final checkoutWatch = Stopwatch()..start();
-            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory CALL');
-            final receipt = await locator<MyketPurchaseService>().purchaseSubcategory(databaseId);
-            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory RETURN; elapsedMs=${checkoutWatch.elapsedMilliseconds}; receiptSubcategory=${receipt.subcategoryId}; expected=$databaseId; purchaseIdPresent=${receipt.purchaseId?.isNotEmpty == true}');
-            if (!mounted) return;
-            if (receipt.subcategoryId != databaseId ||
-                receipt.purchaseId == null ||
-                receipt.purchaseId!.isEmpty) {
-              throw StateError('رسید خرید با زیر‌دسته انتخاب‌شده مطابقت ندارد.');
-            }
-            // The service returns only after server verification.
-            _verifiedSubcategoryIds.add(databaseId);
-            setState(() {});
-          } on MyketPurchaseCancelled {
-            // Cancellation is expected: stay on the subcategory list and,
-            // critically, do not call loadItems or expose paid content.
+          if (purchaseResult.status == _PurchaseSheetStatus.cancelled) {
             debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT CANCELLED BY USER');
-            if (!mounted) return;
-            setState(() => _isLoadingStep = false);
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('خرید لغو شد. هر زمان خواستی می‌تونی دوباره تلاش کنی.')),
             );
             return;
-          } catch (error, stackTrace) {
-            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT ERROR: $error');
-            debugPrintStack(stackTrace: stackTrace);
-            if (!mounted) return;
-            setState(() => _isLoadingStep = false);
+          }
+          if (purchaseResult.status == _PurchaseSheetStatus.failed) {
+            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT ERROR: ${purchaseResult.error}');
+            if (purchaseResult.stackTrace != null) {
+              debugPrintStack(stackTrace: purchaseResult.stackTrace);
+            }
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('خرید تکمیل نشد. لطفاً اتصال و وضعیت مایکت را بررسی و دوباره تلاش کن.')),
             );
             return;
           }
+          setState(() {});
         } else {
           debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] already owned; checkout skipped');
         }
@@ -273,95 +277,149 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     }
   }
 
-  Future<bool> _showPurchaseConfirmationSheet(SubcategoryModel subcategory) async {
+  Future<_PurchaseSheetResult> _showPurchaseConfirmationSheet(
+    SubcategoryModel subcategory, {
+    required Future<void> Function() onPurchase,
+  }) async {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final confirmed = await showModalBottomSheet<bool>(
+    var isProcessing = false;
+
+    final result = await showModalBottomSheet<_PurchaseSheetResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (sheetContext) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              14,
-              24,
-              24 + MediaQuery.of(sheetContext).viewInsets.bottom,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 42,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.outlineVariant,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+        return StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            return PopScope(
+              canPop: !isProcessing,
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    14,
+                    24,
+                    24 + MediaQuery.of(sheetContext).viewInsets.bottom,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 42,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: colors.outlineVariant,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      Icon(Icons.lock_open_rounded, size: 42, color: colors.primary),
+                      const SizedBox(height: 14),
+                      Text(
+                        'دسترسی به محتوای ویژه',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'برای مشاهده «${subcategory.title}» ابتدا باید این مجموعه را خریداری کنی.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          height: 1.7,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (subcategory.priceDisplay?.trim().isNotEmpty == true) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          subcategory.priceDisplay!,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      FilledButton.icon(
+                        onPressed: isProcessing
+                            ? null
+                            : () async {
+                                setSheetState(() => isProcessing = true);
+                                try {
+                                  await onPurchase();
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop(
+                                      const _PurchaseSheetResult(_PurchaseSheetStatus.purchased),
+                                    );
+                                  }
+                                } on MyketPurchaseCancelled {
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop(
+                                      const _PurchaseSheetResult(_PurchaseSheetStatus.cancelled),
+                                    );
+                                  }
+                                } catch (error, stackTrace) {
+                                  if (sheetContext.mounted) {
+                                    Navigator.of(sheetContext).pop(
+                                      _PurchaseSheetResult(
+                                        _PurchaseSheetStatus.failed,
+                                        error: error,
+                                        stackTrace: stackTrace,
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
+                        icon: isProcessing
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.shopping_bag_outlined),
+                        label: Text(isProcessing ? 'در حال اتصال به مایکت...' : 'خرید'),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                        ),
+                      ),
+                      if (!isProcessing) ...[
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: () => Navigator.of(sheetContext).pop(
+                            const _PurchaseSheetResult(_PurchaseSheetStatus.cancelled),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          child: const Text('بستن'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 22),
-                Icon(Icons.lock_open_rounded, size: 42, color: colors.primary),
-                const SizedBox(height: 14),
-                Text(
-                  'دسترسی به محتوای ویژه',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'برای مشاهده «${subcategory.title}» ابتدا باید این مجموعه را خریداری کنی.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    height: 1.7,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                if (subcategory.priceDisplay?.trim().isNotEmpty == true) ...[
-                  const SizedBox(height: 14),
-                  Text(
-                    subcategory.priceDisplay!,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: colors.primary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(sheetContext).pop(true),
-                  icon: const Icon(Icons.shopping_bag_outlined),
-                  label: const Text('خرید'),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(false),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  child: const Text('بستن'),
-                ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );
-    return confirmed == true;
+
+    return result ??
+        const _PurchaseSheetResult(_PurchaseSheetStatus.cancelled);
   }
 
   void _showOfflineRequiredMessage() {
