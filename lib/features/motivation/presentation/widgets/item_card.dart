@@ -8,7 +8,7 @@ class ItemCard extends StatefulWidget {
   final String? indexLabel;
   final VoidCallback onTap;
   final Widget? trailing;
-  final EdgeInsetsGeometry contentPadding;
+  final EdgeInsets contentPadding;
 
   const ItemCard({
     super.key,
