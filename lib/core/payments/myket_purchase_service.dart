@@ -30,6 +30,9 @@ class MyketPurchaseService {
   }
 
   Future<void> _initialize() async {
+    debugPrint('[MYKET_FLOW][INIT] starting; isWeb=$kIsWeb; '
+        'platform=$defaultTargetPlatform; rsaKeyConfigured=${_rsaPublicKey.trim().isNotEmpty}; '
+        'package=$_expectedPackageName');
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError('خرید مایکت فقط روی اندروید پشتیبانی می‌شود.');
     }
@@ -43,6 +46,8 @@ class MyketPurchaseService {
       rsaKey: _rsaPublicKey,
       enableDebugLogging: kDebugMode,
     );
+    debugPrint('[MYKET_FLOW][INIT] result; success=${result?.isSuccess() == true}; '
+        'message=${result?.mMessage ?? 'null'}');
     if (result == null || !result.isSuccess()) {
       _initialization = null;
       throw StateError(
@@ -54,6 +59,8 @@ class MyketPurchaseService {
   /// Reads the server-authoritative entitlement for the current account.
   /// This is a read-only access check, not a sync or purchase operation.
   Future<bool> hasVerifiedEntitlement(String databaseSubcategoryId) async {
+    debugPrint('[MYKET_FLOW][ENTITLEMENT] query started; '
+        'subcategoryId=$databaseSubcategoryId; authenticated=${_client.auth.currentUser != null}');
     final user = _client.auth.currentUser;
     if (user == null) return false;
     final row = await _client
@@ -65,17 +72,20 @@ class MyketPurchaseService {
         .eq('verification_status', 'verified')
         .limit(1)
         .maybeSingle();
+    debugPrint('[MYKET_FLOW][ENTITLEMENT] query completed; found=${row != null}');
     return row != null;
   }
 
   /// Starts an authenticated order, launches Myket checkout, and verifies the
   /// resulting token on the server before returning success to the UI.
   Future<MyketPurchaseReceipt> purchaseSubcategory(String databaseSubcategoryId) async {
+    debugPrint('[MYKET_FLOW][PURCHASE] started; subcategoryId=$databaseSubcategoryId');
     final user = _client.auth.currentUser;
     if (user == null) {
       throw StateError('برای خرید ابتدا وارد حساب کاربری شوید.');
     }
     await _ensureInitialized();
+    debugPrint('[MYKET_FLOW][PURCHASE] Myket SDK initialized');
 
     final orderResponse = await _client.functions.invoke(
       'myket-create-order',
@@ -85,20 +95,32 @@ class MyketPurchaseService {
     final orderId = _requiredString(order, 'orderId');
     final sku = _requiredString(order, 'sku');
     final developerPayload = _requiredString(order, 'developerPayload');
+    debugPrint('[MYKET_FLOW][ORDER] created; orderId=$orderId; sku=$sku; '
+        'payloadPresent=${developerPayload.isNotEmpty}');
 
     final purchaseResponse = await MyketIAP.launchPurchaseFlow(
       sku: sku,
       payload: developerPayload,
     );
+    debugPrint('[MYKET_FLOW][BILLING] purchase flow response received; '
+        'resultPresent=${purchaseResponse[MyketIAP.RESULT] != null}; '
+        'purchasePresent=${purchaseResponse[MyketIAP.PURCHASE] != null}');
     final IabResult? billingResult =
         purchaseResponse[MyketIAP.RESULT] as IabResult?;
     final Purchase? purchase =
         purchaseResponse[MyketIAP.PURCHASE] as Purchase?;
 
+    debugPrint('[MYKET_FLOW][BILLING] result; success=${billingResult?.isSuccess() == true}; '
+        'message=${billingResult?.mMessage ?? 'null'}; purchasePresent=${purchase != null}');
     if (billingResult == null || !billingResult.isSuccess() || purchase == null) {
       final message = billingResult?.mMessage ?? 'خرید توسط فروشگاه تکمیل نشد.';
       throw StateError(message);
     }
+    debugPrint('[MYKET_FLOW][BILLING] purchase metadata; state=${purchase.mPurchaseState}; '
+        'skuMatches=${purchase.mSku == sku}; '
+        'packageMatches=${purchase.mPackageName == _expectedPackageName}; '
+        'payloadMatches=${purchase.mDeveloperPayload == developerPayload}; '
+        'tokenPresent=${purchase.mToken.trim().isNotEmpty}');
     if (purchase.mPurchaseState != 0) {
       throw StateError('وضعیت خرید در مایکت نهایی نیست.');
     }
@@ -122,12 +144,17 @@ class MyketPurchaseService {
         'originalJson': purchase.mOriginalJson,
       },
     );
+    debugPrint('[MYKET_FLOW][VERIFY] server response received; statusCode=${verificationResponse.status}');
     final verification = _asMap(verificationResponse.data);
+    debugPrint('[MYKET_FLOW][VERIFY] result; verified=${verification['verified']}; '
+        'status=${verification['status']}; purchaseIdPresent=${verification['purchaseId'] != null}; '
+        'subcategoryMatches=${verification['subcategoryId']?.toString() == databaseSubcategoryId}');
     if (verification['verified'] != true ||
         verification['status'] != 'verified') {
       throw StateError('تأیید نهایی خرید از سمت سرور انجام نشد.');
     }
 
+    debugPrint('[MYKET_FLOW][PURCHASE] completed successfully');
     return MyketPurchaseReceipt(
       orderId: orderId,
       purchaseId: verification['purchaseId']?.toString(),
