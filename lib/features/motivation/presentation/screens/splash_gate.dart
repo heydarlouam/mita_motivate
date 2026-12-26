@@ -60,6 +60,17 @@ class _SplashGateState extends State<SplashGate> {
     await motivationProvider.loadCategories();
     debugPrint('📦 Categories ready: ${motivationProvider.categories.length}');
 
+    // Fetch private purchase history only after the initial auth check.
+    // Guests never query orders or purchase receipts.
+    if (userId != null) {
+      try {
+        await locator<OrdersCacheService>().refreshAndMerge();
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_ORDERS_CACHE] startup refresh failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
+
     await motivationProvider.loadRecommendationItems();
 
     if (mounted) setState(() => _ready = true);
