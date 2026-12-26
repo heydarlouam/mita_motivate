@@ -474,7 +474,9 @@ class MitaDatabase extends GeneratedDatabase {
         final id = receipt['id']?.toString();
         final orderId = receipt['order_id']?.toString();
         if (id == null || id.isEmpty || orderId == null || orderId.isEmpty ||
-            receipt['user_id']?.toString() != userId) continue;
+            receipt['user_id']?.toString() != userId) {
+          continue;
+        }
         await customStatement(
           '''INSERT INTO purchase_receipts_cache(user_id, purchase_id, order_id, payload)
              VALUES (?, ?, ?, ?)
