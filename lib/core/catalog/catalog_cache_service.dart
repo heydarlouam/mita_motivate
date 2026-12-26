@@ -359,7 +359,15 @@ class CatalogCacheService {
     if (legacyKeys.isEmpty) return const <ItemEntity>[];
     final requested = legacyKeys.toSet();
     final found = <String, ItemEntity>{};
-    for (final item in await getAllCachedItems()) {
+    // Favorites hydration requires the current complete payload version.
+    // Older v2 snapshots remain available to offline recommendations only.
+    final currentRows = await _database.readAllCatalogEntries(
+      entityType: 'item',
+      scopePrefix: 'items:$visibilityScope:v3:',
+    );
+    for (final entry in currentRows) {
+      final payload = Map<String, dynamic>.from(entry['payload'] as Map);
+      final item = _itemFromPayload(payload);
       if (requested.contains(item.id)) found[item.id] = item;
     }
     final missing = requested.where((key) => !found.containsKey(key)).toList();
@@ -475,11 +483,29 @@ class CatalogCacheService {
   /// Returns only the content already cached for the current RLS visibility
   /// scope. This is the recommendation engine's complete local data source.
   Future<List<ItemEntity>> getAllCachedItems() async {
-    final rows = await _database.readAllCatalogEntries(
+    // Keep already-cached v2 items available for the home recommendation
+    // while v3 catalog scopes are populated lazily after this upgrade.
+    // Prefer v3 entries whenever the same legacy key exists in both versions.
+    final legacyRows = await _database.readAllCatalogEntries(
+      entityType: 'item',
+      scopePrefix: 'items:$visibilityScope:v2:',
+    );
+    final currentRows = await _database.readAllCatalogEntries(
       entityType: 'item',
       scopePrefix: 'items:$visibilityScope:v3:',
     );
-    return rows.map(_itemFromPayload).toList(growable: false);
+    final byLegacyKey = <String, ItemEntity>{};
+    for (final entry in legacyRows) {
+      final payload = Map<String, dynamic>.from(entry['payload'] as Map);
+      final item = _itemFromPayload(payload);
+      byLegacyKey[item.id] = item;
+    }
+    for (final entry in currentRows) {
+      final payload = Map<String, dynamic>.from(entry['payload'] as Map);
+      final item = _itemFromPayload(payload);
+      byLegacyKey[item.id] = item;
+    }
+    return byLegacyKey.values.toList(growable: false);
   }
 
   Future<ItemEntity?> getCachedItemById(String id) async {
