@@ -149,16 +149,37 @@ class MyketPurchaseService {
     debugPrint('[MYKET_FLOW][VERIFY] result; verified=${verification['verified']}; '
         'status=${verification['status']}; purchaseIdPresent=${verification['purchaseId'] != null}; '
         'subcategoryMatches=${verification['subcategoryId']?.toString() == databaseSubcategoryId}');
+    // Never infer a successful receipt from the request we sent. Every
+    // identity field used to grant access must be present in the server reply.
+    final verifiedOrderId = verification['orderId'] is String
+        ? (verification['orderId'] as String).trim()
+        : '';
+    final verifiedPurchaseId = verification['purchaseId'] is String
+        ? (verification['purchaseId'] as String).trim()
+        : '';
+    final verifiedSubcategoryId = verification['subcategoryId'] is String
+        ? (verification['subcategoryId'] as String).trim()
+        : '';
+
     if (verification['verified'] != true ||
-        verification['status'] != 'verified') {
-      throw StateError('تأیید نهایی خرید از سمت سرور انجام نشد.');
+        verification['status'] != 'verified' ||
+        verifiedOrderId.isEmpty ||
+        verifiedOrderId != orderId ||
+        verifiedPurchaseId.isEmpty ||
+        verifiedSubcategoryId.isEmpty ||
+        verifiedSubcategoryId != databaseSubcategoryId) {
+      throw StateError(
+        'رسید خرید از سمت سرور معتبر نیست یا با سفارش و زیر‌دسته درخواستی مطابقت ندارد.',
+      );
     }
 
-    debugPrint('[MYKET_FLOW][PURCHASE] completed successfully');
+    debugPrint('[MYKET_FLOW][PURCHASE] completed successfully; '
+        'serverOrderMatches=true; serverPurchaseIdPresent=true; '
+        'serverSubcategoryMatches=true');
     return MyketPurchaseReceipt(
-      orderId: orderId,
-      purchaseId: verification['purchaseId']?.toString(),
-      subcategoryId: verification['subcategoryId']?.toString() ?? databaseSubcategoryId,
+      orderId: verifiedOrderId,
+      purchaseId: verifiedPurchaseId,
+      subcategoryId: verifiedSubcategoryId,
       sku: sku,
       restored: false,
     );
