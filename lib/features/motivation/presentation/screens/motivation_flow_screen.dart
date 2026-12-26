@@ -1,4 +1,8 @@
 import "package:flutter/material.dart";
+import "package:mita_motivate/core/services/service_locator.dart";
+import "package:mita_motivate/core/payments/myket_purchase_service.dart";
+import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
+import "package:mita_motivate/features/motivation/presentation/screens/items_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
@@ -121,18 +125,131 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     if (!loaded) _showOfflineRequiredMessage();
   }
 
-  Future<void> _loadItems(SubcategoryModel sub) async {
+  Future<void> _loadItems(SubcategoryModel tappedSubcategory) async {
+    if (_isLoadingStep) return;
+    final trace = Stopwatch()..start();
+    debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] tap; category=${widget.category.id}; subcategory=${tappedSubcategory.id}; access=${tappedSubcategory.accessLevel}; databaseId=${tappedSubcategory.databaseId}');
     setState(() => _isLoadingStep = true);
-    final loaded = await context.read<MotivationProvider>().loadItems(widget.category.id, sub.id);
-    if (!mounted) return;
-    setState(() {
-      _isLoadingStep = false;
-      if (loaded) {
-        _selectedSub = sub;
-        _step = _Step.items;
+
+    final provider = context.read<MotivationProvider>();
+    try {
+      // Always resolve the current server catalog before deciding whether checkout is required.
+      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] catalog refresh START');
+      final refreshed = await provider.loadSubcategories(
+        widget.category.id,
+        forceRefresh: true,
+      );
+      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] catalog refresh RESULT; loaded=$refreshed; count=${provider.subcategories.length}; elapsedMs=${trace.elapsedMilliseconds}');
+      if (!mounted) return;
+      if (!refreshed) {
+        setState(() => _isLoadingStep = false);
+        _showOfflineRequiredMessage();
+        return;
       }
-    });
-    if (!loaded) _showOfflineRequiredMessage();
+
+      SubcategoryModel? activeSubcategory;
+      for (final candidate in provider.subcategories) {
+        if (candidate.id == tappedSubcategory.id && candidate.isPublished) {
+          activeSubcategory = candidate;
+          break;
+        }
+      }
+      if (activeSubcategory == null) {
+        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] STOP; reason=subcategory_missing_or_unpublished');
+        setState(() => _isLoadingStep = false);
+        _showOfflineRequiredMessage();
+        return;
+      }
+
+      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] authoritative catalog item; slug=${activeSubcategory.id}; access=${activeSubcategory.accessLevel}; databaseId=${activeSubcategory.databaseId}; sku=${activeSubcategory.sku}');
+      if (activeSubcategory.isPaid) {
+        final authenticated = context.read<AuthProvider>().isAuthenticated;
+        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] paid item; authenticated=$authenticated');
+        if (!authenticated) {
+          setState(() => _isLoadingStep = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('برای خرید این بخش ابتدا وارد حساب کاربری شوید.')),
+          );
+          return;
+        }
+
+        final databaseId = activeSubcategory.databaseId;
+        if (databaseId == null || databaseId.isEmpty) {
+          setState(() => _isLoadingStep = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('شناسه پایگاه‌داده این بخش دریافت نشده است.')),
+          );
+          return;
+        }
+
+        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] entitlement check START; databaseId=$databaseId');
+        final entitlementWatch = Stopwatch()..start();
+        final owned = await locator<MyketPurchaseService>().hasVerifiedEntitlement(databaseId);
+        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] entitlement check RESULT; owned=$owned; elapsedMs=${entitlementWatch.elapsedMilliseconds}');
+        if (!mounted) return;
+
+        if (!owned) {
+          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT START; entitlement absent');
+          showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => const PopScope(
+              canPop: false,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+          try {
+            final checkoutWatch = Stopwatch()..start();
+            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory CALL');
+            final receipt = await locator<MyketPurchaseService>().purchaseSubcategory(databaseId);
+            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory RETURN; elapsedMs=${checkoutWatch.elapsedMilliseconds}; receiptSubcategory=${receipt.subcategoryId}; expected=$databaseId; purchaseIdPresent=${receipt.purchaseId?.isNotEmpty == true}');
+            if (!mounted) return;
+            if (receipt.subcategoryId != databaseId ||
+                receipt.purchaseId == null ||
+                receipt.purchaseId!.isEmpty) {
+              throw StateError('رسید خرید با زیر‌دسته انتخاب‌شده مطابقت ندارد.');
+            }
+            Navigator.of(context, rootNavigator: true).pop();
+          } catch (error, stackTrace) {
+            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT ERROR: $error');
+            debugPrintStack(stackTrace: stackTrace);
+            if (!mounted) return;
+            Navigator.of(context, rootNavigator: true).pop();
+            setState(() => _isLoadingStep = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('خرید تکمیل نشد: $error')),
+            );
+            return;
+          }
+        } else {
+          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] already owned; checkout skipped');
+        }
+      } else {
+        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] free item; checkout skipped');
+      }
+
+      // Only after free access or a verified Myket receipt do we ask the provider for content.
+      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] content load START; paid=${activeSubcategory.isPaid}');
+      final loaded = await provider.loadItems(widget.category.id, activeSubcategory.id, forceRefresh: activeSubcategory.isPaid);
+      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] content load RESULT; loaded=$loaded; itemCount=${provider.items.length}; elapsedMs=${trace.elapsedMilliseconds}');
+      if (!mounted) return;
+      setState(() {
+        _isLoadingStep = false;
+        if (loaded) {
+          _selectedSub = activeSubcategory;
+          _step = _Step.items;
+        }
+      });
+      if (!loaded) _showOfflineRequiredMessage();
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] FLOW ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return;
+      setState(() => _isLoadingStep = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('باز کردن این بخش انجام نشد: $error')),
+      );
+    }
   }
 
   void _showOfflineRequiredMessage() {
