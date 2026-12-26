@@ -68,11 +68,27 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
     final muted = neumorphic?.mutedText ?? colors.onSurfaceVariant;
     final accent = neumorphic?.accent ?? colors.primary;
 
-    return Center(
-      child: SizedBox(
-        width: diameter,
-        height: diameter,
-        child: Stack(
+    final isPersian = Localizations.localeOf(context).languageCode == 'fa';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            isPersian ? 'یادآوری زمان' : 'Time reminders',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: foreground,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        Center(
+          child: SizedBox(
+            width: diameter,
+            height: diameter,
+            child: Stack(
           alignment: Alignment.center,
           children: [
             CustomPaint(
@@ -92,9 +108,10 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
                 radius: radius,
                 color: _markerColors[index % _markerColors.length],
               ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
