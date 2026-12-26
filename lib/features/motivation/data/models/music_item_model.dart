@@ -5,6 +5,12 @@ class MusicItemModel extends ItemEntity {
   final String? source;
   final String? audioBucketId;
   final String? audioObjectPath;
+  final String? audioAssetId;
+  final String? audioMimeType;
+  final int? audioFileSizeBytes;
+  final String? audioChecksum;
+  final bool? audioIsDownloadable;
+  final String? audioCreatedAt;
 
   const MusicItemModel({
     required super.id,
@@ -22,11 +28,19 @@ class MusicItemModel extends ItemEntity {
     super.subcategoryUuid,
     super.displayOrder,
     super.publishedAt,
+    super.createdAt,
+    super.updatedAt,
     super.isPublished,
     this.durationSec,
     this.source,
     this.audioBucketId,
     this.audioObjectPath,
+    this.audioAssetId,
+    this.audioMimeType,
+    this.audioFileSizeBytes,
+    this.audioChecksum,
+    this.audioIsDownloadable,
+    this.audioCreatedAt,
   });
 
   factory MusicItemModel.fromJson(Map<String, dynamic> json, {
@@ -45,6 +59,8 @@ class MusicItemModel extends ItemEntity {
       subcategoryUuid: json['subcategoryUuid']?.toString(),
       displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
       publishedAt: json['publishedAt']?.toString(),
+      createdAt: json['createdAt']?.toString(),
+      updatedAt: json['updatedAt']?.toString(),
       isPublished: json['isPublished'] as bool? ?? true,
       iconKey: json['iconKey']?.toString(),
       description: json['description']?.toString(),
@@ -54,6 +70,12 @@ class MusicItemModel extends ItemEntity {
       source: json['source']?.toString(),
       audioBucketId: json['audioBucketId']?.toString(),
       audioObjectPath: json['audioObjectPath']?.toString(),
+      audioAssetId: json['audioAssetId']?.toString(),
+      audioMimeType: json['audioMimeType']?.toString(),
+      audioFileSizeBytes: (json['audioFileSizeBytes'] as num?)?.toInt(),
+      audioChecksum: json['audioChecksum']?.toString(),
+      audioIsDownloadable: json['audioIsDownloadable'] as bool?,
+      audioCreatedAt: json['audioCreatedAt']?.toString(),
     );
   }
 
@@ -74,11 +96,19 @@ class MusicItemModel extends ItemEntity {
       'accessLevel': accessLevel,
       'displayOrder': displayOrder,
       'publishedAt': publishedAt,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
       'isPublished': isPublished,
       if (durationSec != null) 'durationSec': durationSec,
       if (source != null) 'source': source,
       if (audioBucketId != null) 'audioBucketId': audioBucketId,
       if (audioObjectPath != null) 'audioObjectPath': audioObjectPath,
+      if (audioAssetId != null) 'audioAssetId': audioAssetId,
+      if (audioMimeType != null) 'audioMimeType': audioMimeType,
+      if (audioFileSizeBytes != null) 'audioFileSizeBytes': audioFileSizeBytes,
+      if (audioChecksum != null) 'audioChecksum': audioChecksum,
+      if (audioIsDownloadable != null) 'audioIsDownloadable': audioIsDownloadable,
+      if (audioCreatedAt != null) 'audioCreatedAt': audioCreatedAt,
     };
   }
 }
