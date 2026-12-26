@@ -218,7 +218,7 @@ class CatalogCacheService {
         // An embedding/relationship error in audio_assets must never hide
         // every content item in an otherwise valid subcategory.
         const selection = 'legacy_key, id, content_type, title, body, description, '
-            'icon_key, language, display_order, published_at, is_published, updated_at';
+            'icon_key, language, display_order, published_at, is_published, created_at, updated_at';
 
         final rows = <dynamic>[];
         const pageSize = 500;
@@ -245,7 +245,7 @@ class CatalogCacheService {
           try {
             final audioRows = await _client
                 .from('audio_assets')
-                .select('content_item_id, bucket_id, object_path, duration_seconds')
+                .select('id, content_item_id, bucket_id, object_path, mime_type, duration_seconds, file_size_bytes, checksum, is_downloadable, created_at')
                 .inFilter('content_item_id', contentIds);
             for (final value in audioRows as List) {
               final audio = Map<String, dynamic>.from(value as Map);
@@ -280,11 +280,19 @@ class CatalogCacheService {
             'accessLevel': subcategoryRow['access_level']?.toString() ?? 'free',
             'displayOrder': (row['display_order'] as num?)?.toInt() ?? 0,
             'publishedAt': row['published_at']?.toString(),
+            'createdAt': row['created_at']?.toString(),
+            'updatedAt': row['updated_at']?.toString(),
             'isPublished': row['is_published'] as bool? ?? true,
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
             'audioBucketId': audioAsset?['bucket_id']?.toString(),
             'audioObjectPath': audioAsset?['object_path']?.toString(),
+            'audioAssetId': audioAsset?['id']?.toString(),
+            'audioMimeType': audioAsset?['mime_type']?.toString(),
+            'audioFileSizeBytes': (audioAsset?['file_size_bytes'] as num?)?.toInt(),
+            'audioChecksum': audioAsset?['checksum']?.toString(),
+            'audioIsDownloadable': audioAsset?['is_downloadable'] as bool?,
+            'audioCreatedAt': audioAsset?['created_at']?.toString(),
           };
           return _entry(
             id: itemId,
@@ -359,9 +367,9 @@ class CatalogCacheService {
 
     final rows = await _client.from('content_items').select(
       'legacy_key, id, content_type, title, body, description, icon_key, language, '
-      'display_order, published_at, is_published, category_id, subcategory_id, '
+      'display_order, published_at, is_published, created_at, updated_at, category_id, subcategory_id, '
       'categories!inner(id, slug), subcategories!inner(id, slug, access_level), '
-      'audio_assets(bucket_id, object_path, duration_seconds)',
+      'audio_assets(id, bucket_id, object_path, mime_type, duration_seconds, file_size_bytes, checksum, is_downloadable, created_at)',
     ).inFilter('legacy_key', missing).eq('is_published', true);
 
     for (final value in rows as List) {
@@ -411,10 +419,18 @@ class CatalogCacheService {
           language: row['language']?.toString() ?? 'fa',
           displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
           publishedAt: row['published_at']?.toString(),
+          createdAt: row['created_at']?.toString(),
+          updatedAt: row['updated_at']?.toString(),
           isPublished: row['is_published'] as bool? ?? true,
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
           audioBucketId: asset['bucket_id']?.toString(),
           audioObjectPath: asset['object_path']?.toString(),
+          audioAssetId: asset['id']?.toString(),
+          audioMimeType: asset['mime_type']?.toString(),
+          audioFileSizeBytes: (asset['file_size_bytes'] as num?)?.toInt(),
+          audioChecksum: asset['checksum']?.toString(),
+          audioIsDownloadable: asset['is_downloadable'] as bool?,
+          audioCreatedAt: asset['created_at']?.toString(),
         );
       } else if (type == 'mantra') {
         item = MantraItemModel(
@@ -430,6 +446,8 @@ class CatalogCacheService {
           description: row['description']?.toString(),
           displayOrder: (row['display_order'] as num?)?.toInt() ?? 0,
           publishedAt: row['published_at']?.toString(),
+          createdAt: row['created_at']?.toString(),
+          updatedAt: row['updated_at']?.toString(),
           isPublished: row['is_published'] as bool? ?? true,
         );
       } else {
@@ -526,6 +544,12 @@ class CatalogCacheService {
         publishedAt: item.publishedAt,
         isPublished: item.isPublished,
         durationSec: item.durationSec,
+        audioAssetId: item.audioAssetId,
+        audioMimeType: item.audioMimeType,
+        audioFileSizeBytes: item.audioFileSizeBytes,
+        audioChecksum: item.audioChecksum,
+        audioIsDownloadable: item.audioIsDownloadable,
+        audioCreatedAt: item.audioCreatedAt,
         source: source,
         audioBucketId: item.audioBucketId,
         audioObjectPath: item.audioObjectPath,
@@ -592,24 +616,17 @@ class CatalogCacheService {
     final iconKey = json['iconKey']?.toString();
     final description = json['description']?.toString();
     final contentType = json['contentType']?.toString() ?? 'quote';
-    final common = <String, dynamic>{
-      'id': id,
-      'title': title,
-      'content': content,
-      'categoryId': categoryId,
-      'subcategoryId': subcategoryId,
-      'iconKey': iconKey,
-      'description': description,
-      'language': json['language']?.toString() ?? 'fa',
-      'accessLevel': json['accessLevel']?.toString() ?? 'free',
-      'contentItemId': json['contentItemId']?.toString(),
-      'contentType': contentType,
-      'categoryUuid': json['categoryUuid']?.toString(),
-      'subcategoryUuid': json['subcategoryUuid']?.toString(),
-      'displayOrder': (json['displayOrder'] as num?)?.toInt() ?? 0,
-      'publishedAt': json['publishedAt']?.toString(),
-      'isPublished': json['isPublished'] as bool? ?? true,
-    };
+    final language = json['language']?.toString() ?? 'fa';
+    final accessLevel = json['accessLevel']?.toString() ?? 'free';
+    final contentItemId = json['contentItemId']?.toString();
+    final categoryUuid = json['categoryUuid']?.toString();
+    final subcategoryUuid = json['subcategoryUuid']?.toString();
+    final displayOrder = (json['displayOrder'] as num?)?.toInt() ?? 0;
+    final publishedAt = json['publishedAt']?.toString();
+    final createdAt = json['createdAt']?.toString();
+    final updatedAt = json['updatedAt']?.toString();
+    final isPublished = json['isPublished'] as bool? ?? true;
+
     switch (contentType) {
       case 'audio':
         return MusicItemModel(
@@ -620,18 +637,26 @@ class CatalogCacheService {
           subcategoryId: subcategoryId,
           iconKey: iconKey,
           description: description,
-          language: common['language'] as String,
-          accessLevel: common['accessLevel'] as String,
-          contentItemId: common['contentItemId'] as String?,
+          language: language,
+          accessLevel: accessLevel,
+          contentItemId: contentItemId,
           contentType: contentType,
-          categoryUuid: common['categoryUuid'] as String?,
-          subcategoryUuid: common['subcategoryUuid'] as String?,
-          displayOrder: common['displayOrder'] as int,
-          publishedAt: common['publishedAt'] as String?,
-          isPublished: common['isPublished'] as bool,
+          categoryUuid: categoryUuid,
+          subcategoryUuid: subcategoryUuid,
+          displayOrder: displayOrder,
+          publishedAt: publishedAt,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          isPublished: isPublished,
           durationSec: (json['durationSec'] as num?)?.toInt(),
           audioBucketId: json['audioBucketId']?.toString(),
           audioObjectPath: json['audioObjectPath']?.toString(),
+          audioAssetId: json['audioAssetId']?.toString(),
+          audioMimeType: json['audioMimeType']?.toString(),
+          audioFileSizeBytes: (json['audioFileSizeBytes'] as num?)?.toInt(),
+          audioChecksum: json['audioChecksum']?.toString(),
+          audioIsDownloadable: json['audioIsDownloadable'] as bool?,
+          audioCreatedAt: json['audioCreatedAt']?.toString(),
         );
       case 'mantra':
         return MantraItemModel(
@@ -642,15 +667,17 @@ class CatalogCacheService {
           subcategoryId: subcategoryId,
           iconKey: iconKey,
           description: description,
-          language: common['language'] as String,
-          accessLevel: common['accessLevel'] as String,
-          contentItemId: common['contentItemId'] as String?,
+          language: language,
+          accessLevel: accessLevel,
+          contentItemId: contentItemId,
           contentType: contentType,
-          categoryUuid: common['categoryUuid'] as String?,
-          subcategoryUuid: common['subcategoryUuid'] as String?,
-          displayOrder: common['displayOrder'] as int,
-          publishedAt: common['publishedAt'] as String?,
-          isPublished: common['isPublished'] as bool,
+          categoryUuid: categoryUuid,
+          subcategoryUuid: subcategoryUuid,
+          displayOrder: displayOrder,
+          publishedAt: publishedAt,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          isPublished: isPublished,
         );
       default:
         return QuoteItemModel(
@@ -661,15 +688,17 @@ class CatalogCacheService {
           subcategoryId: subcategoryId,
           iconKey: iconKey,
           description: description,
-          language: common['language'] as String,
-          accessLevel: common['accessLevel'] as String,
-          contentItemId: common['contentItemId'] as String?,
+          language: language,
+          accessLevel: accessLevel,
+          contentItemId: contentItemId,
           contentType: contentType,
-          categoryUuid: common['categoryUuid'] as String?,
-          subcategoryUuid: common['subcategoryUuid'] as String?,
-          displayOrder: common['displayOrder'] as int,
-          publishedAt: common['publishedAt'] as String?,
-          isPublished: common['isPublished'] as bool,
+          categoryUuid: categoryUuid,
+          subcategoryUuid: subcategoryUuid,
+          displayOrder: displayOrder,
+          publishedAt: publishedAt,
+          createdAt: createdAt,
+          updatedAt: updatedAt,
+          isPublished: isPublished,
         );
     }
   }
