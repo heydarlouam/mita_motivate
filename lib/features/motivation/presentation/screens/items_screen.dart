@@ -6,6 +6,7 @@ import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import "package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:provider/provider.dart";
+import "package:supabase_flutter/supabase_flutter.dart";
 
 import "../providers/motivation_provider.dart";
 import "../widgets/item_card.dart";
