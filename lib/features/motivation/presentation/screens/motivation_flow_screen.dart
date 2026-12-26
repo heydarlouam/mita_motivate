@@ -56,7 +56,7 @@ IconData _catalogIconData(String? key, IconData fallback) {
 
 enum _Step { subcategories, items, detail }
 
-enum _PurchaseSheetStatus { purchased, cancelled, failed }
+enum _PurchaseSheetStatus { purchased, cancelled, closed, failed }
 
 class _PurchaseSheetResult {
   final _PurchaseSheetStatus status;
@@ -226,6 +226,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
           );
           if (!mounted) return;
 
+          if (purchaseResult.status == _PurchaseSheetStatus.closed) return;
           if (purchaseResult.status == _PurchaseSheetStatus.cancelled) {
             debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT CANCELLED BY USER');
             ScaffoldMessenger.of(context).showSnackBar(
@@ -400,7 +401,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                         const SizedBox(height: 10),
                         OutlinedButton(
                           onPressed: () => Navigator.of(sheetContext).pop(
-                            const _PurchaseSheetResult(_PurchaseSheetStatus.cancelled),
+                            const _PurchaseSheetResult(_PurchaseSheetStatus.closed),
                           ),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -419,7 +420,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     );
 
     return result ??
-        const _PurchaseSheetResult(_PurchaseSheetStatus.cancelled);
+        const _PurchaseSheetResult(_PurchaseSheetStatus.closed);
   }
 
   void _showOfflineRequiredMessage() {
