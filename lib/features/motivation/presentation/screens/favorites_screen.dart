@@ -85,9 +85,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       child: MotionEntrance(
                         delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
                         child: ItemCard(
-                      title: ' '+it.title,
+                      title: ' ${it.title}',
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                      subtitle: it.description?.trim().isNotEmpty == true ? ' '+it.description!.trim() : '',
+                      subtitle: it.description?.trim().isNotEmpty == true ? ' ${it.description!.trim()}' : '',
                       trailing: IconButton(
                         tooltip: 'حذف از علاقه‌مندی‌ها',
                         onPressed: () => context.read<FavoritesProvider>().remove(it.id),
