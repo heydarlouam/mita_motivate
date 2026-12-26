@@ -192,6 +192,9 @@ class CatalogCacheService {
     String categoryId,
     String subcategoryId,
   ) async {
+    debugPrint('[MITA_ITEMS_FLOW][FETCH] refresh started; '
+        'categorySlug=$categoryId; subcategorySlug=$subcategoryId; '
+        'authenticated=$isAuthenticated');
     final scope = _itemsScope(categoryId, subcategoryId);
     final entries = await _refreshScope(
       entityType: 'item',
@@ -214,6 +217,9 @@ class CatalogCacheService {
             .eq('category_id', categoryUuid)
             .single();
         final subcategoryUuid = subcategoryRow['id'].toString();
+        debugPrint('[MITA_ITEMS_FLOW][FETCH] UUIDs resolved; '
+            'categoryUuid=$categoryUuid; subcategoryUuid=$subcategoryUuid; '
+            'subcategoryAccess=${subcategoryRow['access_level']}');
 
         // Fetch content rows independently from optional audio metadata.
         // An embedding/relationship error in audio_assets must never hide
@@ -235,9 +241,13 @@ class CatalogCacheService {
               .range(offset, offset + pageSize - 1);
           final pageRows = page as List;
           rows.addAll(pageRows);
+          debugPrint('[MITA_ITEMS_FLOW][FETCH] content page; offset=$offset; '
+              'pageCount=${pageRows.length}; total=${rows.length}');
           if (pageRows.length < pageSize) break;
         }
 
+        debugPrint('[MITA_ITEMS_FLOW][FETCH] content query completed; '
+            'publishedRows=${rows.length}');
         final contentIds = rows
             .map((value) => (value as Map)['id'].toString())
             .toList(growable: false);
@@ -619,7 +629,8 @@ class CatalogCacheService {
     try {
       return await request;
     } catch (error, stackTrace) {
-      debugPrint('[MITA_CATALOG] refresh failed for $entityType');
+      debugPrint('[MITA_CATALOG] refresh failed for $entityType; scope=$scopeKey; error=$error');
+      debugPrintStack(stackTrace: stackTrace);
       MitaErrorReporter.report('catalog_refresh_$entityType', stackTrace);
       rethrow;
     } finally {
