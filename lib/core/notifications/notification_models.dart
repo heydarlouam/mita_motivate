@@ -88,6 +88,7 @@ String? notificationConfigValidationError(NotificationConfig config) {
 }
 
 class ScheduledItemRule {
+  /// Device-local ItemEntity.id (content_items.legacy_key), never the UUID.
   final String itemId;
   final String configId;
   final bool enabled;
