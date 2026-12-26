@@ -51,6 +51,23 @@ class MyketPurchaseService {
     }
   }
 
+  /// Reads the server-authoritative entitlement for the current account.
+  /// This is a read-only access check, not a sync or purchase operation.
+  Future<bool> hasVerifiedEntitlement(String subcategoryId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) return false;
+    final row = await _client
+        .from('purchases')
+        .select('id')
+        .eq('user_id', user.id)
+        .eq('subcategory_id', subcategoryId)
+        .eq('store', 'myket')
+        .eq('verification_status', 'verified')
+        .limit(1)
+        .maybeSingle();
+    return row != null;
+  }
+
   /// Starts an authenticated order, launches Myket checkout, and verifies the
   /// resulting token on the server before returning success to the UI.
   Future<MyketPurchaseReceipt> purchaseSubcategory(String subcategoryId) async {
