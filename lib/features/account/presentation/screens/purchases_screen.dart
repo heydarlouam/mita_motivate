@@ -3,7 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 class PurchasesScreen extends StatefulWidget {
-  const PurchasesScreen({super.key});
+  const PurchasesScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<PurchasesScreen> createState() => _PurchasesScreenState();
@@ -46,7 +48,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('خریدهای من')),
+        appBar: widget.embedded ? null : AppBar(title: const Text('خریدهای من')),
         body: RefreshIndicator(
           onRefresh: _refresh,
           child: FutureBuilder<List<Map<String, dynamic>>>(
