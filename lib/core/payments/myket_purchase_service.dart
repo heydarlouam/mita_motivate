@@ -209,6 +209,19 @@ class MyketPurchaseService {
         'message=${billingResult?.mMessage ?? 'null'}; purchasePresent=${purchase != null}');
     if (billingResult == null || !billingResult.isSuccess() || purchase == null) {
       final message = billingResult?.mMessage ?? 'خرید توسط فروشگاه تکمیل نشد.';
+      // Myket reports an explicit user cancellation as response -1005.
+      // Treat it as a normal checkout outcome, not as an application error.
+      final normalizedMessage = message.toLowerCase();
+      if (normalizedMessage.contains('-1005') ||
+          normalizedMessage.contains('user cancel') ||
+          normalizedMessage.contains('user cancelled') ||
+          normalizedMessage.contains('user canceled')) {
+        _log('PURCHASE CANCELLED BY USER', {
+          'response': message,
+          'purchasePresent': purchase != null,
+        });
+        throw const MyketPurchaseCancelled();
+      }
       throw StateError(message);
     }
     debugPrint('[MYKET_FLOW][BILLING] purchase metadata; state=${purchase.mPurchaseState}; '
@@ -435,6 +448,14 @@ class MyketPurchaseService {
     }
     return value;
   }
+}
+
+/// A normal user-driven cancellation of the native Myket checkout.
+class MyketPurchaseCancelled implements Exception {
+  const MyketPurchaseCancelled();
+
+  @override
+  String toString() => 'خرید توسط کاربر لغو شد.';
 }
 
 class MyketPurchaseReceipt {
