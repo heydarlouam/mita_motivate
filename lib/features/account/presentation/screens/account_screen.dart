@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
-import "package:mita_motivate/core/payments/myket_purchase_service.dart";
 import 'package:mita_motivate/core/navigation/slow_material_page_route.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +11,8 @@ import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
+import 'package:mita_motivate/features/account/presentation/screens/orders_screen.dart';
+import 'package:mita_motivate/features/account/presentation/screens/transactions_screen.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
@@ -23,28 +24,6 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  bool _isRestoringPurchases = false;
-
-  Future<void> _restorePurchases() async {
-    if (_isRestoringPurchases) return;
-    setState(() => _isRestoringPurchases = true);
-    try {
-      final restored = await locator<MyketPurchaseService>().restorePurchases();
-      if (!mounted) return;
-      final message = restored.isEmpty
-          ? 'خرید قابل‌بازیابی برای این حساب پیدا نشد.'
-          : '${restored.length} خرید با موفقیت بازیابی شد.';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('بازیابی خریدها انجام نشد: $error')),
-      );
-    } finally {
-      if (mounted) setState(() => _isRestoringPurchases = false);
-    }
-  }
-
   Future<void> _showSecureLogoutSheet() async {
     final didLogout = await showModalBottomSheet<bool>(
       context: context,
@@ -155,18 +134,25 @@ class _AccountScreenState extends State<AccountScreen> {
                     const SizedBox(height: 10),
                     NeumorphicCard(
                       child: ListTile(
-                        leading: _isRestoringPurchases
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.restore_rounded),
-                        title: const Text('بازیابی خریدهای مایکت'),
-                        subtitle: const Text('بررسی خریدهای قبلی متصل به همین حساب'),
+                        leading: const Icon(Icons.receipt_long_rounded),
+                        title: const Text('سفارش‌های من'),
+                        subtitle: const Text('مشاهده وضعیت خریدها و استعلام سفارش‌های ناموفق'),
                         trailing: const Icon(Icons.chevron_left_rounded),
-                        enabled: !_isRestoringPurchases,
-                        onTap: _isRestoringPurchases ? null : _restorePurchases,
+                        onTap: () => Navigator.of(context).push(
+                          SlowMaterialPageRoute(builder: (_) => const OrdersScreen()),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    NeumorphicCard(
+                      child: ListTile(
+                        leading: const Icon(Icons.account_balance_wallet_outlined),
+                        title: const Text('تراکنش‌های من'),
+                        subtitle: const Text('سوابق مالی و وضعیت تراکنش‌های مایکت'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          SlowMaterialPageRoute(builder: (_) => const TransactionsScreen()),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
