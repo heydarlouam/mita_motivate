@@ -16,11 +16,13 @@ import "../widgets/motion_entrance.dart";
 class ItemsScreen extends StatefulWidget {
   final CategoryModel category;
   final SubcategoryModel subcategory;
+  final bool forceRefreshOnOpen;
 
   const ItemsScreen({
     super.key,
     required this.category,
     required this.subcategory,
+    this.forceRefreshOnOpen = false,
   });
 
   @override
@@ -40,6 +42,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
       context.read<MotivationProvider>().loadItems(
         widget.category.id,
         widget.subcategory.id,
+        forceRefresh: widget.forceRefreshOnOpen,
       );
     });
   }
