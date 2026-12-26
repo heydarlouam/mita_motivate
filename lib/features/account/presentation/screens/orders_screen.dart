@@ -17,6 +17,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _ordersFuture;
   bool _isCheckingPurchases = false;
+  String _selectedFilter = 'all';
 
   @override
   void initState() {
@@ -119,6 +120,110 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   bool _canCheck(Map<String, dynamic> order) =>
       order['status'] == 'created' || order['status'] == 'pending';
+
+  List<Map<String, dynamic>> _filterOrders(List<Map<String, dynamic>> orders) {
+    return orders.where((order) {
+      final status = order['status']?.toString() ?? '';
+      switch (_selectedFilter) {
+        case 'successful':
+          return status == 'verified';
+        case 'pending':
+          return status == 'created' || status == 'pending';
+        case 'unsuccessful':
+          return status == 'failed' || status == 'cancelled' || status == 'refunded';
+        default:
+          return true;
+      }
+    }).toList();
+  }
+
+  Widget _summaryCard(
+    BuildContext context, {
+    required String title,
+    required int count,
+    required IconData icon,
+    required Color color,
+    bool prominent = false,
+  }) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: prominent
+              ? color.withValues(alpha: theme.brightness == Brightness.dark ? 0.16 : 0.09)
+              : theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.18)),
+          boxShadow: [
+            BoxShadow(
+              color: theme.shadowColor.withValues(alpha: 0.045),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(icon, color: color, size: 19),
+                ),
+                const Spacer(),
+                Text(
+                  count.toString(),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                    fontFeatures: const [],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChip(BuildContext context, String value, String label, int count) {
+    final selected = _selectedFilter == value;
+    final scheme = Theme.of(context).colorScheme;
+    return FilterChip(
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => setState(() => _selectedFilter = value),
+      label: Text('$label  $count'),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+        color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+      ),
+      backgroundColor: scheme.surface,
+      selectedColor: scheme.primary,
+      side: BorderSide(
+        color: selected ? scheme.primary : scheme.outlineVariant.withValues(alpha: 0.55),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    );
+  }
 
   Future<void> _showOrderDetails(Map<String, dynamic> order) async {
     final status = order['status']?.toString() ?? 'unknown';
@@ -334,22 +439,156 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ]);
               }
               final rows = snapshot.data ?? [];
+              final successfulCount = rows.where((row) => row['status'] == 'verified').length;
+              final pendingCount = rows.where((row) => row['status'] == 'created' || row['status'] == 'pending').length;
+              final unsuccessfulCount = rows.where((row) => row['status'] == 'failed' || row['status'] == 'cancelled' || row['status'] == 'refunded').length;
+              final visibleRows = _filterOrders(rows);
               return ListView(
-                padding: const EdgeInsets.all(16),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(18, 19, 18, 18),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: [
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                          Theme.of(context).colorScheme.surface,
+                        ],
+                      ),
+                      border: Border.all(
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.13),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Icon(Icons.shopping_bag_outlined, color: Theme.of(context).colorScheme.primary),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('خریدهای من', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    'همه سفارش‌ها و وضعیت پرداخت‌هایت را اینجا دنبال کن.',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        Row(
+                          children: [
+                            _summaryCard(
+                              context,
+                              title: 'کل سفارش‌ها',
+                              count: rows.length,
+                              icon: Icons.receipt_long_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                              prominent: true,
+                            ),
+                            const SizedBox(width: 10),
+                            _summaryCard(
+                              context,
+                              title: 'خریدهای موفق',
+                              count: successfulCount,
+                              icon: Icons.verified_rounded,
+                              color: Colors.green,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'سفارش‌های من',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      Text(
+                        '${visibleRows.length} مورد',
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _filterChip(context, 'all', 'همه', rows.length),
+                        const SizedBox(width: 7),
+                        _filterChip(context, 'successful', 'موفق', successfulCount),
+                        const SizedBox(width: 7),
+                        _filterChip(context, 'pending', 'در انتظار', pendingCount),
+                        const SizedBox(width: 7),
+                        _filterChip(context, 'unsuccessful', 'ناموفق', unsuccessfulCount),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   if (rows.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 90),
-                      child: Column(children: [
-                        Icon(Icons.receipt_long_outlined, size: 52),
-                        SizedBox(height: 12),
-                        Text('هنوز سفارشی ثبت نکرده‌ای.'),
-                      ]),
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45)),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(Icons.receipt_long_outlined, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          const SizedBox(height: 12),
+                          Text('هنوز سفارشی ثبت نکرده‌ای.', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 5),
+                          Text(
+                            'وقتی بسته‌ای تهیه کنی، سوابق آن اینجا نمایش داده می‌شود.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
                     )
-                  else ...[
-                    Text('تعداد سفارش‌ها: ${rows.length}', style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 10),
-                    for (final row in rows)
+                  else if (visibleRows.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 34),
+                      child: Column(
+                        children: [
+                          Icon(Icons.filter_alt_off_outlined, size: 40, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                          const SizedBox(height: 10),
+                          Text('سفارشی در این وضعیت وجود ندارد.', style: Theme.of(context).textTheme.bodyMedium),
+                        ],
+                      ),
+                    )
+                  else
+                    for (final row in visibleRows)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: NeumorphicCard(
@@ -391,7 +630,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ),
                         ),
                       ),
-                  ],
                 ],
               );
             },
