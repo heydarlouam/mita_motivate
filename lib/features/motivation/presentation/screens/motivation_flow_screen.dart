@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/payments/myket_purchase_service.dart";
+import "package:mita_motivate/core/orders/orders_cache_service.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
@@ -69,6 +70,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
   SubcategoryModel? _selectedSub;
   bool _loadedSubcategories = false;
   bool _isLoadingStep = true;
+  Set<String> _verifiedSubcategoryIds = <String>{};
 
   String get _categoryDescription {
     final catalogDescription = widget.category.description?.trim();
@@ -120,6 +122,23 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     }
     final loaded = await context.read<MotivationProvider>().loadSubcategories(widget.category.id);
     if (!mounted) return;
+
+    // Read all verified Myket ownership from SQLite once; no per-card requests.
+    try {
+      final authenticated = context.read<AuthProvider>().isAuthenticated;
+      final verifiedIds = authenticated
+          ? await locator<OrdersCacheService>().readVerifiedSubcategoryIds()
+          : <String>{};
+      if (!mounted) return;
+      _verifiedSubcategoryIds = verifiedIds;
+      debugPrint('[MITA_PURCHASE_TRACE][LOCAL_CACHE] verified subcategories loaded; count=${verifiedIds.length}');
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_TRACE][LOCAL_CACHE] read failed; treating cached ownership as empty: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _verifiedSubcategoryIds = <String>{};
+    }
+
+    if (!mounted) return;
     setState(() => _isLoadingStep = false);
     if (!loaded) _showOfflineRequiredMessage();
   }
@@ -132,20 +151,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
 
     final provider = context.read<MotivationProvider>();
     try {
-      // Always resolve the current server catalog before deciding whether checkout is required.
-      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] catalog refresh START');
-      final refreshed = await provider.loadSubcategories(
-        widget.category.id,
-        forceRefresh: true,
-      );
-      debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] catalog refresh RESULT; loaded=$refreshed; count=${provider.subcategories.length}; elapsedMs=${trace.elapsedMilliseconds}');
-      if (!mounted) return;
-      if (!refreshed) {
-        setState(() => _isLoadingStep = false);
-        _showOfflineRequiredMessage();
-        return;
-      }
-
+      // Resolve against the catalog already loaded for this screen. No refresh
+      // is performed when the user taps an individual subcategory.
       SubcategoryModel? activeSubcategory;
       for (final candidate in provider.subcategories) {
         if (candidate.id == tappedSubcategory.id && candidate.isPublished) {
@@ -181,11 +188,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
           return;
         }
 
-        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] entitlement check START; databaseId=$databaseId');
-        final entitlementWatch = Stopwatch()..start();
-        final owned = await locator<MyketPurchaseService>().hasVerifiedEntitlement(databaseId);
-        debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] entitlement check RESULT; owned=$owned; elapsedMs=${entitlementWatch.elapsedMilliseconds}');
-        if (!mounted) return;
+        final owned = _verifiedSubcategoryIds.contains(databaseId);
+        debugPrint('[MITA_PURCHASE_TRACE][LOCAL_CACHE] ownership resolved from SQLite; owned=$owned; databaseId=$databaseId');
 
         if (!owned) {
           debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] PURCHASE CONFIRMATION SHEET OPEN');
@@ -211,6 +215,9 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 receipt.purchaseId!.isEmpty) {
               throw StateError('رسید خرید با زیر‌دسته انتخاب‌شده مطابقت ندارد.');
             }
+            // The service returns only after server verification.
+            _verifiedSubcategoryIds.add(databaseId);
+            setState(() {});
           } on MyketPurchaseCancelled {
             // Cancellation is expected: stay on the subcategory list and,
             // critically, do not call loadItems or expose paid content.
@@ -560,6 +567,9 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 accessLabel: sub.isPaid ? "ویژه" : "رایگان",
                 priceLabel: sub.priceDisplay,
                 isPaid: sub.isPaid,
+                isPurchased: sub.isPaid &&
+                    sub.databaseId != null &&
+                    _verifiedSubcategoryIds.contains(sub.databaseId),
                 onTap: () => _loadItems(sub),
               ),
             ),
@@ -784,6 +794,7 @@ class _SubcategoryTile extends StatelessWidget {
   final String accessLabel;
   final String? priceLabel;
   final bool isPaid;
+  final bool isPurchased;
   final VoidCallback onTap;
 
   const _SubcategoryTile({
@@ -793,6 +804,7 @@ class _SubcategoryTile extends StatelessWidget {
     required this.accessLabel,
     required this.priceLabel,
     required this.isPaid,
+    required this.isPurchased,
     required this.onTap,
   });
 
@@ -848,13 +860,35 @@ class _SubcategoryTile extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                  if (isPaid && isPurchased)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        "خریداری شده",
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: cs.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        Icon(Icons.arrow_outward_rounded, size: 18, color: cs.onSurfaceVariant),
+        if (isPaid)
+          Icon(
+            isPurchased ? Icons.lock_open_rounded : Icons.lock_rounded,
+            size: 19,
+            color: isPurchased ? cs.primary : cs.onSurfaceVariant,
+          )
+        else
+          Icon(Icons.arrow_outward_rounded, size: 18, color: cs.onSurfaceVariant),
       ],
     );
 
