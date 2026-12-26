@@ -83,8 +83,6 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                const NotificationClockCard(),
-                const SizedBox(height: 16),
                   Icon(
                     Icons.logout_rounded,
                     size: 32,
@@ -195,6 +193,8 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
               children: [
+                const NotificationClockCard(),
+                const SizedBox(height: 16),
                 if (auth.isAuthenticated)
                   _HomeProfileCard(
                     displayName: auth.displayName,
