@@ -16,7 +16,7 @@ class NotificationClockCard extends StatefulWidget {
   State<NotificationClockCard> createState() => _NotificationClockCardState();
 }
 
-class _NotificationClockCardState extends State<NotificationClockCard> {
+class _NotificationClockCardState extends State<NotificationClockCard> with SingleTickerProviderStateMixin {
   Color _markerColor(int index) {
     // Golden-angle hue spacing keeps reminder markers visually distinct.
     final hue = (index * 137.508) % 360;
@@ -25,11 +25,47 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
 
   late DateTime _now;
   Timer? _clockTimer;
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseScale;
 
   @override
   void initState() {
     super.initState();
     _now = DateTime.now();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+    _pulseScale = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 1.035).chain(
+          CurveTween(curve: Curves.easeOut),
+        ),
+        weight: 12,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.035, end: 1.0).chain(
+          CurveTween(curve: Curves.easeIn),
+        ),
+        weight: 13,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 1.022).chain(
+          CurveTween(curve: Curves.easeOut),
+        ),
+        weight: 9,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.022, end: 1.0).chain(
+          CurveTween(curve: Curves.easeIn),
+        ),
+        weight: 13,
+      ),
+      TweenSequenceItem(
+        tween: ConstantTween(1.0),
+        weight: 53,
+      ),
+    ]).animate(_pulseController);
     _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
       setState(() => _now = DateTime.now());
@@ -39,6 +75,7 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -87,9 +124,11 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _showNotificationsSheet,
-          child: Center(
-            child: SizedBox(
-              width: diameter,
+          child: ScaleTransition(
+            scale: _pulseScale,
+            child: Center(
+              child: SizedBox(
+                width: diameter,
               height: diameter,
               child: Stack(
                 alignment: Alignment.center,
@@ -112,6 +151,7 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
                       color: _markerColor(index),
                     ),
                 ],
+                ),
               ),
             ),
           ),
