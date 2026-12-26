@@ -7,7 +7,7 @@ This branch contains an isolated Myket integration. The current Android applicat
 1. The signed-in Flutter client calls `myket-create-order` with only a subcategory UUID.
 2. The Edge Function authenticates the JWT, loads the published paid subcategory, reads its SKU from `public.subcategories.sku`, and creates an order with a backend-generated unique developer payload.
 3. Flutter launches the native Myket checkout using the order SKU and developer payload.
-4. Flutter checks the returned package name, SKU, purchase state, token, and developer payload.
+4. Flutter checks the returned package name, SKU, purchase state, token, and developer payload. Before checkout, the app also checks the signed-in user's existing verified purchase for that subcategory to avoid asking them to buy it twice.
 5. The client calls `myket-verify-purchase`. The Edge Function verifies that the order belongs to the authenticated user and still maps to the same published paid subcategory, then asks the Myket partner verification API to verify the purchase token.
 6. Only after a successful provider response does the function call the existing `finalize_myket_purchase` RPC. That database function atomically creates the purchase and financial transaction and marks the order verified.
 7. Content access continues to be enforced by RLS and `private.can_access_content`; a client-side success screen never grants access by itself.
@@ -51,7 +51,7 @@ supabase functions deploy myket-create-order --project-ref uayydykiiwydqecussvf
 supabase functions deploy myket-verify-purchase --project-ref uayydykiiwydqecussvf
 ```
 
-Both functions require a valid Supabase JWT (`verify_jwt=true`). They use the server-side service role only inside the Edge Function; never expose it to Flutter.
+Both functions require a valid Supabase JWT (`verify_jwt=true`). They also verify the active installation ID and the SHA-256 hash of the device token already used by the app's account/device guard. They use the server-side service role only inside the Edge Function; never expose it to Flutter.
 
 ## Catalog setup before a real purchase test
 
