@@ -56,6 +56,20 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<void> _showFootprintSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * .9,
+        child: const FootprintScreen(),
+      ),
+    );
+  }
+
   Future<void> _showExitConfirmation() async {
     if (_isExitSheetOpen || !mounted) return;
     _isExitSheetOpen = true;
@@ -205,20 +219,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
                     ),
-                    onFootprintTap: () => Navigator.push(
-                      context,
-                      SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
-                    ),
                   )
                 else
                   _GuestWelcomeCard(
                     onFavoritesTap: () => Navigator.push(
                       context,
                       SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                    ),
-                    onFootprintTap: () => Navigator.push(
-                      context,
-                      SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -286,6 +292,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const EngagementReportScreen(
                 embedded: true,
                 homePreview: true,
+                onHomeSectionTap: _showFootprintSheet,
               ),
               const SizedBox(height: 12),
               ],
@@ -310,11 +317,9 @@ class _HomeScreenState extends State<HomeScreen> {
 class _GuestWelcomeCard extends StatelessWidget {
   const _GuestWelcomeCard({
     required this.onFavoritesTap,
-    required this.onFootprintTap,
   });
 
   final VoidCallback onFavoritesTap;
-  final VoidCallback onFootprintTap;
 
   @override
   Widget build(BuildContext context) {
@@ -360,14 +365,6 @@ class _GuestWelcomeCard extends StatelessWidget {
                 icon: Icons.favorite_border_rounded,
                 label: "علاقه‌مندی‌ها",
                 onTap: onFavoritesTap,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _HomeQuickAction(
-                icon: Icons.route_rounded,
-                label: "رد پای تو در میتا",
-                onTap: onFootprintTap,
               ),
             ),
           ],
@@ -438,14 +435,12 @@ class _HomeProfileCard extends StatelessWidget {
     required this.email,
     required this.onTap,
     required this.onFavoritesTap,
-    required this.onFootprintTap,
   });
 
   final String displayName;
   final String email;
   final VoidCallback onTap;
   final VoidCallback onFavoritesTap;
-  final VoidCallback onFootprintTap;
 
   @override
   Widget build(BuildContext context) {
@@ -493,12 +488,6 @@ class _HomeProfileCard extends StatelessWidget {
               icon: Icons.favorite_border_rounded,
               label: "علاقه‌مندی‌ها",
               onTap: onFavoritesTap,
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: _HomeQuickAction(
-              icon: Icons.route_rounded,
-              label: "رد پای تو در میتا",
-              onTap: onFootprintTap,
             )),
           ],
         ),
