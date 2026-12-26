@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:myket_iap/myket_iap.dart';
 import 'package:myket_iap/util/iab_result.dart';
@@ -16,6 +18,48 @@ class MyketPurchaseService {
   final SupabaseClient _client;
   Future<void>? _initialization;
 
+  void _log(String event, [Object? details]) {
+    final suffix = details == null ? '' : ' | ${_safeLogValue(details)}';
+    debugPrint('[MYKET_TRACE][$event]$suffix');
+  }
+
+  Object? _safeLogValue(Object? value, [String? key]) {
+    final normalizedKey = (key ?? '').toLowerCase();
+    if (normalizedKey.contains('token') ||
+        normalizedKey.contains('payload') ||
+        normalizedKey.contains('originaljson') ||
+        normalizedKey.contains('authorization') ||
+        normalizedKey.contains('rsa') ||
+        normalizedKey.contains('secret')) {
+      return value == null ? null : '<redacted>';
+    }
+    if (value is Map) {
+      return <String, Object?>{
+        for (final entry in value.entries)
+          entry.key.toString(): _safeLogValue(entry.value, entry.key.toString()),
+      };
+    }
+    if (value is Iterable) {
+      return value.map((item) => _safeLogValue(item)).toList();
+    }
+    if (value is String && value.length > 1200) {
+      return '${value.substring(0, 1200)}…<truncated>';
+    }
+    return value;
+  }
+
+  void _logRequest(String name, Object? body) {
+    _log('$name REQUEST', body);
+  }
+
+  void _logResponse(String name, Object? body, {int? statusCode}) {
+    _log('$name RESPONSE', {
+      if (statusCode != null) 'statusCode': statusCode,
+      'body': body,
+    });
+  }
+
+
   static const _rsaPublicKey = String.fromEnvironment(
     'MYKET_RSA_PUBLIC_KEY',
     defaultValue: '',
@@ -30,9 +74,13 @@ class MyketPurchaseService {
   }
 
   Future<void> _initialize() async {
-    debugPrint('[MYKET_FLOW][INIT] starting; isWeb=$kIsWeb; '
-        'platform=$defaultTargetPlatform; rsaKeyConfigured=${_rsaPublicKey.trim().isNotEmpty}; '
-        'package=$_expectedPackageName');
+    _log('MYKET SDK INIT REQUEST', {
+      'isWeb': kIsWeb,
+      'platform': defaultTargetPlatform.name,
+      'rsaKeyConfigured': _rsaPublicKey.trim().isNotEmpty,
+      'packageName': _expectedPackageName,
+      'rsaKey': '<redacted>',
+    });
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       throw UnsupportedError('خرید مایکت فقط روی اندروید پشتیبانی می‌شود.');
     }
@@ -46,8 +94,10 @@ class MyketPurchaseService {
       rsaKey: _rsaPublicKey,
       enableDebugLogging: kDebugMode,
     );
-    debugPrint('[MYKET_FLOW][INIT] result; success=${result?.isSuccess() == true}; '
-        'message=${result?.mMessage ?? 'null'}');
+    _log('MYKET SDK INIT RESPONSE', {
+      'success': result?.isSuccess() == true,
+      'message': result?.mMessage ?? 'null',
+    });
     if (result == null || !result.isSuccess()) {
       _initialization = null;
       throw StateError(
@@ -59,10 +109,15 @@ class MyketPurchaseService {
   /// Reads the server-authoritative entitlement for the current account.
   /// This is a read-only access check, not a sync or purchase operation.
   Future<bool> hasVerifiedEntitlement(String databaseSubcategoryId) async {
-    debugPrint('[MYKET_FLOW][ENTITLEMENT] query started; '
-        'subcategoryId=$databaseSubcategoryId; authenticated=${_client.auth.currentUser != null}');
+    _log('ENTITLEMENT QUERY REQUEST', {
+      'table': 'purchases', 'select': 'id',
+      'subcategoryId': databaseSubcategoryId,
+      'authenticated': _client.auth.currentUser != null,
+      'filters': {'store': 'myket', 'verification_status': 'verified'},
+    });
     final user = _client.auth.currentUser;
     if (user == null) return false;
+    final stopwatch = Stopwatch()..start();
     final row = await _client
         .from('purchases')
         .select('id')
@@ -72,7 +127,9 @@ class MyketPurchaseService {
         .eq('verification_status', 'verified')
         .limit(1)
         .maybeSingle();
-    debugPrint('[MYKET_FLOW][ENTITLEMENT] query completed; found=${row != null}');
+    _log('ENTITLEMENT QUERY RESPONSE', {
+      'found': row != null, 'row': row, 'elapsedMs': stopwatch.elapsedMilliseconds,
+    });
     return row != null;
   }
 
@@ -87,10 +144,16 @@ class MyketPurchaseService {
     await _ensureInitialized();
     debugPrint('[MYKET_FLOW][PURCHASE] Myket SDK initialized');
 
+    final createOrderRequest = {'subcategoryId': databaseSubcategoryId};
+    _logRequest('myket-create-order', createOrderRequest);
+    final createOrderWatch = Stopwatch()..start();
     final orderResponse = await _client.functions.invoke(
       'myket-create-order',
-      body: {'subcategoryId': databaseSubcategoryId},
+      body: createOrderRequest,
     );
+    _logResponse('myket-create-order', orderResponse.data,
+        statusCode: orderResponse.status);
+    _log('myket-create-order TIMING', {'elapsedMs': createOrderWatch.elapsedMilliseconds});
     final order = _asMap(orderResponse.data);
     final orderId = _requiredString(order, 'orderId');
     final sku = _requiredString(order, 'sku');
@@ -98,10 +161,29 @@ class MyketPurchaseService {
     debugPrint('[MYKET_FLOW][ORDER] created; orderId=$orderId; sku=$sku; '
         'payloadPresent=${developerPayload.isNotEmpty}');
 
+    _logRequest('MYKET launchPurchaseFlow', {
+      'sku': sku, 'payload': developerPayload,
+    });
+    final billingWatch = Stopwatch()..start();
     final purchaseResponse = await MyketIAP.launchPurchaseFlow(
       sku: sku,
       payload: developerPayload,
     );
+    final billingResultForLog = purchaseResponse[MyketIAP.RESULT] as IabResult?;
+    final purchaseForLog = purchaseResponse[MyketIAP.PURCHASE] as Purchase?;
+    _logResponse('MYKET launchPurchaseFlow', {
+      'success': billingResultForLog?.isSuccess() == true,
+      'message': billingResultForLog?.mMessage,
+      'purchasePresent': purchaseForLog != null,
+      'purchaseState': purchaseForLog?.mPurchaseState,
+      'sku': purchaseForLog?.mSku,
+      'packageName': purchaseForLog?.mPackageName,
+      'storeOrderId': purchaseForLog?.mOrderId,
+      'developerPayload': purchaseForLog?.mDeveloperPayload,
+      'purchaseToken': purchaseForLog?.mToken,
+      'originalJson': purchaseForLog?.mOriginalJson,
+    });
+    _log('MYKET launchPurchaseFlow TIMING', {'elapsedMs': billingWatch.elapsedMilliseconds});
     debugPrint('[MYKET_FLOW][BILLING] purchase flow response received; '
         'resultPresent=${purchaseResponse[MyketIAP.RESULT] != null}; '
         'purchasePresent=${purchaseResponse[MyketIAP.PURCHASE] != null}');
@@ -131,9 +213,7 @@ class MyketPurchaseService {
       throw StateError('اطلاعات خرید با سفارش ایجادشده مطابقت ندارد.');
     }
 
-    final verificationResponse = await _client.functions.invoke(
-      'myket-verify-purchase',
-      body: {
+    final verificationRequest = {
         'orderId': orderId,
         'sku': purchase.mSku,
         'packageName': purchase.mPackageName,
@@ -142,9 +222,16 @@ class MyketPurchaseService {
         'storeOrderId': purchase.mOrderId,
         'developerPayload': purchase.mDeveloperPayload,
         'originalJson': purchase.mOriginalJson,
-      },
+      };
+    _logRequest('myket-verify-purchase', verificationRequest);
+    final verifyWatch = Stopwatch()..start();
+    final verificationResponse = await _client.functions.invoke(
+      'myket-verify-purchase',
+      body: verificationRequest,
     );
-    debugPrint('[MYKET_FLOW][VERIFY] server response received; statusCode=${verificationResponse.status}');
+    _logResponse('myket-verify-purchase', verificationResponse.data,
+        statusCode: verificationResponse.status);
+    _log('myket-verify-purchase TIMING', {'elapsedMs': verifyWatch.elapsedMilliseconds});
     final verification = _asMap(verificationResponse.data);
     debugPrint('[MYKET_FLOW][VERIFY] result; verified=${verification['verified']}; '
         'status=${verification['status']}; purchaseIdPresent=${verification['purchaseId'] != null}; '
@@ -195,12 +282,26 @@ class MyketPurchaseService {
     }
     await _ensureInitialized();
 
+    _logRequest('MYKET queryInventory restore', {'querySkuDetails': false});
+    final inventoryWatch = Stopwatch()..start();
     final inventoryResponse = await MyketIAP.queryInventory(
       querySkuDetails: false,
     );
     final IabResult? result = inventoryResponse[MyketIAP.RESULT] as IabResult?;
     final Inventory? inventory =
         inventoryResponse[MyketIAP.INVENTORY] as Inventory?;
+    _logResponse('MYKET queryInventory restore', {
+      'success': result?.isSuccess() == true,
+      'message': result?.mMessage,
+      'purchaseCount': inventory?.mPurchaseMap.length ?? 0,
+      'purchases': inventory?.mPurchaseMap.values.map((p) => {
+        'sku': p.mSku, 'packageName': p.mPackageName,
+        'purchaseState': p.mPurchaseState, 'storeOrderId': p.mOrderId,
+        'developerPayload': p.mDeveloperPayload, 'purchaseToken': p.mToken,
+        'originalJson': p.mOriginalJson,
+      }).toList(),
+    });
+    _log('MYKET queryInventory restore TIMING', {'elapsedMs': inventoryWatch.elapsedMilliseconds});
     if (result == null || !result.isSuccess() || inventory == null) {
       throw StateError('دریافت فهرست خریدهای مایکت انجام نشد.');
     }
@@ -215,9 +316,7 @@ class MyketPurchaseService {
       }
 
       try {
-        final response = await _client.functions.invoke(
-          'myket-verify-purchase',
-          body: {
+        final restoreVerifyRequest = {
             'sku': purchase.mSku,
             'packageName': purchase.mPackageName,
             'purchaseState': purchase.mPurchaseState,
@@ -225,9 +324,24 @@ class MyketPurchaseService {
             'storeOrderId': purchase.mOrderId,
             'developerPayload': purchase.mDeveloperPayload,
             'originalJson': purchase.mOriginalJson,
-          },
+          };
+        _logRequest('myket-verify-purchase RESTORE', restoreVerifyRequest);
+        final restoreVerifyWatch = Stopwatch()..start();
+        final response = await _client.functions.invoke(
+          'myket-verify-purchase',
+          body: restoreVerifyRequest,
         );
+        _logResponse('myket-verify-purchase RESTORE', response.data,
+            statusCode: response.status);
+        _log('myket-verify-purchase RESTORE TIMING', {
+          'elapsedMs': restoreVerifyWatch.elapsedMilliseconds,
+        });
         final data = _asMap(response.data);
+        _log('RESTORE VERIFY DECISION', {
+          'verified': data['verified'], 'status': data['status'],
+          'orderId': data['orderId'], 'purchaseId': data['purchaseId'],
+          'subcategoryId': data['subcategoryId'], 'sku': purchase.mSku,
+        });
         if (data['verified'] == true && data['status'] == 'verified') {
           restored.add(MyketPurchaseReceipt(
             orderId: data['orderId']?.toString() ?? '',
@@ -248,12 +362,29 @@ class MyketPurchaseService {
 
   Future<Map<String, dynamic>> queryProductDetails(List<String> skus) async {
     await _ensureInitialized();
+    _logRequest('MYKET queryInventory productDetails', {
+      'querySkuDetails': true, 'skus': skus,
+    });
+    final detailsWatch = Stopwatch()..start();
     final response = await MyketIAP.queryInventory(
       querySkuDetails: true,
       skus: skus,
     );
     final IabResult? result = response[MyketIAP.RESULT] as IabResult?;
     final Inventory? inventory = response[MyketIAP.INVENTORY] as Inventory?;
+    _logResponse('MYKET queryInventory productDetails', {
+      'success': result?.isSuccess() == true,
+      'message': result?.mMessage,
+      'requestedSkus': skus,
+      'returnedSkus': inventory?.mSkuMap.keys.toList() ?? [],
+      'products': inventory?.mSkuMap.map((key, value) => MapEntry(key, {
+        'title': value.mTitle, 'price': value.mPrice,
+        'description': value.mDescription, 'type': value.mType,
+      })),
+    });
+    _log('MYKET queryInventory productDetails TIMING', {
+      'elapsedMs': detailsWatch.elapsedMilliseconds,
+    });
     if (result == null || !result.isSuccess() || inventory == null) {
       throw StateError('دریافت قیمت محصولات از مایکت انجام نشد.');
     }
