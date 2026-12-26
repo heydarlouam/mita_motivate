@@ -135,7 +135,7 @@ class _AccountScreenState extends State<AccountScreen> {
                       child: ListTile(
                         leading: const Icon(Icons.shopping_bag_outlined),
                         title: const Text('خریدهای من'),
-                        subtitle: const Text('سفارش‌ها، خریدهای موفق و تراکنش‌های مالی'),
+                        subtitle: const Text('سفارش‌ها و سوابق پرداخت'),
                         trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: () => Navigator.of(context).push(
                           SlowMaterialPageRoute(builder: (_) => const AccountPurchasesScreen()),
