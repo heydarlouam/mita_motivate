@@ -219,6 +219,8 @@ class MotivationProvider extends ChangeNotifier {
       final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v3:$categoryId');
       final shouldRefresh = !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] refresh decision; '
+          'hasSnapshot=$hasSnapshot; shouldRefresh=$shouldRefresh; scope=$scopeKey');
       if (shouldRefresh) {
         try {
           final refreshed =
@@ -257,6 +259,9 @@ class MotivationProvider extends ChangeNotifier {
     String subcategoryId, {
     bool forceRefresh = false,
   }) async {
+    debugPrint('[MITA_ITEMS_FLOW][PROVIDER] loadItems started; '
+        'categorySlug=$categoryId; subcategorySlug=$subcategoryId; '
+        'forceRefresh=$forceRefresh');
     final requestId = ++_itemsRequestId;
     items = [];
     isLoading = true;
@@ -268,6 +273,7 @@ class MotivationProvider extends ChangeNotifier {
           await _catalogCache.getCachedItems(categoryId, subcategoryId);
       if (requestId != _itemsRequestId) return false;
       items = cached;
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] local cache loaded; count=${cached.length}');
       for (final item in cached) {
         _cacheItem(item);
       }
@@ -284,6 +290,7 @@ class MotivationProvider extends ChangeNotifier {
               await _catalogCache.refreshItems(categoryId, subcategoryId);
           if (requestId != _itemsRequestId) return false;
           items = refreshed;
+          debugPrint('[MITA_ITEMS_FLOW][PROVIDER] remote refresh completed; count=${refreshed.length}');
           for (final item in items) {
             _cacheItem(item);
           }
@@ -313,6 +320,8 @@ class MotivationProvider extends ChangeNotifier {
       }
     }
     final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
+    debugPrint('[MITA_ITEMS_FLOW][PROVIDER] loadItems finished; '
+        'count=${items.length}; error=$error; requestCurrent=${requestId == _itemsRequestId}');
     return requestId == _itemsRequestId && error == null &&
         (items.isNotEmpty || await _catalogCache.hasSnapshot(scopeKey));
   }
