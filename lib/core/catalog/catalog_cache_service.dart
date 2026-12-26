@@ -354,7 +354,7 @@ class CatalogCacheService {
     }
   }
 
-  /// Hydrates favorite item details by stable legacy keys after login.
+  /// Hydrates favorite item details by stable legacy keys during explicit Sync Now.
   Future<List<ItemEntity>> fetchItemsByLegacyKeys(List<String> legacyKeys) async {
     if (legacyKeys.isEmpty) return const <ItemEntity>[];
     final requested = legacyKeys.toSet();
