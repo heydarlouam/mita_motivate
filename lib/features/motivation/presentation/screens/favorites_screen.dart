@@ -87,23 +87,14 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         child: ItemCard(
                       title: it.title,
                       subtitle: it.description?.trim().isNotEmpty == true ? it.description!.trim() : '',
-                      trailing: Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.10),
-                          shape: BoxShape.circle,
+                      trailing: IconButton(
+                        tooltip: 'حذف از علاقه‌مندی‌ها',
+                        onPressed: () => context.read<FavoritesProvider>().remove(it.id),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.red.withValues(alpha: 0.10),
+                          foregroundColor: Colors.redAccent,
                         ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          fav.isFavorite(it.id)
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          color: fav.isFavorite(it.id)
-                              ? Colors.redAccent
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
-                          size: 21,
-                        ),
+                        icon: const Icon(Icons.favorite_rounded, size: 21),
                       ),
                       onTap: () async {
                         await ItemDetailSheet.show(
