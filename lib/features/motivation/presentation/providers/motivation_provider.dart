@@ -132,18 +132,20 @@ class MotivationProvider extends ChangeNotifier {
   Future<List<ItemEntity>> _onlyAccessibleItems(
     List<ItemEntity> candidates,
   ) async {
-    final Map<String, Future<bool>> checks = {};
-    final accessible = <ItemEntity>[];
+    final groups = <String, List<ItemEntity>>{};
     for (final item in candidates) {
       final key = '${item.categoryId}::${item.subcategoryId}';
-      checks.putIfAbsent(
-        key,
-        () => _canAccessSubcategory(item.categoryId, item.subcategoryId),
-      );
+      groups.putIfAbsent(key, () => <ItemEntity>[]).add(item);
     }
-    for (final item in candidates) {
-      final key = '${item.categoryId}::${item.subcategoryId}';
-      if (await checks[key]!) accessible.add(item);
+
+    final accessible = <ItemEntity>[];
+    // These checks intentionally run sequentially because loadSubcategories
+    // updates shared provider state and uses a latest-request-wins token.
+    for (final group in groups.values) {
+      final first = group.first;
+      if (await _canAccessSubcategory(first.categoryId, first.subcategoryId)) {
+        accessible.addAll(group);
+      }
     }
     return accessible;
   }
