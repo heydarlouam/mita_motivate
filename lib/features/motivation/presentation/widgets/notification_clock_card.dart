@@ -89,25 +89,30 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'TIME REMINDERS',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  letterSpacing: 1.3,
-                  fontWeight: FontWeight.w800,
-                  color: colors.primary,
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  isPersian ? 'یادآوری‌ها' : 'TIME REMINDERS',
+                  textAlign: TextAlign.right,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    letterSpacing: isPersian ? 0 : 1.3,
+                    fontWeight: FontWeight.w800,
+                    color: colors.primary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                isPersian ? 'یادآوری زمان' : 'Time reminders',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w900,
+                const SizedBox(height: 4),
+                Text(
+                  isPersian ? 'یادآوری زمان' : 'Time reminders',
+                  textAlign: TextAlign.right,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         GestureDetector(
