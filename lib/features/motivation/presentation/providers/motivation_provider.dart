@@ -314,7 +314,7 @@ class MotivationProvider extends ChangeNotifier {
     }
     return requestId == _subcategoriesRequestId && error == null &&
         (subcategories.isNotEmpty ||
-            await _catalogCache.hasSnapshot('subcategories:v3:$categoryId'));
+            await _catalogCache.hasSnapshot('subcategories:v4:$categoryId'));
   }
 
   Future<bool> loadItems(
