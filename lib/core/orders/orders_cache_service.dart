@@ -26,6 +26,22 @@ class OrdersCacheService {
     return orders;
   }
 
+  /// Returns subcategory UUIDs backed by a server-verified Myket receipt
+  /// already stored in this account's local cache.
+  Future<Set<String>> readVerifiedSubcategoryIds() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return <String>{};
+    final receipts = await _database.readCachedPurchaseReceipts(userId);
+    return receipts
+        .where((receipt) =>
+            receipt['user_id']?.toString() == userId &&
+            receipt['store']?.toString() == 'myket' &&
+            receipt['verification_status']?.toString() == 'verified')
+        .map((receipt) => receipt['subcategory_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+  }
+
   /// Fetch server data and merge it into this account's SQLite namespace.
   Future<List<Map<String, dynamic>>> refreshAndMerge() async {
     final user = _client.auth.currentUser;
