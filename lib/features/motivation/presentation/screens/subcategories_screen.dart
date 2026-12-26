@@ -89,6 +89,9 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     BuildContext context,
     SubcategoryModel box,
   ) async {
+    debugPrint('[MITA_PURCHASE_FLOW][UI] tapped; categorySlug=${widget.category.id}; '
+        'subcategorySlug=${box.id}; databaseId=${box.databaseId}; '
+        'isPaid=${box.isPaid}; published=${box.isPublished}; sku=${box.sku}');
     void openItems({bool forceRefresh = false}) {
       Navigator.push(context, MaterialPageRoute(
         builder: (_) => ItemsScreen(
@@ -100,11 +103,14 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     }
 
     if (!box.isPaid) {
+      debugPrint('[MITA_PURCHASE_FLOW][UI] free subcategory -> open items');
       openItems();
       return;
     }
 
-    if (!context.read<AuthProvider>().isAuthenticated) {
+    final authenticated = context.read<AuthProvider>().isAuthenticated;
+    debugPrint('[MITA_PURCHASE_FLOW][UI] authentication check; authenticated=$authenticated');
+    if (!authenticated) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("برای خرید این بخش ابتدا وارد حساب کاربری شوید.")),
       );
@@ -112,6 +118,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     }
 
     final databaseSubcategoryId = box.databaseId;
+    debugPrint('[MITA_PURCHASE_FLOW][UI] database id resolved; present=${databaseSubcategoryId?.isNotEmpty == true}');
     if (databaseSubcategoryId == null || databaseSubcategoryId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("شناسه پایگاه‌داده این بخش دریافت نشده است. فهرست را تازه‌سازی کنید.")),
@@ -120,8 +127,10 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     }
 
     try {
+      debugPrint('[MITA_PURCHASE_FLOW][UI] checking verified entitlement');
       final alreadyOwned = await locator<MyketPurchaseService>()
           .hasVerifiedEntitlement(databaseSubcategoryId);
+      debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement result; alreadyOwned=$alreadyOwned');
       if (!mounted) return;
       if (alreadyOwned) {
         openItems(forceRefresh: true);
@@ -156,7 +165,9 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
         ],
       ),
     );
+    debugPrint('[MITA_PURCHASE_FLOW][UI] confirmation dialog result; confirmed=$confirmed');
     if (confirmed != true || !mounted) return;
+    debugPrint('[MITA_PURCHASE_FLOW][UI] user confirmed checkout; starting purchase service');
 
     showDialog<void>(
       context: context,
@@ -170,6 +181,9 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     try {
       final receipt = await locator<MyketPurchaseService>()
           .purchaseSubcategory(databaseSubcategoryId);
+      debugPrint('[MITA_PURCHASE_FLOW][UI] purchase service returned; '
+          'subcategoryMatches=${receipt.subcategoryId == databaseSubcategoryId}; '
+          'restored=${receipt.restored}; sku=${receipt.sku}');
       if (!mounted) return;
       if (receipt.subcategoryId != databaseSubcategoryId) {
         throw StateError("خرید تأیید شد اما بخش خریداری‌شده با درخواست مطابقت ندارد.");
@@ -178,8 +192,11 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی دائمی فعال شد.")),
       );
+      debugPrint('[MITA_PURCHASE_FLOW][UI] opening items after verified purchase');
       openItems(forceRefresh: true);
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_FLOW][UI] purchase flow failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
       ScaffoldMessenger.of(context).showSnackBar(
