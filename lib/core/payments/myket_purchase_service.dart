@@ -330,39 +330,57 @@ class MyketPurchaseService {
       'success': result?.isSuccess() == true,
       'message': result?.mMessage,
       'purchaseCount': inventory?.mPurchaseMap.length ?? 0,
-      'purchases': inventory?.mPurchaseMap.values.map((p) => {
-        'sku': p.mSku, 'packageName': p.mPackageName,
-        'purchaseState': p.mPurchaseState, 'storeOrderId': p.mOrderId,
-        'developerPayload': p.mDeveloperPayload, 'purchaseToken': p.mToken,
-        'originalJson': p.mOriginalJson,
+      'purchases': inventory?.mPurchaseMap.values.map((purchase) => {
+        'sku': purchase.mSku,
+        'packageName': purchase.mPackageName,
+        'purchaseState': purchase.mPurchaseState,
+        'storeOrderId': purchase.mOrderId,
+        'developerPayload': purchase.mDeveloperPayload,
+        'purchaseToken': purchase.mToken,
+        'originalJson': purchase.mOriginalJson,
       }).toList(),
     });
-    _log('MYKET queryInventory restore TIMING', {'elapsedMs': inventoryWatch.elapsedMilliseconds});
+    _log('MYKET queryInventory restore TIMING', {
+      'elapsedMs': inventoryWatch.elapsedMilliseconds,
+    });
     if (result == null || !result.isSuccess() || inventory == null) {
       throw StateError('دریافت فهرست خریدهای مایکت انجام نشد.');
     }
 
     final restored = <MyketPurchaseReceipt>[];
+    final seenTokens = <String>{};
+    var eligiblePurchaseCount = 0;
+
     for (final purchase in inventory.mPurchaseMap.values) {
+      final token = purchase.mToken.trim();
+      final developerPayload = purchase.mDeveloperPayload?.trim() ?? '';
+
+      // Ignore unrelated, pending, or incomplete inventory entries. Never
+      // attempt to grant access based only on a local purchase record.
       if (purchase.mPurchaseState != 0 ||
           purchase.mPackageName != _expectedPackageName ||
-          purchase.mToken.trim().isEmpty ||
-          purchase.mDeveloperPayload?.trim().isNotEmpty != true) {
+          token.isEmpty ||
+          developerPayload.isEmpty ||
+          !seenTokens.add(token)) {
         continue;
       }
+      eligiblePurchaseCount++;
 
+      final restoreVerifyRequest = {
+        'sku': purchase.mSku,
+        'packageName': purchase.mPackageName,
+        'purchaseState': purchase.mPurchaseState,
+        'purchaseToken': token,
+        'storeOrderId': purchase.mOrderId,
+        'developerPayload': developerPayload,
+        'originalJson': purchase.mOriginalJson,
+      };
+      _logRequest('myket-verify-purchase RESTORE', restoreVerifyRequest);
+
+      final restoreVerifyWatch = Stopwatch()..start();
       try {
-        final restoreVerifyRequest = {
-            'sku': purchase.mSku,
-            'packageName': purchase.mPackageName,
-            'purchaseState': purchase.mPurchaseState,
-            'purchaseToken': purchase.mToken,
-            'storeOrderId': purchase.mOrderId,
-            'developerPayload': purchase.mDeveloperPayload,
-            'originalJson': purchase.mOriginalJson,
-          };
-        _logRequest('myket-verify-purchase RESTORE', restoreVerifyRequest);
-        final restoreVerifyWatch = Stopwatch()..start();
+        // The server resolves the original order using the signed-in user's
+        // ID and the purchase's developerPayload; no new order is created.
         final response = await _client.functions.invoke(
           'myket-verify-purchase',
           body: restoreVerifyRequest,
@@ -372,27 +390,67 @@ class MyketPurchaseService {
         _log('myket-verify-purchase RESTORE TIMING', {
           'elapsedMs': restoreVerifyWatch.elapsedMilliseconds,
         });
+
         final data = _asMap(response.data);
+        final orderId = data['orderId'] is String
+            ? (data['orderId'] as String).trim()
+            : '';
+        final purchaseId = data['purchaseId'] is String
+            ? (data['purchaseId'] as String).trim()
+            : '';
+        final subcategoryId = data['subcategoryId'] is String
+            ? (data['subcategoryId'] as String).trim()
+            : '';
+
+        final isVerified = data['verified'] == true &&
+            data['status'] == 'verified' &&
+            orderId.isNotEmpty &&
+            purchaseId.isNotEmpty &&
+            subcategoryId.isNotEmpty;
+
         _log('RESTORE VERIFY DECISION', {
-          'verified': data['verified'], 'status': data['status'],
-          'orderId': data['orderId'], 'purchaseId': data['purchaseId'],
-          'subcategoryId': data['subcategoryId'], 'sku': purchase.mSku,
+          'verified': isVerified,
+          'orderIdPresent': orderId.isNotEmpty,
+          'purchaseIdPresent': purchaseId.isNotEmpty,
+          'subcategoryIdPresent': subcategoryId.isNotEmpty,
+          'sku': purchase.mSku,
         });
-        if (data['verified'] == true && data['status'] == 'verified') {
+
+        if (isVerified) {
           restored.add(MyketPurchaseReceipt(
-            orderId: data['orderId']?.toString() ?? '',
-            purchaseId: data['purchaseId']?.toString(),
-            subcategoryId: data['subcategoryId']?.toString() ?? '',
+            orderId: orderId,
+            purchaseId: purchaseId,
+            subcategoryId: subcategoryId,
             sku: purchase.mSku,
             restored: true,
           ));
         }
       } on FunctionException catch (error) {
-        // A purchase without a matching order for this signed-in account is
-        // intentionally not claimed. Continue restoring other valid records.
-        debugPrint('[MYKET_RESTORE] skipped purchase: ${error.details}');
+        // A 404 means this Myket inventory item has no matching order for
+        // this signed-in account. Other failures (500/configuration,
+        // provider errors, device validation, etc.) must be visible.
+        final details = error.details;
+        final errorCode = details is Map ? details['error']?.toString() : null;
+        if (error.status == 404 && errorCode == 'order_not_found') {
+          _log('RESTORE PURCHASE SKIPPED', {
+            'reason': 'no_matching_order_for_current_user',
+            'sku': purchase.mSku,
+          });
+          continue;
+        }
+        _log('RESTORE VERIFICATION ERROR', {
+          'status': error.status,
+          'errorCode': errorCode ?? 'function_request_failed',
+          'sku': purchase.mSku,
+        });
+        rethrow;
       }
     }
+
+    _log('RESTORE COMPLETED', {
+      'eligiblePurchaseCount': eligiblePurchaseCount,
+      'restoredCount': restored.length,
+    });
     return restored;
   }
 
