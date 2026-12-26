@@ -1,0 +1,237 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:myket_iap/myket_iap.dart';
+import 'package:myket_iap/util/iab_result.dart';
+import 'package:myket_iap/util/inventory.dart';
+import 'package:myket_iap/util/purchase.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Coordinates Myket's native checkout with server-authoritative verification.
+///
+/// Only permanent (non-consumable) subcategory purchases are supported here.
+/// This service deliberately never calls MyketIAP.consume().
+class MyketPurchaseService {
+  MyketPurchaseService({SupabaseClient? client})
+      : _client = client ?? Supabase.instance.client;
+
+  final SupabaseClient _client;
+  Future<void>? _initialization;
+
+  static const _rsaPublicKey = String.fromEnvironment(
+    'MYKET_RSA_PUBLIC_KEY',
+    defaultValue: '',
+  );
+  static const _expectedPackageName = String.fromEnvironment(
+    'MYKET_PACKAGE_NAME',
+    defaultValue: 'ir.tmlinks.tmtype',
+  );
+
+  Future<void> _ensureInitialized() {
+    return _initialization ??= _initialize();
+  }
+
+  Future<void> _initialize() async {
+    if (!kIsWeb && !Platform.isAndroid) {
+      throw UnsupportedError('خرید مایکت فقط روی اندروید پشتیبانی می‌شود.');
+    }
+    if (_rsaPublicKey.trim().isEmpty) {
+      throw StateError(
+        'کلید عمومی RSA مایکت تنظیم نشده است. مقدار MYKET_RSA_PUBLIC_KEY را هنگام build وارد کنید.',
+      );
+    }
+
+    final IabResult? result = await MyketIAP.init(
+      rsaKey: _rsaPublicKey,
+      enableDebugLogging: kDebugMode,
+    );
+    if (result == null || !result.isSuccess()) {
+      _initialization = null;
+      throw StateError(
+        'اتصال به مایکت برقرار نشد: ${result?.mMessage ?? 'پاسخی دریافت نشد'}',
+      );
+    }
+  }
+
+  /// Starts an authenticated order, launches Myket checkout, and verifies the
+  /// resulting token on the server before returning success to the UI.
+  Future<MyketPurchaseReceipt> purchaseSubcategory(String subcategoryId) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw StateError('برای خرید ابتدا وارد حساب کاربری شوید.');
+    }
+    await _ensureInitialized();
+
+    final orderResponse = await _client.functions.invoke(
+      'myket-create-order',
+      body: {'subcategoryId': subcategoryId},
+    );
+    final order = _asMap(orderResponse.data);
+    final orderId = _requiredString(order, 'orderId');
+    final sku = _requiredString(order, 'sku');
+    final developerPayload = _requiredString(order, 'developerPayload');
+
+    final purchaseResponse = await MyketIAP.launchPurchaseFlow(
+      sku: sku,
+      payload: developerPayload,
+    );
+    final IabResult? billingResult =
+        purchaseResponse[MyketIAP.RESULT] as IabResult?;
+    final Purchase? purchase =
+        purchaseResponse[MyketIAP.PURCHASE] as Purchase?;
+
+    if (billingResult == null || !billingResult.isSuccess() || purchase == null) {
+      final message = billingResult?.mMessage ?? 'خرید توسط فروشگاه تکمیل نشد.';
+      throw StateError(message);
+    }
+    if (purchase.mPurchaseState != 0) {
+      throw StateError('وضعیت خرید در مایکت نهایی نیست.');
+    }
+    if (purchase.mSku != sku ||
+        purchase.mPackageName != _expectedPackageName ||
+        purchase.mDeveloperPayload != developerPayload ||
+        purchase.mToken.trim().isEmpty) {
+      throw StateError('اطلاعات خرید با سفارش ایجادشده مطابقت ندارد.');
+    }
+
+    final verificationResponse = await _client.functions.invoke(
+      'myket-verify-purchase',
+      body: {
+        'orderId': orderId,
+        'sku': purchase.mSku,
+        'packageName': purchase.mPackageName,
+        'purchaseState': purchase.mPurchaseState,
+        'purchaseToken': purchase.mToken,
+        'storeOrderId': purchase.mOrderId,
+        'developerPayload': purchase.mDeveloperPayload,
+        'originalJson': purchase.mOriginalJson,
+      },
+    );
+    final verification = _asMap(verificationResponse.data);
+    if (verification['verified'] != true ||
+        verification['status'] != 'verified') {
+      throw StateError('تأیید نهایی خرید از سمت سرور انجام نشد.');
+    }
+
+    return MyketPurchaseReceipt(
+      orderId: orderId,
+      purchaseId: verification['purchaseId']?.toString(),
+      subcategoryId: verification['subcategoryId']?.toString() ?? subcategoryId,
+      sku: sku,
+      restored: false,
+    );
+  }
+
+  /// Explicit restore action. No restore is run automatically at startup/login.
+  /// Only purchases with a matching server-created order for this user can
+  /// restore an entitlement.
+  Future<List<MyketPurchaseReceipt>> restorePurchases() async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw StateError('برای بازیابی خریدها ابتدا وارد حساب کاربری شوید.');
+    }
+    await _ensureInitialized();
+
+    final inventoryResponse = await MyketIAP.queryInventory(
+      querySkuDetails: false,
+    );
+    final IabResult? result = inventoryResponse[MyketIAP.RESULT] as IabResult?;
+    final Inventory? inventory =
+        inventoryResponse[MyketIAP.INVENTORY] as Inventory?;
+    if (result == null || !result.isSuccess() || inventory == null) {
+      throw StateError('دریافت فهرست خریدهای مایکت انجام نشد.');
+    }
+
+    final restored = <MyketPurchaseReceipt>[];
+    for (final purchase in inventory.mPurchaseMap.values) {
+      if (purchase.mPurchaseState != 0 ||
+          purchase.mPackageName != _expectedPackageName ||
+          purchase.mToken.trim().isEmpty ||
+          purchase.mDeveloperPayload?.trim().isNotEmpty != true) {
+        continue;
+      }
+
+      try {
+        final response = await _client.functions.invoke(
+          'myket-verify-purchase',
+          body: {
+            'sku': purchase.mSku,
+            'packageName': purchase.mPackageName,
+            'purchaseState': purchase.mPurchaseState,
+            'purchaseToken': purchase.mToken,
+            'storeOrderId': purchase.mOrderId,
+            'developerPayload': purchase.mDeveloperPayload,
+            'originalJson': purchase.mOriginalJson,
+          },
+        );
+        final data = _asMap(response.data);
+        if (data['verified'] == true && data['status'] == 'verified') {
+          restored.add(MyketPurchaseReceipt(
+            orderId: data['orderId']?.toString() ?? '',
+            purchaseId: data['purchaseId']?.toString(),
+            subcategoryId: data['subcategoryId']?.toString() ?? '',
+            sku: purchase.mSku,
+            restored: true,
+          ));
+        }
+      } on FunctionException catch (error) {
+        // A purchase without a matching order for this signed-in account is
+        // intentionally not claimed. Continue restoring other valid records.
+        debugPrint('[MYKET_RESTORE] skipped purchase: ${error.details}');
+      }
+    }
+    return restored;
+  }
+
+  Future<Map<String, dynamic>> queryProductDetails(List<String> skus) async {
+    await _ensureInitialized();
+    final response = await MyketIAP.queryInventory(
+      querySkuDetails: true,
+      skus: skus,
+    );
+    final IabResult? result = response[MyketIAP.RESULT] as IabResult?;
+    final Inventory? inventory = response[MyketIAP.INVENTORY] as Inventory?;
+    if (result == null || !result.isSuccess() || inventory == null) {
+      throw StateError('دریافت قیمت محصولات از مایکت انجام نشد.');
+    }
+    return {
+      for (final entry in inventory.mSkuMap.entries)
+        entry.key: {
+          'title': entry.value.mTitle,
+          'price': entry.value.mPrice,
+          'description': entry.value.mDescription,
+          'type': entry.value.mType,
+        },
+    };
+  }
+
+  Map<String, dynamic> _asMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) return Map<String, dynamic>.from(value);
+    throw StateError('پاسخ سرور قابل‌خواندن نیست.');
+  }
+
+  String _requiredString(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    if (value is! String || value.trim().isEmpty) {
+      throw StateError('اطلاعات سفارش ناقص است: $key');
+    }
+    return value;
+  }
+}
+
+class MyketPurchaseReceipt {
+  const MyketPurchaseReceipt({
+    required this.orderId,
+    required this.purchaseId,
+    required this.subcategoryId,
+    required this.sku,
+    required this.restored,
+  });
+
+  final String orderId;
+  final String? purchaseId;
+  final String subcategoryId;
+  final String sku;
+  final bool restored;
+}
