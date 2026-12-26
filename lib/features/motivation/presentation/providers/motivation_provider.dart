@@ -118,6 +118,10 @@ class MotivationProvider extends ChangeNotifier {
     if (authoritative == null) return false;
     if (!authoritative.isPaid) return true;
 
+    // A guest can never own a server entitlement. Stop here: do not even
+    // invoke the entitlement service until Supabase has an authenticated user.
+    if (Supabase.instance.client.auth.currentUser == null) return false;
+
     final databaseId = authoritative.databaseId;
     if (databaseId == null || databaseId.isEmpty) return false;
     try {
