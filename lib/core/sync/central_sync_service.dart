@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
+import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -16,8 +17,10 @@ class CentralSyncService extends ChangeNotifier {
   CentralSyncService({
     required AppStorage storage,
     required EngagementRepository engagementRepository,
+    required OrdersCacheService ordersCacheService,
   })  : _storage = storage,
-        _engagementRepository = engagementRepository {
+        _engagementRepository = engagementRepository,
+        _ordersCacheService = ordersCacheService {
     final raw = _storage.getString(_lastSuccessKey);
     lastSuccessfulSync = DateTime.tryParse(raw ?? '')?.toLocal();
     unawaited(_refreshPendingCount());
@@ -27,6 +30,7 @@ class CentralSyncService extends ChangeNotifier {
 
   final AppStorage _storage;
   final EngagementRepository _engagementRepository;
+  final OrdersCacheService _ordersCacheService;
 
   SyncTask? _notificationsSync;
   SyncTask? _favoritesSync;
@@ -206,7 +210,11 @@ class CentralSyncService extends ChangeNotifier {
         notifyListeners();
         return false;
       }
-      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=true; domains=notifications,favorites,footprint');
+      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=true; domains=purchases,notifications,favorites,footprint');
+      await runTask('PURCHASES', () async {
+        final orders = await _ordersCacheService.refreshAndMerge();
+        debugPrint('[MITA_SYNC][PURCHASES] local cache updated; orders=${orders.length}');
+      });
       await runTask('NOTIFICATIONS', _syncNotificationsOnly);
       await runTask('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true));
       await runTask('FOOTPRINT', _engagementRepository.syncPendingForCurrentUser);
