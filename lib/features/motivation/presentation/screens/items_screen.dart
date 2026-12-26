@@ -52,6 +52,8 @@ class _ItemsScreenState extends State<ItemsScreen> {
     // Re-read the subcategory from the server before touching either the
     // local item cache or content_items. A stale local model must never turn
     // a paid subcategory into a free one.
+    final screenWatch = Stopwatch()..start();
+    debugPrint('[MITA_ITEMS_GATE][SCREEN] start; category=${widget.category.id}; subcategory=${widget.subcategory.id}; forceRefreshOnOpen=${widget.forceRefreshOnOpen}; auth=${Supabase.instance.client.auth.currentUser != null}');
     final motivation = context.read<MotivationProvider>();
     final refreshed = await motivation.loadSubcategories(
       widget.category.id,
@@ -59,6 +61,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
     );
     if (!mounted) return;
 
+    debugPrint('[MITA_ITEMS_GATE][CATALOG] refresh result; success=$refreshed; count=${motivation.subcategories.length}; error=${motivation.error}; elapsedMs=${screenWatch.elapsedMilliseconds}');
     if (!refreshed) {
       setState(() {
         _accessChecking = false;
@@ -86,6 +89,7 @@ class _ItemsScreenState extends State<ItemsScreen> {
       return;
     }
 
+    debugPrint('[MITA_ITEMS_GATE][ACCESS] authoritative; id=${authoritativeSubcategory.id}; databaseId=${authoritativeSubcategory.databaseId}; access=${authoritativeSubcategory.accessLevel}; published=${authoritativeSubcategory.isPublished}; sku=${authoritativeSubcategory.sku}');
     if (authoritativeSubcategory.isPaid) {
       // A guest must be stopped before entitlement lookup. Paid content is
       // never opened from ItemsScreen for an unauthenticated session.
@@ -109,8 +113,11 @@ class _ItemsScreenState extends State<ItemsScreen> {
       }
 
       try {
+        debugPrint('[MITA_ITEMS_GATE][ENTITLEMENT] second entitlement check START; databaseId=$databaseId');
+        final entitlementWatch = Stopwatch()..start();
         final allowed = await locator<MyketPurchaseService>()
             .hasVerifiedEntitlement(databaseId);
+        debugPrint('[MITA_ITEMS_GATE][ENTITLEMENT] second entitlement check RESULT; allowed=$allowed; elapsedMs=${entitlementWatch.elapsedMilliseconds}');
         if (!mounted) return;
         if (!allowed) {
           setState(() {
@@ -132,11 +139,13 @@ class _ItemsScreenState extends State<ItemsScreen> {
 
     if (!mounted) return;
     setState(() => _accessChecking = false);
+    debugPrint('[MITA_ITEMS_GATE][CONTENT] ACCESS GRANTED -> calling MotivationProvider.loadItems; elapsedMs=${screenWatch.elapsedMilliseconds}');
     await motivation.loadItems(
       widget.category.id,
       authoritativeSubcategory.id,
       forceRefresh: widget.forceRefreshOnOpen || authoritativeSubcategory.isPaid,
     );
+    debugPrint('[MITA_ITEMS_GATE][CONTENT] loadItems RETURN; elapsedMs=${screenWatch.elapsedMilliseconds}; itemCount=${motivation.items.length}; providerError=${motivation.error}');
   }
 
   @override
