@@ -1,7 +1,6 @@
 allprojects {
     repositories {
         maven { url = uri("https://dl.google.com/dl/android/maven2/") }
-        maven { url = uri("https://maven.myket.ir") }
         google()
         mavenCentral()
     }
