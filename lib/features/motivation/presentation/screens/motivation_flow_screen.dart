@@ -2,7 +2,6 @@ import "package:flutter/material.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/payments/myket_purchase_service.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
-import "package:mita_motivate/features/motivation/presentation/screens/items_screen.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/core/theme/neumorphic_theme_data.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
