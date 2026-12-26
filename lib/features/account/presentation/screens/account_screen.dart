@@ -13,6 +13,7 @@ import 'package:mita_motivate/features/motivation/presentation/providers/user_ac
 import 'package:mita_motivate/features/motivation/presentation/screens/personalization_screen.dart';
 import 'package:mita_motivate/features/account/presentation/screens/orders_screen.dart';
 import 'package:mita_motivate/features/account/presentation/screens/transactions_screen.dart';
+import 'package:mita_motivate/features/account/presentation/screens/purchases_screen.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/permission_status_banner.dart';
 import '../../../auth/presentation/screens/auth_screen.dart';
 
@@ -140,6 +141,18 @@ class _AccountScreenState extends State<AccountScreen> {
                         trailing: const Icon(Icons.chevron_left_rounded),
                         onTap: () => Navigator.of(context).push(
                           SlowMaterialPageRoute(builder: (_) => const OrdersScreen()),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    NeumorphicCard(
+                      child: ListTile(
+                        leading: const Icon(Icons.shopping_bag_outlined),
+                        title: const Text('خریدهای من'),
+                        subtitle: const Text('مشاهده خریدهایی که توسط مایکت تأیید شده‌اند'),
+                        trailing: const Icon(Icons.chevron_left_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          SlowMaterialPageRoute(builder: (_) => const PurchasesScreen()),
                         ),
                       ),
                     ),
