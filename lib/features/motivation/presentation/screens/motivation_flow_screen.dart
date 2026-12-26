@@ -169,7 +169,9 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       // is performed when the user taps an individual subcategory.
       SubcategoryModel? activeSubcategory;
       for (final candidate in provider.subcategories) {
-        if (candidate.id == tappedSubcategory.id && candidate.isPublished) {
+        if (candidate.categoryId == widget.category.id &&
+            candidate.id == tappedSubcategory.id &&
+            candidate.isPublished) {
           activeSubcategory = candidate;
           break;
         }
