@@ -249,7 +249,7 @@ class MotivationProvider extends ChangeNotifier {
     }
     return requestId == _subcategoriesRequestId && error == null &&
         (subcategories.isNotEmpty ||
-            await _catalogCache.hasSnapshot('subcategories:$categoryId'));
+            await _catalogCache.hasSnapshot('subcategories:v2:$categoryId'));
   }
 
   Future<bool> loadItems(String categoryId, String subcategoryId) async {
@@ -307,7 +307,7 @@ class MotivationProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
-    final scopeKey = 'items:${_catalogCache.visibilityScope}:$categoryId:$subcategoryId';
+    final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
     return requestId == _itemsRequestId && error == null &&
         (items.isNotEmpty || await _catalogCache.hasSnapshot(scopeKey));
   }
