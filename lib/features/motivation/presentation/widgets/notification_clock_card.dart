@@ -17,14 +17,11 @@ class NotificationClockCard extends StatefulWidget {
 }
 
 class _NotificationClockCardState extends State<NotificationClockCard> {
-  static const _markerColors = <Color>[
-    Color(0xFF9B67F5),
-    Color(0xFFFFB52E),
-    Color(0xFF42C96B),
-    Color(0xFF36A1F4),
-    Color(0xFFEF69A8),
-    Color(0xFF19B6B0),
-  ];
+  Color _markerColor(int index) {
+    // Golden-angle hue spacing keeps reminder markers visually distinct.
+    final hue = (index * 137.508) % 360;
+    return HSLColor.fromAHSL(1, hue, .78, .58).toColor();
+  }
 
   late DateTime _now;
   Timer? _clockTimer;
@@ -89,30 +86,35 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: SizedBox(
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  'TIME REMINDERS',
-                  textAlign: TextAlign.right,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w800,
-                    color: colors.primary,
-                  ),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: SizedBox(
+              width: double.infinity,
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'TIME REMINDERS',
+                      textAlign: TextAlign.right,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        letterSpacing: 1.3,
+                        fontWeight: FontWeight.w800,
+                        color: colors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'یادآوری زمان',
+                      textAlign: TextAlign.right,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                const Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: Text(
-                    'یادآوری زمان',
-                    textAlign: TextAlign.right,
-                    style: TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -141,7 +143,7 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
                       config: schedules[index],
                       diameter: diameter,
                       radius: radius,
-                      color: _markerColors[index % _markerColors.length],
+                      color: _markerColor(index),
                     ),
                 ],
               ),
