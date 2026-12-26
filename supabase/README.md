@@ -56,7 +56,7 @@ supabase/
 - کاربر واردشده نمی‌تواند مستقیماً سفارش، خرید یا entitlement بسازد.
 - بررسی زنده Supabase Issues: یک هشدار امنیتی برای خاموش بودن Leaked Password Protection، دو مورد info برای جدول‌های خصوصی بدون policy (با دسترسی مستقیم بسته)، و ۱۷ index استفاده‌نشده در دیتابیس کم‌ترافیک.
 - ۱۶ migration در تاریخچه Supabase ثبت شده‌اند؛ نسخه آخر `20261223105439` است و فایل migration با همین version ثبت شده است.
-- در حال حاضر هیچ Edge Function در پروژه deploy نشده است.
+- Edge Function آزمایشی `myket-test-verify` با `verify_jwt=true` deploy شده است؛ فقط خرید SKU آزمایشی `mita_test_purchase` برای package قدیمی `ir.tmlinks.tmtype` را از Myket استعلام می‌کند و هیچ جدول، سفارش، خرید یا دسترسی Mita را تغییر نمی‌دهد. Secret موردنیاز آن `MYKET_TEST_ACCESS_TOKEN` است. این تابع برای تولید/خرید واقعی Mita نیست.
 - ممیزی مجوزها نشان داده جدول `public.user_content_views` به‌صورت پیش‌فرض امتیازهای اضافی `DELETE`، `TRUNCATE`، `REFERENCES` و `TRIGGER` را برای `authenticated` دارد؛ این مورد باید در migration بعدی با `REVOKE ALL` و اعطای مجدد فقط `SELECT, INSERT, UPDATE` اصلاح شود. هنوز روی دیتابیس تغییری اعمال نشده است.
 - هیچ محصول Myket، خرید یا اشتراکی seed نشده؛ SKUها باید از پنل واقعی فروشگاه تأیید شوند.
 
