@@ -110,7 +110,7 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
               ),
             ],
           ),
-        ),
+        )),
       ],
     );
   }
