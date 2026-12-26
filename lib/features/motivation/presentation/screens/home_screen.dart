@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
       showDragHandle: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * .9,
+        height: MediaQuery.sizeOf(sheetContext).height * .96,
         child: const FootprintScreen(),
       ),
     );
