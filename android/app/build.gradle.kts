@@ -81,4 +81,10 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+
+    // Keep all OkHttp modules aligned. Myket Billing brings OkHttp 5.3.0,
+    // while Codeskop Tracker / Ktor requests okhttp-sse 4.12.0.
+    // Mixing these versions makes R8 fail on okhttp3.internal.Util.
+    implementation(platform("com.squareup.okhttp3:okhttp-bom:5.3.0"))
+    implementation("com.squareup.okhttp3:okhttp-sse")
 }
