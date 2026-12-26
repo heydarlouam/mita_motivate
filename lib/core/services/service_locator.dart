@@ -72,6 +72,7 @@ Future<void> setupLocator() async {
     () => CentralSyncService(
       storage: locator<AppStorage>(),
       engagementRepository: locator<EngagementRepository>(),
+      ordersCacheService: locator<OrdersCacheService>(),
     ),
   );
 
