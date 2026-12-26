@@ -81,12 +81,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
   String _statusLabel(String status) {
     switch (status) {
       case 'verified': return 'موفق';
-      case 'created': return 'ایجادشده؛ پرداخت نهایی نشده';
-      case 'pending': return 'در انتظار تأیید';
+      case 'created': return 'تکمیل‌نشده';
+      case 'pending': return 'در انتظار';
       case 'failed': return 'ناموفق';
       case 'cancelled': return 'لغوشده';
       case 'refunded': return 'بازپرداخت‌شده';
-      default: return status;
+      default: return 'نامشخص';
     }
   }
 
@@ -97,6 +97,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return scheme.tertiary;
   }
 
+  IconData _statusIcon(String status) {
+    switch (status) {
+      case 'verified': return Icons.check_circle_rounded;
+      case 'failed':
+      case 'cancelled':
+      case 'refunded': return Icons.error_rounded;
+      case 'pending':
+      case 'created': return Icons.hourglass_top_rounded;
+      default: return Icons.receipt_long_rounded;
+    }
+  }
+
   String _date(dynamic value) {
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
     if (date == null) return '—';
@@ -104,21 +116,199 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final m = date.month.toString().padLeft(2, '0');
     return '${date.year}/$m/$d  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
-  String _orderSubtitle(Map<String, dynamic> row) {
-    final lines = <String>[
-      'شناسه محصول: ${row['sku'] ?? '—'}',
-      'تاریخ سفارش: ${_date(row['created_at'])}',
-    ];
-    final purchase = row['purchase'];
-    if (row['status'] == 'verified' && purchase is Map) {
-      lines.add('شناسه خرید مایکت: ${purchase['store_order_id'] ?? '—'}');
-      lines.add('مبلغ: ${purchase['amount'] ?? 'ثبت نشده'} ${purchase['currency'] ?? ''}');
-      lines.add('وضعیت پرداخت: ${purchase['transaction_status'] ?? purchase['verification_status'] ?? 'تأییدشده'}');
-      lines.add('تاریخ پرداخت: ${_date(purchase['transaction_recorded_at'] ?? purchase['verified_at'])}');
-    }
-    return lines.join('\\n');
+
+  bool _canCheck(Map<String, dynamic> order) =>
+      order['status'] == 'created' || order['status'] == 'pending';
+
+  Future<void> _showOrderDetails(Map<String, dynamic> order) async {
+    final status = order['status']?.toString() ?? 'unknown';
+    final purchase = order['purchase'] is Map
+        ? Map<String, dynamic>.from(order['purchase'] as Map)
+        : null;
+    final color = _statusColor(context, status);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final scheme = theme.colorScheme;
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28), bottom: Radius.circular(24)),
+                border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.14), blurRadius: 24, offset: const Offset(0, -5)),
+                ],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(15)),
+                          child: Icon(_statusIcon(status), color: color, size: 25),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (order['subcategories'] is Map
+                                    ? (order['subcategories'] as Map)['title']
+                                    : null)?.toString() ?? 'سفارش Mita',
+                                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 3),
+                              Text('جزئیات سفارش و پرداخت', style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(30)),
+                          child: Text(_statusLabel(status), style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    _sectionLabel(sheetContext, 'اطلاعات سفارش'),
+                    const SizedBox(height: 8),
+                    _detailRow(sheetContext, Icons.storefront_outlined, 'روش خرید', (order['store'] ?? '—').toString()),
+                    _detailRow(sheetContext, Icons.calendar_today_outlined, 'تاریخ ثبت سفارش', _date(order['created_at'])),
+                    if (order['updated_at'] != null)
+                      _detailRow(sheetContext, Icons.update_rounded, 'آخرین به‌روزرسانی', _date(order['updated_at'])),
+                    if (purchase != null) ...[
+                      const SizedBox(height: 14),
+                      _sectionLabel(sheetContext, 'جزئیات پرداخت'),
+                      const SizedBox(height: 8),
+                      if (purchase['amount'] != null)
+                        _detailRow(
+                          sheetContext,
+                          Icons.payments_outlined,
+                          'مبلغ پرداخت',
+                          '${purchase['amount']} ${purchase['currency'] ?? ''}'.trim(),
+                          emphasize: true,
+                        ),
+                      _detailRow(sheetContext, Icons.verified_outlined, 'وضعیت تأیید خرید', _statusLabel((purchase['verification_status'] ?? 'verified').toString())),
+                      if (purchase['store_order_id'] != null)
+                        _detailRow(sheetContext, Icons.confirmation_number_outlined, 'شناسه سفارش مایکت', purchase['store_order_id'].toString()),
+                      if (purchase['transaction_reference'] != null)
+                        _detailRow(sheetContext, Icons.tag_rounded, 'کد پیگیری پرداخت', purchase['transaction_reference'].toString()),
+                      _detailRow(sheetContext, Icons.event_available_outlined, 'تاریخ پرداخت', _date(purchase['transaction_recorded_at'] ?? purchase['verified_at'])),
+                    ] else if (status != 'verified') ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline_rounded, color: scheme.onSurfaceVariant),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'هنوز رسید پرداخت تأییدشده‌ای برای این سفارش ثبت نشده است. اگر پرداخت را در مایکت انجام داده‌ای، می‌توانی خریدها را دوباره استعلام کنی.',
+                                style: theme.textTheme.bodySmall?.copyWith(height: 1.6, color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (_canCheck(order)) ...[
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          onPressed: _isCheckingPurchases
+                              ? null
+                              : () async {
+                                  Navigator.of(sheetContext).pop();
+                                  await _checkUnsuccessfulPurchases();
+                                },
+                          icon: _isCheckingPurchases
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.sync_rounded),
+                          label: Text(_isCheckingPurchases ? 'در حال استعلام...' : 'استعلام خرید از مایکت'),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
+  Widget _sectionLabel(BuildContext context, String title) {
+    return Text(
+      title,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+
+  Widget _detailRow(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value, {
+    bool emphasize = false,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(width: 9),
+          Expanded(child: Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.left,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: emphasize ? FontWeight.w800 : FontWeight.w600,
+                color: emphasize ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -144,41 +334,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ]);
               }
               final rows = snapshot.data ?? [];
-              // The verification endpoint permits recovery of created/pending orders and
-              // idempotent re-verification of verified purchases only.
-              final unsuccessful = rows.where((row) =>
-                  row['status'] == 'created' || row['status'] == 'pending').toList();
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  if (unsuccessful.isNotEmpty) ...[
-                    NeumorphicCard(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Row(children: [
-                              Icon(Icons.manage_search_rounded),
-                              SizedBox(width: 8),
-                              Expanded(child: Text('استعلام سفارش‌های در انتظار تکمیل', style: TextStyle(fontWeight: FontWeight.bold))),
-                            ]),
-                            const SizedBox(height: 8),
-                            const Text('اگر پرداخت در مایکت انجام شده اما سفارش در Mita هنوز در وضعیت ایجادشده یا در انتظار تأیید مانده، خریدهای قبلی مایکت بررسی و رسید معتبر دوباره به سرور ارسال می‌شود.'),
-                            const SizedBox(height: 12),
-                            FilledButton.icon(
-                              onPressed: _isCheckingPurchases ? null : _checkUnsuccessfulPurchases,
-                              icon: _isCheckingPurchases
-                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : const Icon(Icons.sync_rounded),
-                              label: Text(_isCheckingPurchases ? 'در حال استعلام از مایکت...' : 'استعلام خریدهای مایکت'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
                   if (rows.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 90),
@@ -196,20 +354,40 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: NeumorphicCard(
                           child: ListTile(
-                            leading: const Icon(Icons.receipt_long_rounded),
-                            title: Text((row['subcategories'] is Map ? (row['subcategories'] as Map)['title'] : null)?.toString() ?? 'خرید محتوای Mita'),
-                            subtitle: Text(_orderSubtitle(row), maxLines: row['status'] == 'verified' ? 6 : 2, overflow: TextOverflow.ellipsis),
-                            isThreeLine: true,
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(_statusLabel(row['status']?.toString() ?? 'unknown'),
-                                  style: TextStyle(color: _statusColor(context, row['status']?.toString() ?? ''), fontWeight: FontWeight.bold, fontSize: 12)),
-                                const SizedBox(height: 4),
-                                const Icon(Icons.chevron_left_rounded, size: 18),
-                              ],
+                            onTap: () => _showOrderDetails(row),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                            leading: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: _statusColor(context, row['status']?.toString() ?? '').withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(
+                                _statusIcon(row['status']?.toString() ?? ''),
+                                color: _statusColor(context, row['status']?.toString() ?? ''),
+                              ),
                             ),
+                            title: Text(
+                              (row['subcategories'] is Map
+                                  ? (row['subcategories'] as Map)['title']
+                                  : null)?.toString() ?? 'سفارش Mita',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 5),
+                              child: Text(
+                                _statusLabel(row['status']?.toString() ?? 'unknown'),
+                                style: TextStyle(
+                                  color: _statusColor(context, row['status']?.toString() ?? ''),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            trailing: const Icon(Icons.chevron_left_rounded),
                           ),
                         ),
                       ),
