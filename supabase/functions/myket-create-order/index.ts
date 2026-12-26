@@ -38,7 +38,7 @@ async function hasActiveInstallation(
   const actualHash = Array.from(new Uint8Array(digest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
-  const storedHash = String(data.device_token_hash).replace(/^\\\\x/i, "").toLowerCase();
+  const storedHash = String(data.device_token_hash).replace(/[^0-9a-f]/gi, "").toLowerCase();
   return actualHash === storedHash;
 }
 
