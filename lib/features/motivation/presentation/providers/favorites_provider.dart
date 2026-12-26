@@ -495,11 +495,19 @@ class FavoritesProvider extends ChangeNotifier {
         'accessLevel': item.accessLevel,
         'displayOrder': item.displayOrder,
         'publishedAt': item.publishedAt,
+        'createdAt': item.createdAt,
+        'updatedAt': item.updatedAt,
         'isPublished': item.isPublished,
         if (item is MusicItemModel) ...{
           'durationSec': item.durationSec,
           'audioBucketId': item.audioBucketId,
           'audioObjectPath': item.audioObjectPath,
+          'audioAssetId': item.audioAssetId,
+          'audioMimeType': item.audioMimeType,
+          'audioFileSizeBytes': item.audioFileSizeBytes,
+          'audioChecksum': item.audioChecksum,
+          'audioIsDownloadable': item.audioIsDownloadable,
+          'audioCreatedAt': item.audioCreatedAt,
         },
         'type': item is MusicItemModel
             ? 'music'
@@ -610,6 +618,8 @@ class FavoritesProvider extends ChangeNotifier {
           'accessLevel': row['accessLevel']?.toString() ?? 'free',
           'displayOrder': (row['displayOrder'] as num?)?.toInt() ?? 0,
           'publishedAt': row['publishedAt']?.toString(),
+          'createdAt': row['createdAt']?.toString(),
+          'updatedAt': row['updatedAt']?.toString(),
           'isPublished': row['isPublished'] as bool? ?? true,
         };
 
@@ -653,6 +663,12 @@ class FavoritesProvider extends ChangeNotifier {
             displayOrder: common['displayOrder'] as int,
             publishedAt: common['publishedAt'] as String?,
             isPublished: common['isPublished'] as bool,
+            audioAssetId: row['audioAssetId']?.toString(),
+            audioMimeType: row['audioMimeType']?.toString(),
+            audioFileSizeBytes: (row['audioFileSizeBytes'] as num?)?.toInt(),
+            audioChecksum: row['audioChecksum']?.toString(),
+            audioIsDownloadable: row['audioIsDownloadable'] as bool?,
+            audioCreatedAt: row['audioCreatedAt']?.toString(),
           );
         } else {
           // Unknown future content types retain their Supabase contentType
