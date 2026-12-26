@@ -62,7 +62,7 @@ class MyketPurchaseService {
       'MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCjPNB6jnEVOdQoWLlnin40upZ8BPEb8ABRLYI0eWsO0DB1aZmNwC51iyvtmjdOBjYBxUgM/1F1FXdkReQ+CnpvAUHmKfxsF5548owKVhce79jbDuCLV+u3O3G9qu1yyRgrwsmTeZmQ/qAaECQEKKg4TyuBcyDVQLET9b64irkmSQIDAQAB';
   static const _expectedPackageName = String.fromEnvironment(
     'MYKET_PACKAGE_NAME',
-    defaultValue: 'ir.tmlinks.tmtype',
+    defaultValue: 'com.mita.mita_motivate',
   );
 
   Future<void> _ensureInitialized() {
