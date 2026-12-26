@@ -111,9 +111,17 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       return;
     }
 
+    final databaseSubcategoryId = box.databaseId;
+    if (databaseSubcategoryId == null || databaseSubcategoryId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("شناسه پایگاه‌داده این بخش دریافت نشده است. فهرست را تازه‌سازی کنید.")),
+      );
+      return;
+    }
+
     try {
       final alreadyOwned = await locator<MyketPurchaseService>()
-          .hasVerifiedEntitlement(box.id);
+          .hasVerifiedEntitlement(databaseSubcategoryId);
       if (!mounted) return;
       if (alreadyOwned) {
         openItems(forceRefresh: true);
@@ -161,9 +169,9 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
 
     try {
       final receipt = await locator<MyketPurchaseService>()
-          .purchaseSubcategory(box.id);
+          .purchaseSubcategory(databaseSubcategoryId);
       if (!mounted) return;
-      if (receipt.subcategoryId != box.id) {
+      if (receipt.subcategoryId != databaseSubcategoryId) {
         throw StateError("خرید تأیید شد اما بخش خریداری‌شده با درخواست مطابقت ندارد.");
       }
       Navigator.of(context, rootNavigator: true).pop();
