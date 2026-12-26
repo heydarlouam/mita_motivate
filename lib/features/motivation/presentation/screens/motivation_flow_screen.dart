@@ -189,15 +189,18 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         if (!mounted) return;
 
         if (!owned) {
-          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT START; entitlement absent');
-          showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => const PopScope(
-              canPop: false,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          );
+          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] PURCHASE CONFIRMATION SHEET OPEN');
+          final shouldPurchase = await _showPurchaseConfirmationSheet(activeSubcategory);
+          if (!mounted) return;
+          if (!shouldPurchase) {
+            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] PURCHASE CANCELLED BY USER');
+            setState(() => _isLoadingStep = false);
+            return;
+          }
+
+          // The confirmation sheet is fully dismissed before starting the
+          // Myket SDK flow, which then opens Myket's native billing UI.
+          debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT START; user confirmed');
           try {
             final checkoutWatch = Stopwatch()..start();
             debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] purchaseSubcategory CALL');
@@ -209,12 +212,10 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 receipt.purchaseId!.isEmpty) {
               throw StateError('رسید خرید با زیر‌دسته انتخاب‌شده مطابقت ندارد.');
             }
-            Navigator.of(context, rootNavigator: true).pop();
           } catch (error, stackTrace) {
             debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT ERROR: $error');
             debugPrintStack(stackTrace: stackTrace);
             if (!mounted) return;
-            Navigator.of(context, rootNavigator: true).pop();
             setState(() => _isLoadingStep = false);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('خرید تکمیل نشد: $error')),
@@ -250,6 +251,97 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
         SnackBar(content: Text('باز کردن این بخش انجام نشد: $error')),
       );
     }
+  }
+
+  Future<bool> _showPurchaseConfirmationSheet(SubcategoryModel subcategory) async {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              14,
+              24,
+              24 + MediaQuery.of(sheetContext).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.outlineVariant,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Icon(Icons.lock_open_rounded, size: 42, color: colors.primary),
+                const SizedBox(height: 14),
+                Text(
+                  'دسترسی به محتوای ویژه',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'برای مشاهده «${subcategory.title}» ابتدا باید این مجموعه را خریداری کنی.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    height: 1.7,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                if (subcategory.priceDisplay?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    subcategory.priceDisplay!,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: colors.primary,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(sheetContext).pop(true),
+                  icon: const Icon(Icons.shopping_bag_outlined),
+                  label: const Text('خرید'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(sheetContext).pop(false),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  child: const Text('بستن'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    return confirmed == true;
   }
 
   void _showOfflineRequiredMessage() {
