@@ -115,7 +115,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ]);
               }
               final rows = snapshot.data ?? [];
-              final unsuccessful = rows.where((row) => row['status'] != 'verified').toList();
+              // The verification endpoint permits recovery of created/pending orders and
+              // idempotent re-verification of verified purchases only.
+              final unsuccessful = rows.where((row) =>
+                  row['status'] == 'created' || row['status'] == 'pending').toList();
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -129,10 +132,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             const Row(children: [
                               Icon(Icons.manage_search_rounded),
                               SizedBox(width: 8),
-                              Expanded(child: Text('استعلام و بازیابی خریدهای تکمیل‌نشده', style: TextStyle(fontWeight: FontWeight.bold))),
+                              Expanded(child: Text('استعلام سفارش‌های در انتظار تکمیل', style: TextStyle(fontWeight: FontWeight.bold))),
                             ]),
                             const SizedBox(height: 8),
-                            const Text('اگر پرداخت در مایکت انجام شده اما سفارش در Mita موفق ثبت نشده، خریدهای قبلی فروشگاه بررسی و رسید معتبر دوباره به سرور ارسال می‌شود.'),
+                            const Text('اگر پرداخت در مایکت انجام شده اما سفارش در Mita هنوز در وضعیت ایجادشده یا در انتظار تأیید مانده، خریدهای قبلی مایکت بررسی و رسید معتبر دوباره به سرور ارسال می‌شود.'),
                             const SizedBox(height: 12),
                             FilledButton.icon(
                               onPressed: _isCheckingPurchases ? null : _checkUnsuccessfulPurchases,
