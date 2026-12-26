@@ -252,7 +252,11 @@ class MotivationProvider extends ChangeNotifier {
             await _catalogCache.hasSnapshot('subcategories:v2:$categoryId'));
   }
 
-  Future<bool> loadItems(String categoryId, String subcategoryId) async {
+  Future<bool> loadItems(
+    String categoryId,
+    String subcategoryId, {
+    bool forceRefresh = false,
+  }) async {
     final requestId = ++_itemsRequestId;
     items = [];
     isLoading = true;
@@ -271,7 +275,8 @@ class MotivationProvider extends ChangeNotifier {
 
       final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
       final hasSnapshot = await _catalogCache.hasSnapshot(scopeKey);
-      final shouldRefresh = !hasSnapshot ||
+      final shouldRefresh = forceRefresh ||
+          !hasSnapshot ||
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
       if (shouldRefresh) {
         try {
