@@ -193,8 +193,6 @@ class _HomeScreenState extends State<HomeScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
               children: [
-                const NotificationClockCard(),
-                const SizedBox(height: 16),
                 if (auth.isAuthenticated)
                   _HomeProfileCard(
                     displayName: auth.displayName,
@@ -223,6 +221,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       SlowMaterialPageRoute(builder: (_) => const FootprintScreen()),
                     ),
                   ),
+                const SizedBox(height: 12),
+                const NotificationClockCard(),
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
                 const SizedBox(height: 12),
