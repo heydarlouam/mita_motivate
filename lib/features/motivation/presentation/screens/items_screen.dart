@@ -33,6 +33,7 @@ class ItemsScreen extends StatefulWidget {
 
 class _ItemsScreenState extends State<ItemsScreen> {
   bool _loaded = false;
+  bool _accessChecking = true;
   bool _accessDenied = false;
   String? _accessError;
   String? _activeItemId;
@@ -48,11 +49,48 @@ class _ItemsScreenState extends State<ItemsScreen> {
   }
 
   Future<void> _loadItemsAfterAccessCheck() async {
-    if (widget.subcategory.isPaid) {
-      final databaseId = widget.subcategory.databaseId;
+    // Re-read the subcategory from the server before touching either the
+    // local item cache or content_items. A stale local model must never turn
+    // a paid subcategory into a free one.
+    final motivation = context.read<MotivationProvider>();
+    final refreshed = await motivation.loadSubcategories(
+      widget.category.id,
+      forceRefresh: true,
+    );
+    if (!mounted) return;
+
+    if (!refreshed) {
+      setState(() {
+        _accessChecking = false;
+        _accessDenied = true;
+        _accessError = 'وضعیت دسترسی این بخش از سرور تأیید نشد. به صفحه قبل برگردید و دوباره تلاش کنید.';
+      });
+      return;
+    }
+
+    SubcategoryModel? authoritativeSubcategory;
+    for (final candidate in motivation.subcategories) {
+      if (candidate.id == widget.subcategory.id &&
+          candidate.isPublished) {
+        authoritativeSubcategory = candidate;
+        break;
+      }
+    }
+
+    if (authoritativeSubcategory == null) {
+      setState(() {
+        _accessChecking = false;
+        _accessDenied = true;
+        _accessError = 'این زیر‌دسته دیگر منتشر نشده یا در دسترس نیست.';
+      });
+      return;
+    }
+
+    if (authoritativeSubcategory.isPaid) {
+      final databaseId = authoritativeSubcategory.databaseId;
       if (databaseId == null || databaseId.isEmpty) {
-        if (!mounted) return;
         setState(() {
+          _accessChecking = false;
           _accessDenied = true;
           _accessError = 'شناسه این بخش معتبر نیست. به صفحه قبل برگردید و دوباره تلاش کنید.';
         });
@@ -64,12 +102,16 @@ class _ItemsScreenState extends State<ItemsScreen> {
             .hasVerifiedEntitlement(databaseId);
         if (!mounted) return;
         if (!allowed) {
-          setState(() => _accessDenied = true);
+          setState(() {
+            _accessChecking = false;
+            _accessDenied = true;
+          });
           return;
         }
       } catch (error) {
         if (!mounted) return;
         setState(() {
+          _accessChecking = false;
           _accessDenied = true;
           _accessError = 'بررسی مجوز دسترسی انجام نشد: $error';
         });
@@ -78,10 +120,11 @@ class _ItemsScreenState extends State<ItemsScreen> {
     }
 
     if (!mounted) return;
-    context.read<MotivationProvider>().loadItems(
+    setState(() => _accessChecking = false);
+    await motivation.loadItems(
       widget.category.id,
-      widget.subcategory.id,
-      forceRefresh: widget.forceRefreshOnOpen || widget.subcategory.isPaid,
+      authoritativeSubcategory.id,
+      forceRefresh: widget.forceRefreshOnOpen || authoritativeSubcategory.isPaid,
     );
   }
 
@@ -109,6 +152,9 @@ class _ItemsScreenState extends State<ItemsScreen> {
       MotivationProvider p,
       FavoritesProvider fav,
       ) {
+    if (_accessChecking) {
+      return const Center(child: CircularProgressIndicator());
+    }
     if (_accessDenied) {
       return Center(
         child: Column(
