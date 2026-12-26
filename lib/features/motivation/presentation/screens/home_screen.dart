@@ -56,6 +56,20 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  Future<void> _showFavoritesSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * .9,
+        child: const FavoritesScreen(),
+      ),
+    );
+  }
+
   Future<void> _showFootprintSheet() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -215,17 +229,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       SlowMaterialPageRoute(builder: (_) => const AccountScreen()),
                     ),
-                    onFavoritesTap: () => Navigator.push(
-                      context,
-                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                    ),
+                    onFavoritesTap: _showFavoritesSheet,
                   )
                 else
                   _GuestWelcomeCard(
-                    onFavoritesTap: () => Navigator.push(
-                      context,
-                      SlowMaterialPageRoute(builder: (_) => const FavoritesScreen()),
-                    ),
+                    onFavoritesTap: _showFavoritesSheet,
                   ),
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
