@@ -396,7 +396,7 @@ class CatalogCacheService {
               ? Map<String, dynamic>.from(rawAssets)
               : <String, dynamic>{};
       final title = row['title']?.toString() ?? '';
-      final body = (row['body'] ?? row['description'] ?? '').toString();
+      final body = (row['body'] ?? '').toString();
       final categoryId = category['slug']?.toString() ?? '';
       final subcategoryId = subcategory['slug']?.toString() ?? '';
       final iconKey = row['icon_key']?.toString();
@@ -542,6 +542,8 @@ class CatalogCacheService {
         subcategoryUuid: item.subcategoryUuid,
         displayOrder: item.displayOrder,
         publishedAt: item.publishedAt,
+        createdAt: item.createdAt,
+        updatedAt: item.updatedAt,
         isPublished: item.isPublished,
         durationSec: item.durationSec,
         audioAssetId: item.audioAssetId,
@@ -553,6 +555,12 @@ class CatalogCacheService {
         source: source,
         audioBucketId: item.audioBucketId,
         audioObjectPath: item.audioObjectPath,
+        audioAssetId: item.audioAssetId,
+        audioMimeType: item.audioMimeType,
+        audioFileSizeBytes: item.audioFileSizeBytes,
+        audioChecksum: item.audioChecksum,
+        audioIsDownloadable: item.audioIsDownloadable,
+        audioCreatedAt: item.audioCreatedAt,
       );
 
   Future<List<Map<String, dynamic>>> _refreshScope({
