@@ -52,7 +52,7 @@ class MyketPurchaseService {
 
   void _logResponse(String name, Object? body, {int? statusCode}) {
     _log('$name RESPONSE', {
-      if (statusCode != null) 'statusCode': statusCode,
+      'statusCode': ?statusCode,
       'body': body,
     });
   }
@@ -149,7 +149,7 @@ class MyketPurchaseService {
     final createOrderRequest = {'subcategoryId': databaseSubcategoryId};
     _logRequest('myket-create-order', createOrderRequest);
     final createOrderWatch = Stopwatch()..start();
-    final orderResponse;
+    late final dynamic orderResponse;
     try {
       orderResponse = await _client.functions.invoke(
         'myket-create-order',
@@ -267,7 +267,7 @@ class MyketPurchaseService {
       };
     _logRequest('myket-verify-purchase', verificationRequest);
     final verifyWatch = Stopwatch()..start();
-    final verificationResponse;
+    late final dynamic verificationResponse;
     try {
       verificationResponse = await _client.functions.invoke(
         'myket-verify-purchase',
