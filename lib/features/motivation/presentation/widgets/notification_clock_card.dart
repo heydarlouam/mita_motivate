@@ -95,20 +95,21 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  isPersian ? 'یادآوری‌ها' : 'TIME REMINDERS',
+                  'TIME REMINDERS',
                   textAlign: TextAlign.right,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    letterSpacing: isPersian ? 0 : 1.3,
+                    letterSpacing: 1.3,
                     fontWeight: FontWeight.w800,
                     color: colors.primary,
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  isPersian ? 'یادآوری زمان' : 'Time reminders',
-                  textAlign: TextAlign.right,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
+                const Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text(
+                    'یادآوری زمان',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),
               ],
