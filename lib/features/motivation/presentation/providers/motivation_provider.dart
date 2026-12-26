@@ -219,8 +219,6 @@ class MotivationProvider extends ChangeNotifier {
       final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v3:$categoryId');
       final shouldRefresh = !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
-      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] refresh decision; '
-          'hasSnapshot=$hasSnapshot; shouldRefresh=$shouldRefresh; scope=$scopeKey');
       if (shouldRefresh) {
         try {
           final refreshed =
