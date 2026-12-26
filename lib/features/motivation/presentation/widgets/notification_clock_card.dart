@@ -86,10 +86,9 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Align(
-            alignment: Alignment.centerRight,
+          child: Center(
             child: SizedBox(
-              width: double.infinity,
+              width: diameter,
               child: Directionality(
                 textDirection: TextDirection.rtl,
                 child: Column(
