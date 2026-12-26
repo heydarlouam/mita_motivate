@@ -33,15 +33,10 @@ class FavoritesProvider extends ChangeNotifier {
     locator<CentralSyncService>().registerFavoritesSync(
       () => _syncForCurrentAccount(notifyState: false),
     );
-    _authSubscription = _client.auth.onAuthStateChange.listen((state) {
-      // A login or restored session should hydrate this account's favorites
-      // from the cloud. Do not sync on token refreshes or ordinary page opens.
-      if (state.event == AuthChangeEvent.signedIn ||
-          state.event == AuthChangeEvent.initialSession) {
-        unawaited(_handleAuthenticatedSession());
-      } else {
-        unawaited(_loadLocalFavoritesForCurrentAccount());
-      }
+    // Authentication changes only switch the local favorites namespace.
+    // Cloud transfer and restoration are available exclusively through Sync Now.
+    _authSubscription = _client.auth.onAuthStateChange.listen((_) {
+      unawaited(_loadLocalFavoritesForCurrentAccount());
     });
     unawaited(_init());
   }
@@ -59,18 +54,6 @@ class FavoritesProvider extends ChangeNotifier {
 
   Future<void> _init() async {
     await _loadLocalFavoritesForCurrentAccount();
-  }
-
-  Future<void> _handleAuthenticatedSession() async {
-    await _loadLocalFavoritesForCurrentAccount();
-    if (_client.auth.currentUser == null) return;
-    try {
-      await _syncForCurrentAccount();
-    } catch (error, stackTrace) {
-      // Keep the local list available when the network is unavailable.
-      debugPrint('[MITA_FAVORITES][AUTH] cloud hydration failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
-    }
   }
 
   Future<void> _loadLocalFavoritesForCurrentAccount() async {
@@ -498,22 +481,31 @@ class FavoritesProvider extends ChangeNotifier {
       if (item == null) continue;
       snapshots.add({
         'id': item.id,
+        'contentItemId': item.contentItemId,
+        'contentType': item.contentType,
         'title': item.title,
         'content': item.content,
+        'description': item.description,
         'categoryId': item.categoryId,
         'subcategoryId': item.subcategoryId,
+        'categoryUuid': item.categoryUuid,
+        'subcategoryUuid': item.subcategoryUuid,
         'iconKey': item.iconKey,
         'language': item.language,
         'accessLevel': item.accessLevel,
-        if (item is MusicItemModel && item.durationSec != null)
+        'displayOrder': item.displayOrder,
+        'publishedAt': item.publishedAt,
+        'isPublished': item.isPublished,
+        if (item is MusicItemModel) ...{
           'durationSec': item.durationSec,
-        'type': item is QuoteItemModel
-            ? 'quote'
-            : item is MusicItemModel
-                ? 'music'
-                : item is MantraItemModel
-                    ? 'mantra'
-                    : 'unknown',
+          'audioBucketId': item.audioBucketId,
+          'audioObjectPath': item.audioObjectPath,
+        },
+        'type': item is MusicItemModel
+            ? 'music'
+            : item is MantraItemModel
+                ? 'mantra'
+                : 'quote',
       });
     }
     await _storage.setString(_itemSnapshotsKey(userId), jsonEncode(snapshots));
@@ -583,8 +575,7 @@ class FavoritesProvider extends ChangeNotifier {
   }
 
   Future<void> _hydrateMissing() async {
-    // This method is intentionally local-only. Opening Favorites must never
-    // fetch catalog rows or signed Storage URLs from Supabase.
+    // Local-only: opening Favorites never contacts Supabase or requests URLs.
     final raw = _storage.getString(_itemSnapshotsKey(
       _client.auth.currentUser?.id,
     ));
@@ -599,48 +590,90 @@ class FavoritesProvider extends ChangeNotifier {
         if (id == null || !_ids.contains(id) || _cache.containsKey(id)) {
           continue;
         }
+
+        final type = row['type']?.toString();
+        final contentType = row['contentType']?.toString() ??
+            (type == 'music' ? 'audio' : type ?? 'quote');
         final common = {
           'id': id,
+          'contentItemId': row['contentItemId']?.toString(),
+          'contentType': contentType,
           'title': row['title']?.toString() ?? '',
           'content': row['content']?.toString() ?? '',
+          'description': row['description']?.toString(),
           'categoryId': row['categoryId']?.toString() ?? '',
           'subcategoryId': row['subcategoryId']?.toString() ?? '',
+          'categoryUuid': row['categoryUuid']?.toString(),
+          'subcategoryUuid': row['subcategoryUuid']?.toString(),
           'iconKey': row['iconKey']?.toString(),
           'language': row['language']?.toString() ?? 'fa',
           'accessLevel': row['accessLevel']?.toString() ?? 'free',
+          'displayOrder': (row['displayOrder'] as num?)?.toInt() ?? 0,
+          'publishedAt': row['publishedAt']?.toString(),
+          'isPublished': row['isPublished'] as bool? ?? true,
         };
-        final type = row['type']?.toString();
-        if (type == 'quote') {
-          _cache[id] = QuoteItemModel(
-            id: common['id'] as String,
-            title: common['title'] as String,
-            content: common['content'] as String,
-            categoryId: common['categoryId'] as String,
-            subcategoryId: common['subcategoryId'] as String,
-            iconKey: common['iconKey'],
-            language: common['language'] as String,
-            accessLevel: common['accessLevel'] as String,
-          );
-        } else if (type == 'music') {
+
+        if (type == 'music' || contentType == 'audio') {
           _cache[id] = MusicItemModel(
-            id: common['id'] as String,
+            id: id,
             title: common['title'] as String,
             content: common['content'] as String,
+            description: common['description'] as String?,
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
-            iconKey: common['iconKey'],
+            categoryUuid: common['categoryUuid'] as String?,
+            subcategoryUuid: common['subcategoryUuid'] as String?,
+            iconKey: common['iconKey'] as String?,
             language: common['language'] as String,
             accessLevel: common['accessLevel'] as String,
+            contentItemId: common['contentItemId'] as String?,
+            contentType: contentType,
+            displayOrder: common['displayOrder'] as int,
+            publishedAt: common['publishedAt'] as String?,
+            isPublished: common['isPublished'] as bool,
             durationSec: (row['durationSec'] as num?)?.toInt(),
+            audioBucketId: row['audioBucketId']?.toString(),
+            audioObjectPath: row['audioObjectPath']?.toString(),
           );
-        } else if (type == 'mantra') {
+        } else if (type == 'mantra' || contentType == 'mantra') {
           _cache[id] = MantraItemModel(
-            id: common['id'] as String,
+            id: id,
             title: common['title'] as String,
             content: common['content'] as String,
+            description: common['description'] as String?,
             categoryId: common['categoryId'] as String,
             subcategoryId: common['subcategoryId'] as String,
-            iconKey: common['iconKey'],
+            categoryUuid: common['categoryUuid'] as String?,
+            subcategoryUuid: common['subcategoryUuid'] as String?,
+            iconKey: common['iconKey'] as String?,
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
+            contentItemId: common['contentItemId'] as String?,
+            contentType: contentType,
+            displayOrder: common['displayOrder'] as int,
+            publishedAt: common['publishedAt'] as String?,
+            isPublished: common['isPublished'] as bool,
+          );
+        } else {
+          // Unknown future content types retain their Supabase contentType
+          // while using the generic text-item presentation model.
+          _cache[id] = QuoteItemModel(
+            id: id,
+            title: common['title'] as String,
+            content: common['content'] as String,
+            description: common['description'] as String?,
+            categoryId: common['categoryId'] as String,
+            subcategoryId: common['subcategoryId'] as String,
+            categoryUuid: common['categoryUuid'] as String?,
+            subcategoryUuid: common['subcategoryUuid'] as String?,
+            iconKey: common['iconKey'] as String?,
+            language: common['language'] as String,
+            accessLevel: common['accessLevel'] as String,
+            contentItemId: common['contentItemId'] as String?,
+            contentType: contentType,
+            displayOrder: common['displayOrder'] as int,
+            publishedAt: common['publishedAt'] as String?,
+            isPublished: common['isPublished'] as bool,
           );
         }
       }
