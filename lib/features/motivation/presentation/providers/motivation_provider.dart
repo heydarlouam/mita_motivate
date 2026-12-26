@@ -99,30 +99,66 @@ class MotivationProvider extends ChangeNotifier {
     _itemCache[it.id] = it;
   }
 
+  /// Reads the category-scoped catalog without mutating the subcategory
+  /// list currently displayed by a MotivationFlowScreen.
+  Future<SubcategoryModel?> _findCatalogSubcategory(
+    String categorySlug,
+    String subcategorySlug,
+  ) async {
+    final cached = await _catalogCache.getCachedSubcategories(categorySlug);
+    var catalog = cached;
+    final hasSnapshot =
+        await _catalogCache.hasSnapshot('subcategories:v4:$categorySlug');
+    final shouldRefresh = !hasSnapshot ||
+        await _catalogCache.subcategoriesNeedRefresh(categorySlug);
+
+    if (shouldRefresh) {
+      try {
+        catalog = await _catalogCache.refreshSubcategories(categorySlug);
+      } catch (refreshError, stackTrace) {
+        debugPrint(
+          '[MITA_ACCESS_TRACE][CATALOG] category=$categorySlug refresh failed: $refreshError',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+        // A previously cached catalog remains usable, matching the normal
+        // screen loader's stale-while-revalidate behavior.
+        if (cached.isEmpty) return null;
+      }
+    }
+
+    for (final candidate in catalog) {
+      if (candidate.categoryId == categorySlug &&
+          candidate.id == subcategorySlug &&
+          candidate.isPublished) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
   /// Resolve paid access exclusively from the verified receipt snapshot in
-  /// SQLite. Network/Myket verification belongs only to the checkout flow.
+  /// SQLite. This check must not change the screen's shared catalog state.
   Future<bool> _canAccessSubcategory(
     String categorySlug,
     String subcategorySlug,
   ) async {
     final authenticated = Supabase.instance.client.auth.currentUser != null;
     debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=$authenticated');
-    final loaded = await loadSubcategories(categorySlug);
-    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog result; loaded=$loaded; count=${subcategories.length}; error=$error');
-    if (!loaded) return false;
 
     SubcategoryModel? catalogItem;
-    for (final candidate in subcategories) {
-      if (candidate.id == subcategorySlug && candidate.isPublished) {
-        catalogItem = candidate;
-        break;
-      }
+    try {
+      catalogItem = await _findCatalogSubcategory(categorySlug, subcategorySlug);
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog read failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return false;
     }
+
     if (catalogItem == null) {
       debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=subcategory_missing_or_unpublished');
       return false;
     }
-    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] subcategory; id=${catalogItem.id}; databaseId=${catalogItem.databaseId}; access=${catalogItem.accessLevel}; published=${catalogItem.isPublished}');
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] subcategory; id=${catalogItem.id}; category=${catalogItem.categoryId}; databaseId=${catalogItem.databaseId}; access=${catalogItem.accessLevel}; published=${catalogItem.isPublished}');
     if (!catalogItem.isPaid) {
       debugPrint('[MITA_ACCESS_TRACE][RESOLVE] ALLOW; reason=free');
       return true;
@@ -160,8 +196,9 @@ class MotivationProvider extends ChangeNotifier {
     }
 
     final accessible = <ItemEntity>[];
-    // These checks intentionally run sequentially because loadSubcategories
-    // updates shared provider state and uses a latest-request-wins token.
+    // Access checks read category-scoped cache snapshots and do not mutate
+    // the screen-level subcategories state. Keep the loop sequential to
+    // avoid unnecessary concurrent catalog refreshes.
     for (final group in groups.values) {
       final first = group.first;
       if (await _canAccessSubcategory(first.categoryId, first.subcategoryId)) {
