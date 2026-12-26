@@ -14,8 +14,6 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    // Keep the Dart/Android source namespace unchanged; only the installed
-    // application identity is switched for the isolated Myket test.
     namespace = "com.mita.mita_motivate"
     compileSdk = flutter.compileSdkVersion
     defaultConfig {
@@ -42,9 +40,7 @@ android {
     }
 
     defaultConfig {
-        // TEMPORARY: matches the existing TeamType Myket application.
-        // Revert to com.mita.mita_motivate before merging to solid.
-        applicationId = "ir.tmlinks.tmtype"
+        applicationId = "com.mita.mita_motivate"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
