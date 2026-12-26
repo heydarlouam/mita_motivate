@@ -37,8 +37,10 @@ class CatalogCacheService {
     return userId == null ? 'anon' : 'user:$userId';
   }
 
+  // v4 invalidates older subcategory snapshots that may not contain the
+  // Supabase database UUID required to match verified purchase receipts.
   String _subcategoryScope(String categoryId) =>
-      'subcategories:v3:$categoryId';
+      'subcategories:v4:$categoryId';
 
   String _itemsScope(String categoryId, String subcategoryId) =>
       'items:$visibilityScope:v3:$categoryId:$subcategoryId';
