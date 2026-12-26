@@ -247,7 +247,7 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
 
       // Only after free access or a verified Myket receipt do we ask the provider for content.
       debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] content load START; paid=${activeSubcategory.isPaid}');
-      final loaded = await provider.loadItems(widget.category.id, activeSubcategory.id, forceRefresh: activeSubcategory.isPaid);
+      final loaded = await provider.loadItems(widget.category.id, activeSubcategory.id);
       debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] content load RESULT; loaded=$loaded; itemCount=${provider.items.length}; elapsedMs=${trace.elapsedMilliseconds}');
       if (!mounted) return;
       setState(() {
