@@ -202,7 +202,7 @@ class MotivationProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> loadSubcategories(String categoryId) async {
+  Future<bool> loadSubcategories(String categoryId, {bool forceRefresh = false}) async {
     final requestId = ++_subcategoriesRequestId;
     subcategories = [];
     isLoading = true;
@@ -217,7 +217,8 @@ class MotivationProvider extends ChangeNotifier {
       notifyListeners();
 
       final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v3:$categoryId');
-      final shouldRefresh = !hasSnapshot ||
+      final shouldRefresh = forceRefresh ||
+          !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
       if (shouldRefresh) {
         try {
@@ -231,8 +232,8 @@ class MotivationProvider extends ChangeNotifier {
             '[MITA_CATALOG][SUBCATEGORIES] category=$categoryId refresh failed: $refreshError',
           );
           debugPrintStack(stackTrace: stackTrace);
-          if (cached.isEmpty) {
-            error = 'دریافت زیر‌دسته‌ها انجام نشد. اتصال اینترنت را بررسی کنید.';
+          if (cached.isEmpty || forceRefresh) {
+            error = 'دریافت تازهٔ زیر‌دسته‌ها انجام نشد. برای جلوگیری از باز شدن اشتباه بخش پولی، دوباره تلاش کنید.';
           }
         }
       }
