@@ -222,8 +222,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 const SizedBox(height: 12),
-                const NotificationClockCard(),
-                const SizedBox(height: 12),
                 const PermissionStatusBanner(),
                 const SizedBox(height: 12),
               if (recommendation != null) ...[
@@ -277,6 +275,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 )),
+              const SizedBox(height: 12),
+              const NotificationClockCard(),
               const SizedBox(height: 20),
               _heading("روند فعالیت و تعاملات تو", "YOUR ACTIVITY"),
               const SizedBox(height: 10),
