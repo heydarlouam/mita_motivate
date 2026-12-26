@@ -17,6 +17,8 @@ class MantraItemModel extends ItemEntity {
     super.subcategoryUuid,
     super.displayOrder,
     super.publishedAt,
+    super.createdAt,
+    super.updatedAt,
     super.isPublished,
   });
 
@@ -36,6 +38,8 @@ class MantraItemModel extends ItemEntity {
       subcategoryUuid: json['subcategoryUuid']?.toString(),
       displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
       publishedAt: json['publishedAt']?.toString(),
+      createdAt: json['createdAt']?.toString(),
+      updatedAt: json['updatedAt']?.toString(),
       isPublished: json['isPublished'] as bool? ?? true,
       iconKey: json['iconKey']?.toString(),
       description: json['description']?.toString(),
@@ -61,6 +65,8 @@ class MantraItemModel extends ItemEntity {
       'accessLevel': accessLevel,
       'displayOrder': displayOrder,
       'publishedAt': publishedAt,
+      'createdAt': createdAt,
+      'updatedAt': updatedAt,
       'isPublished': isPublished,
     };
   }
