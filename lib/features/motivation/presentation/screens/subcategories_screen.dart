@@ -1,6 +1,7 @@
 import "package:flutter/material.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/payments/myket_purchase_service.dart";
+import "package:mita_motivate/core/orders/orders_cache_service.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
@@ -23,6 +24,7 @@ class SubcategoriesScreen extends StatefulWidget {
 
 class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
   bool _loaded = false;
+  Set<String> _ownedSubcategoryIds = <String>{};
 
   @override
   void initState() {
@@ -31,6 +33,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       if (!mounted || _loaded) return;
       _loaded = true;
       context.read<MotivationProvider>().loadSubcategories(widget.category.id);
+      _loadCachedPurchaseStatus();
     });
   }
 
@@ -48,6 +51,20 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _loadCachedPurchaseStatus() async {
+    if (!context.read<AuthProvider>().isAuthenticated) return;
+    try {
+      final owned = await locator<OrdersCacheService>()
+          .readVerifiedSubcategoryIds();
+      if (!mounted) return;
+      setState(() => _ownedSubcategoryIds = owned);
+      debugPrint('[MITA_SUBCATEGORY_ACCESS] loaded verified purchases from SQLite; count=${owned.length}');
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_SUBCATEGORY_ACCESS] local purchase cache read failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 
   IconData _subcategoryIcon(String? key) {
@@ -85,73 +102,116 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     };
   }
 
+  Future<bool?> _showPurchaseConfirmationSheet(SubcategoryModel subcategory) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colors.outlineVariant,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Container(
+              width: 58,
+              height: 58,
+              decoration: BoxDecoration(
+                color: colors.tertiary.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(19),
+              ),
+              child: Icon(Icons.lock_rounded, color: colors.tertiary, size: 28),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'دسترسی به محتوای ویژه',
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'برای دسترسی به «${subcategory.title}» باید این بسته را خریداری کنی.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.7,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (subcategory.priceDisplay?.isNotEmpty == true) ...[
+              const SizedBox(height: 12),
+              Text(
+                subcategory.priceDisplay!,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: colors.primary,
+                ),
+              ),
+            ],
+            const SizedBox(height: 22),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(sheetContext).pop(true),
+                child: const Text('خرید و ادامه'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => Navigator.of(sheetContext).pop(false),
+                child: const Text('فعلاً نه'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openSubcategory(SubcategoryModel tappedBox) async {
     final navigator = Navigator.of(context);
     final rootNavigator = Navigator.of(context, rootNavigator: true);
     final messenger = ScaffoldMessenger.of(context);
 
-    // Never trust a possibly stale local access_level when deciding whether
-    // to expose a subcategory. Revalidate the catalog record before routing.
-    debugPrint('[MITA_PURCHASE_FLOW][UI] tap received; '
-        'categorySlug=${widget.category.id}; subcategorySlug=${tappedBox.id}; '
-        'cachedAccess=${tappedBox.accessLevel}');
+    // Subcategory metadata is loaded once when this screen opens and refreshed
+    // by the catalog's normal cache policy. Never query the server per tile tap.
+    final activeBox = tappedBox;
+    if (!activeBox.isPublished) return;
 
-    final catalog = context.read<MotivationProvider>();
-    final refreshWatch = Stopwatch()..start();
-    debugPrint('[MITA_PURCHASE_TRACE][CATALOG] refresh request; category=${widget.category.id}; tapped=${tappedBox.id}');
-    final refreshed = await catalog.loadSubcategories(
-      widget.category.id,
-      forceRefresh: true,
-    );
-    debugPrint('[MITA_PURCHASE_TRACE][CATALOG] refresh response; success=$refreshed; elapsedMs=${refreshWatch.elapsedMilliseconds}; count=${catalog.subcategories.length}; error=${catalog.error}');
-    if (!mounted) return;
-    if (!refreshed) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('وضعیت دسترسی این بخش بررسی نشد. لطفاً دوباره تلاش کنید.'),
-        ),
-      );
-      return;
-    }
-
-    SubcategoryModel? activeBox;
-    for (final candidate in catalog.subcategories) {
-      if (candidate.id == tappedBox.id) {
-        activeBox = candidate;
-        break;
-      }
-    }
-    if (activeBox == null || !activeBox.isPublished) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('این زیر‌دسته در حال حاضر در دسترس نیست.')),
-      );
-      return;
-    }
-
-    debugPrint('[MITA_PURCHASE_FLOW][UI] authoritative access resolved; '
-        'subcategorySlug=${activeBox.id}; access=${activeBox.accessLevel}; '
-        'databaseId=${activeBox.databaseId}; sku=${activeBox.sku}; published=${activeBox.isPublished}; price=${activeBox.priceDisplay}');
+    debugPrint('[MITA_PURCHASE_FLOW][UI] tap; subcategory=${activeBox.id}; '
+        'paid=${activeBox.isPaid}; locallyOwned=${_ownedSubcategoryIds.contains(activeBox.databaseId)}');
 
     void openItems({bool forceRefresh = false}) {
       navigator.push(MaterialPageRoute(
         builder: (_) => ItemsScreen(
           category: widget.category,
-          subcategory: activeBox!,
+          subcategory: activeBox,
           forceRefreshOnOpen: forceRefresh,
         ),
       ));
     }
 
-    // Free content opens directly. Paid content must go through entitlement
-    // verification and checkout; no ItemsScreen is created before purchase.
     if (!activeBox.isPaid) {
-      debugPrint('[MITA_PURCHASE_FLOW][UI] verified free subcategory -> open items');
       openItems();
       return;
     }
 
     final isAuthenticated = context.read<AuthProvider>().isAuthenticated;
-    debugPrint('[MITA_PURCHASE_FLOW][UI] paid subcategory; authenticated=$isAuthenticated');
     if (!isAuthenticated) {
       messenger.showSnackBar(
         const SnackBar(content: Text("برای خرید این بخش ابتدا وارد حساب کاربری شوید.")),
@@ -167,29 +227,17 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       return;
     }
 
-    try {
-      final entitlementWatch = Stopwatch()..start();
-      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check started; userAuthenticated=true; databaseSubcategoryId=$databaseSubcategoryId');
-      final alreadyOwned = await locator<MyketPurchaseService>()
-          .hasVerifiedEntitlement(databaseSubcategoryId);
-      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check finished; owned=$alreadyOwned; elapsedMs=${entitlementWatch.elapsedMilliseconds}');
-      if (!mounted) return;
-      if (alreadyOwned) {
-        openItems(forceRefresh: true);
-        return;
-      }
-    } catch (error, stackTrace) {
-      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check ERROR: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text("بررسی مجوز خرید انجام نشد: $error")),
-      );
+    // Cached verified receipt drives the tile state and avoids a per-item
+    // entitlement request. ItemsScreen still performs the authoritative gate
+    // before reading protected content.
+    if (_ownedSubcategoryIds.contains(databaseSubcategoryId)) {
+      openItems(forceRefresh: true);
       return;
     }
 
-    debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] entitlement absent -> checkout branch entered; subcategoryId=$databaseSubcategoryId');
-    debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement absent; starting checkout directly');
+    final confirmed = await _showPurchaseConfirmationSheet(activeBox);
+    if (!mounted || confirmed != true) return;
+
     showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -200,28 +248,39 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     );
 
     try {
-      final checkoutWatch = Stopwatch()..start();
-      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory CALL');
       final receipt = await locator<MyketPurchaseService>()
           .purchaseSubcategory(databaseSubcategoryId);
-      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory RETURN; elapsedMs=${checkoutWatch.elapsedMilliseconds}; orderId=${receipt.orderId}; purchaseIdPresent=${receipt.purchaseId?.isNotEmpty == true}; receiptSubcategory=${receipt.subcategoryId}; requestedSubcategory=$databaseSubcategoryId; sku=${receipt.sku}; restored=${receipt.restored}');
-      debugPrint('[MITA_PURCHASE_FLOW][UI] purchase service returned; '
-          'subcategoryMatches=${receipt.subcategoryId == databaseSubcategoryId}; '
-          'restored=${receipt.restored}; sku=${receipt.sku}');
       if (!mounted) return;
-      if (receipt.subcategoryId != databaseSubcategoryId) {
-        throw StateError("خرید تأیید شد اما بخش خریداری‌شده با درخواست مطابقت ندارد.");
+      if (receipt.subcategoryId != databaseSubcategoryId ||
+          receipt.purchaseId == null ||
+          receipt.purchaseId!.isEmpty) {
+        throw StateError("خرید تأیید شد اما اطلاعات رسید با این زیر‌دسته مطابقت ندارد.");
       }
+
+      // Refresh the local projection after server verification so the lock
+      // changes to open immediately without waiting for the next app launch.
+      try {
+        final owned = await locator<OrdersCacheService>().refreshAndMerge();
+        final ids = await locator<OrdersCacheService>().readVerifiedSubcategoryIds();
+        if (mounted) setState(() => _ownedSubcategoryIds = ids);
+        debugPrint('[MITA_SUBCATEGORY_ACCESS] purchase cache refreshed; orders=${owned.length}; owned=${ids.length}');
+      } catch (cacheError) {
+        debugPrint('[MITA_SUBCATEGORY_ACCESS] post-purchase cache refresh failed: $cacheError');
+      }
+
       rootNavigator.pop();
       messenger.showSnackBar(
-        const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی دائمی فعال شد.")),
+        const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی فعال شد.")),
       );
-      debugPrint('[MITA_PURCHASE_TRACE][NAVIGATION] verified receipt accepted -> pushing ItemsScreen; forceRefresh=true');
-      debugPrint('[MITA_PURCHASE_FLOW][UI] opening items after verified purchase');
       openItems(forceRefresh: true);
+    } on MyketPurchaseCancelled {
+      if (!mounted) return;
+      rootNavigator.pop();
+      messenger.showSnackBar(
+        const SnackBar(content: Text("خرید لغو شد. هر زمان خواستی می‌تونی دوباره تلاش کنی.")),
+      );
     } catch (error, stackTrace) {
-      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory ERROR: $error');
-      debugPrint('[MITA_PURCHASE_FLOW][UI] purchase flow failed: $error');
+      debugPrint('[MITA_PURCHASE_FLOW][UI] checkout failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       rootNavigator.pop();
@@ -297,6 +356,28 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
                   if (box.priceDisplay?.isNotEmpty == true)
                     Flexible(child: Text(box.priceDisplay!, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900))),
+                  if (box.isPaid) ...[
+                    const SizedBox(width: 6),
+                    Icon(
+                      _ownedSubcategoryIds.contains(box.databaseId)
+                          ? Icons.lock_open_rounded
+                          : Icons.lock_rounded,
+                      size: 17,
+                      color: _ownedSubcategoryIds.contains(box.databaseId)
+                          ? Colors.green
+                          : colors.tertiary,
+                    ),
+                    if (_ownedSubcategoryIds.contains(box.databaseId)) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        'خریداری شده',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Colors.green,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ],
                 ]),
               ]),
             ),
