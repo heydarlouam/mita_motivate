@@ -30,3 +30,13 @@
 - قبل از production migration، SQL و اثرات destructive بازبینی شود.
 - secret و داده شخصی واقعی در migration/seed قرار نگیرد.
 - Supabase CLI در محیط اجرای این کار نصب نبود؛ migrationها از طریق ابزار رسمی متصل Supabase اجرا و history از خود پروژه خوانده شد. برای توسعه محلی بعدی CLI نصب و پروژه link شود.
+
+
+## Myket purchase finalization (2026-12-26)
+
+| Version | File | Purpose | Status |
+|---|---|---|---|
+| 20261226092517 | `20261226092517_finalize_myket_purchase_atomically.sql` | ثبت اتمیک خرید تأییدشده در purchases، تغییر وضعیت orders و ثبت transactions؛ جلوگیری از استفاده مجدد از token و پشتیبانی از retry امن | Applied |
+| 20261226092555 | `20261226092555_expose_myket_purchase_finalizer_for_edge_function.sql` | wrapper قابل فراخوانی از PostgREST برای Edge Function؛ اجرای تابع فقط برای service_role مجاز است | Applied |
+
+تابع نهایی‌سازی خرید فقط پس از تأیید server-side رسید با API رسمی Myket باید فراخوانی شود. نقش‌های `anon` و `authenticated` مجوز اجرای آن را ندارند. هیچ secret مربوط به Myket در migration ذخیره نشده است.
