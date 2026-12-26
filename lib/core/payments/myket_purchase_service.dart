@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:myket_iap/myket_iap.dart';
 import 'package:myket_iap/util/iab_result.dart';
@@ -147,12 +145,21 @@ class MyketPurchaseService {
     final createOrderRequest = {'subcategoryId': databaseSubcategoryId};
     _logRequest('myket-create-order', createOrderRequest);
     final createOrderWatch = Stopwatch()..start();
-    final orderResponse = await _client.functions.invoke(
-      'myket-create-order',
-      body: createOrderRequest,
-    );
-    _logResponse('myket-create-order', orderResponse.data,
-        statusCode: orderResponse.status);
+    final orderResponse;
+    try {
+      orderResponse = await _client.functions.invoke(
+        'myket-create-order',
+        body: createOrderRequest,
+      );
+      _logResponse('myket-create-order', orderResponse.data,
+          statusCode: orderResponse.status);
+    } catch (error, stackTrace) {
+      _log('myket-create-order ERROR', {
+        'error': error.toString(), 'stackTrace': stackTrace.toString(),
+        'elapsedMs': createOrderWatch.elapsedMilliseconds,
+      });
+      rethrow;
+    }
     _log('myket-create-order TIMING', {'elapsedMs': createOrderWatch.elapsedMilliseconds});
     final order = _asMap(orderResponse.data);
     final orderId = _requiredString(order, 'orderId');
@@ -225,12 +232,21 @@ class MyketPurchaseService {
       };
     _logRequest('myket-verify-purchase', verificationRequest);
     final verifyWatch = Stopwatch()..start();
-    final verificationResponse = await _client.functions.invoke(
-      'myket-verify-purchase',
-      body: verificationRequest,
-    );
-    _logResponse('myket-verify-purchase', verificationResponse.data,
-        statusCode: verificationResponse.status);
+    final verificationResponse;
+    try {
+      verificationResponse = await _client.functions.invoke(
+        'myket-verify-purchase',
+        body: verificationRequest,
+      );
+      _logResponse('myket-verify-purchase', verificationResponse.data,
+          statusCode: verificationResponse.status);
+    } catch (error, stackTrace) {
+      _log('myket-verify-purchase ERROR', {
+        'error': error.toString(), 'stackTrace': stackTrace.toString(),
+        'elapsedMs': verifyWatch.elapsedMilliseconds,
+      });
+      rethrow;
+    }
     _log('myket-verify-purchase TIMING', {'elapsedMs': verifyWatch.elapsedMilliseconds});
     final verification = _asMap(verificationResponse.data);
     debugPrint('[MYKET_FLOW][VERIFY] result; verified=${verification['verified']}; '
