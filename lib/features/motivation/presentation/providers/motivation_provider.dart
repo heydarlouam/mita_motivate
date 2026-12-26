@@ -216,7 +216,7 @@ class MotivationProvider extends ChangeNotifier {
       subcategories = cached;
       notifyListeners();
 
-      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v2:$categoryId');
+      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v3:$categoryId');
       final shouldRefresh = !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
       if (shouldRefresh) {
@@ -249,7 +249,7 @@ class MotivationProvider extends ChangeNotifier {
     }
     return requestId == _subcategoriesRequestId && error == null &&
         (subcategories.isNotEmpty ||
-            await _catalogCache.hasSnapshot('subcategories:v2:$categoryId'));
+            await _catalogCache.hasSnapshot('subcategories:v3:$categoryId'));
   }
 
   Future<bool> loadItems(
