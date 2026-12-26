@@ -32,7 +32,7 @@ class MyketPurchaseService {
   }
 
   Future<void> _initialize() async {
-    if (!kIsWeb && !Platform.isAndroid) {
+    if (kIsWeb || !Platform.isAndroid) {
       throw UnsupportedError('خرید مایکت فقط روی اندروید پشتیبانی می‌شود.');
     }
     if (_rsaPublicKey.trim().isEmpty) {
