@@ -173,6 +173,22 @@ class MyketPurchaseService {
     debugPrint('[MYKET_FLOW][ORDER] created; orderId=$orderId; sku=$sku; '
         'payloadPresent=${developerPayload.isNotEmpty}');
 
+    // Ask Myket for the live product details before opening its native
+    // purchase confirmation UI. Do not proceed if Myket cannot resolve the SKU.
+    debugPrint('[MYKET_FLOW][PRODUCT_CHECK] querying Myket; sku=$sku');
+    final productDetails = await queryProductDetails([sku]);
+    final product = productDetails[sku];
+    if (product == null) {
+      _log('MYKET PRODUCT CHECK FAILED', {
+        'reason': 'sku_not_returned_by_myket',
+        'sku': sku,
+        'returnedSkus': productDetails.keys.toList(),
+      });
+      throw StateError('محصول خرید در مایکت پیدا نشد. لطفاً بعداً دوباره تلاش کن.');
+    }
+    debugPrint('[MYKET_FLOW][PRODUCT_CHECK] product found; sku=$sku; '
+        'price=${product['price']}');
+
     _logRequest('MYKET launchPurchaseFlow', {
       'sku': sku, 'payload': developerPayload,
     });
