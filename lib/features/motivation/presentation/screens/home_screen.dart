@@ -83,6 +83,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                const NotificationClockCard(),
+                const SizedBox(height: 16),
                   Icon(
                     Icons.logout_rounded,
                     size: 32,
@@ -223,8 +225,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
-                const SizedBox(height: 12),
-                const NotificationClockCard(),
                 const SizedBox(height: 12),
               if (recommendation != null) ...[
                 const SizedBox(height: 8),
