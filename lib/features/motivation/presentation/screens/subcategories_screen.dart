@@ -85,10 +85,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     };
   }
 
-  Future<void> _openSubcategory(
-    BuildContext context,
-    SubcategoryModel box,
-  ) async {
+  Future<void> _openSubcategory(SubcategoryModel box) async {
     final navigator = Navigator.of(context);
     final rootNavigator = Navigator.of(context, rootNavigator: true);
     final messenger = ScaffoldMessenger.of(context);
@@ -241,7 +238,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
           return MotionEntrance(
             delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
             child: NeumorphicSurface(
-              onTap: () => _openSubcategory(context, box),
+              onTap: () => _openSubcategory(box),
               radius: 21, depth: 7, padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
