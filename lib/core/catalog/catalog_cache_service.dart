@@ -38,7 +38,7 @@ class CatalogCacheService {
   }
 
   String _subcategoryScope(String categoryId) =>
-      'subcategories:v2:$categoryId';
+      'subcategories:v3:$categoryId';
 
   String _itemsScope(String categoryId, String subcategoryId) =>
       'items:$visibilityScope:v3:$categoryId:$subcategoryId';
@@ -132,7 +132,7 @@ class CatalogCacheService {
         final rows = await _client
             .from('subcategories')
             .select(
-              'slug, title, description, icon_key, access_level, sku, price_display, currency, '
+              'id, slug, title, description, icon_key, access_level, sku, price_display, currency, '
               'display_order, is_published, updated_at, categories!inner(slug)',
             )
             .eq('is_published', true)
@@ -148,6 +148,7 @@ class CatalogCacheService {
               : Map<String, dynamic>.from(relation as Map);
           final subcategory = SubcategoryModel(
             id: row['slug'].toString(),
+            databaseId: row['id']?.toString(),
             title: row['title']?.toString() ?? '',
             categoryId: category['slug'].toString(),
             iconKey: row['icon_key']?.toString(),
