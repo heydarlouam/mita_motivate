@@ -111,6 +111,22 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       return;
     }
 
+    try {
+      final alreadyOwned = await locator<MyketPurchaseService>()
+          .hasVerifiedEntitlement(box.id);
+      if (!mounted) return;
+      if (alreadyOwned) {
+        openItems(forceRefresh: true);
+        return;
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("بررسی مجوز خرید انجام نشد: $error")),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
