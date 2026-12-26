@@ -114,8 +114,9 @@ class MyketPurchaseService {
       'filters': {'store': 'myket', 'verification_status': 'verified'},
     });
     final user = _client.auth.currentUser;
-    if (user == null) return false;
+    if (user == null) { _log('ENTITLEMENT QUERY SKIPPED', {'reason': 'no_authenticated_user'}); return false; }
     final stopwatch = Stopwatch()..start();
+    try {
     final row = await _client
         .from('purchases')
         .select('id')
@@ -129,6 +130,10 @@ class MyketPurchaseService {
       'found': row != null, 'row': row, 'elapsedMs': stopwatch.elapsedMilliseconds,
     });
     return row != null;
+    } catch (error, stackTrace) {
+      _log('ENTITLEMENT QUERY ERROR', {'error': error.toString(), 'stackTrace': stackTrace.toString(), 'elapsedMs': stopwatch.elapsedMilliseconds});
+      rethrow;
+    }
   }
 
   /// Starts an authenticated order, launches Myket checkout, and verifies the
@@ -139,6 +144,7 @@ class MyketPurchaseService {
     if (user == null) {
       throw StateError('برای خرید ابتدا وارد حساب کاربری شوید.');
     }
+    _log('PURCHASE START', {'subcategoryId': databaseSubcategoryId, 'userAuthenticated': true, 'platform': defaultTargetPlatform.name});
     await _ensureInitialized();
     debugPrint('[MYKET_FLOW][PURCHASE] Myket SDK initialized');
 
@@ -161,6 +167,7 @@ class MyketPurchaseService {
       rethrow;
     }
     _log('myket-create-order TIMING', {'elapsedMs': createOrderWatch.elapsedMilliseconds});
+    _log('CREATE ORDER COMPLETED', {'elapsedMs': createOrderWatch.elapsedMilliseconds, 'httpStatus': orderResponse.status});
     final order = _asMap(orderResponse.data);
     final orderId = _requiredString(order, 'orderId');
     final sku = _requiredString(order, 'sku');
@@ -172,6 +179,7 @@ class MyketPurchaseService {
       'sku': sku, 'payload': developerPayload,
     });
     final billingWatch = Stopwatch()..start();
+    _log('BILLING UI LAUNCH', {'sku': sku});
     final purchaseResponse = await MyketIAP.launchPurchaseFlow(
       sku: sku,
       payload: developerPayload,
@@ -248,6 +256,7 @@ class MyketPurchaseService {
       rethrow;
     }
     _log('myket-verify-purchase TIMING', {'elapsedMs': verifyWatch.elapsedMilliseconds});
+    _log('SERVER VERIFICATION COMPLETED', {'elapsedMs': verifyWatch.elapsedMilliseconds, 'httpStatus': verificationResponse.status});
     final verification = _asMap(verificationResponse.data);
     debugPrint('[MYKET_FLOW][VERIFY] result; verified=${verification['verified']}; '
         'status=${verification['status']}; purchaseIdPresent=${verification['purchaseId'] != null}; '
