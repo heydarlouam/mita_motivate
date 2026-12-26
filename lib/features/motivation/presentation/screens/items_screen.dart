@@ -87,6 +87,17 @@ class _ItemsScreenState extends State<ItemsScreen> {
     }
 
     if (authoritativeSubcategory.isPaid) {
+      // A guest must be stopped before entitlement lookup. Paid content is
+      // never opened from ItemsScreen for an unauthenticated session.
+      if (Supabase.instance.client.auth.currentUser == null) {
+        setState(() {
+          _accessChecking = false;
+          _accessDenied = true;
+          _accessError = 'برای مشاهده یا خرید این بخش ابتدا وارد حساب کاربری شوید.';
+        });
+        return;
+      }
+
       final databaseId = authoritativeSubcategory.databaseId;
       if (databaseId == null || databaseId.isEmpty) {
         setState(() {
