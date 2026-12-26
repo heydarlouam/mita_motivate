@@ -13,7 +13,7 @@ import 'package:mita_motivate/features/motivation/data/datasources/music/music_d
 import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
-import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
+import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
@@ -99,42 +99,53 @@ class MotivationProvider extends ChangeNotifier {
     _itemCache[it.id] = it;
   }
 
-  /// Resolve access from fresh server metadata, never from a potentially
-  /// stale local ItemEntity.accessLevel value.
+  /// Resolve paid access exclusively from the verified receipt snapshot in
+  /// SQLite. Network/Myket verification belongs only to the checkout flow.
   Future<bool> _canAccessSubcategory(
     String categorySlug,
     String subcategorySlug,
   ) async {
-    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=${Supabase.instance.client.auth.currentUser != null}');
+    final authenticated = Supabase.instance.client.auth.currentUser != null;
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=$authenticated');
     final loaded = await loadSubcategories(categorySlug);
     debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog result; loaded=$loaded; count=${subcategories.length}; error=$error');
     if (!loaded) return false;
 
-    SubcategoryModel? authoritative;
+    SubcategoryModel? catalogItem;
     for (final candidate in subcategories) {
       if (candidate.id == subcategorySlug && candidate.isPublished) {
-        authoritative = candidate;
+        catalogItem = candidate;
         break;
       }
     }
-    if (authoritative == null) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=subcategory_missing_or_unpublished'); return false; }
-    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] subcategory; id=${authoritative.id}; databaseId=${authoritative.databaseId}; access=${authoritative.accessLevel}; published=${authoritative.isPublished}');
-    if (!authoritative.isPaid) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] ALLOW; reason=free'); return true; }
+    if (catalogItem == null) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=subcategory_missing_or_unpublished');
+      return false;
+    }
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] subcategory; id=${catalogItem.id}; databaseId=${catalogItem.databaseId}; access=${catalogItem.accessLevel}; published=${catalogItem.isPublished}');
+    if (!catalogItem.isPaid) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] ALLOW; reason=free');
+      return true;
+    }
+    if (!authenticated) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=guest_paid_content');
+      return false;
+    }
 
-    // A guest can never own a server entitlement. Stop here: do not even
-    // invoke the entitlement service until Supabase has an authenticated user.
-    if (Supabase.instance.client.auth.currentUser == null) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=guest_paid_content'); return false; }
-
-    final databaseId = authoritative.databaseId;
-    if (databaseId == null || databaseId.isEmpty) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=missing_database_id'); return false; }
+    final databaseId = catalogItem.databaseId;
+    if (databaseId == null || databaseId.isEmpty) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=missing_database_id');
+      return false;
+    }
     try {
-      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query START; databaseId=$databaseId');
-      final owned = await locator<MyketPurchaseService>().hasVerifiedEntitlement(databaseId);
-      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query RESULT; owned=$owned');
+      final verifiedIds =
+          await locator<OrdersCacheService>().readVerifiedSubcategoryIds();
+      final owned = verifiedIds.contains(databaseId);
+      debugPrint('[MITA_ACCESS_TRACE][LOCAL_ENTITLEMENT] checked SQLite; owned=$owned; databaseId=$databaseId');
       return owned;
-    } catch (error) {
-      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query ERROR: $error');
-      debugPrint('[MITA_ACCESS][DENIED] entitlement check failed: $error');
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_ACCESS_TRACE][LOCAL_ENTITLEMENT] SQLite read failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
       return false;
     }
   }
