@@ -77,7 +77,7 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
           padding: const EdgeInsets.only(bottom: 10),
           child: Text(
             isPersian ? 'یادآوری زمان' : 'Time reminders',
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.right,
             style: theme.textTheme.titleMedium?.copyWith(
               color: foreground,
               fontWeight: FontWeight.w800,
