@@ -147,8 +147,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     if (_isLoadingStep) return;
     final trace = Stopwatch()..start();
     debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] tap; category=${widget.category.id}; subcategory=${tappedSubcategory.id}; access=${tappedSubcategory.accessLevel}; databaseId=${tappedSubcategory.databaseId}');
-    setState(() => _isLoadingStep = true);
-
+    // Do not replace the subcategory page with a skeleton while checking
+    // local ownership or while the access bottom sheet is visible.
     final provider = context.read<MotivationProvider>();
     try {
       // Resolve against the catalog already loaded for this screen. No refresh
@@ -203,6 +203,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
 
           // The confirmation sheet is fully dismissed before starting the
           // Myket SDK flow, which then opens Myket's native billing UI.
+          // Loading may begin now, but never while the access sheet is open.
+          if (mounted) setState(() => _isLoadingStep = true);
           debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT START; user confirmed');
           try {
             final checkoutWatch = Stopwatch()..start();
@@ -246,6 +248,8 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
       }
 
       // Only after free access or a verified Myket receipt do we ask the provider for content.
+      // Keep the already-rendered subcategory page stable until this point.
+      if (mounted) setState(() => _isLoadingStep = true);
       debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] content load START; paid=${activeSubcategory.isPaid}');
       final loaded = await provider.loadItems(widget.category.id, activeSubcategory.id);
       debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] content load RESULT; loaded=$loaded; itemCount=${provider.items.length}; elapsedMs=${trace.elapsedMilliseconds}');
