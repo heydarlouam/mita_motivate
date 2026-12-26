@@ -28,6 +28,7 @@ import "features/motivation/presentation/providers/user_activity_provider.dart";
 import "features/motivation/presentation/screens/splash_gate.dart";
 
 import 'core/services/service_locator.dart';
+import 'core/orders/orders_cache_service.dart';
 import 'core/notifications/notification_service.dart';
 
 void main() {
@@ -100,6 +101,12 @@ class MyApp extends StatelessWidget {
               ]);
               if (userId != null) {
                 await locator<EngagementRepository>().migrateGuestEventsToUser(userId);
+                try {
+                  await locator<OrdersCacheService>().refreshAndMerge();
+                } catch (error, stackTrace) {
+                  debugPrint('[MITA_ORDERS_CACHE] account-change refresh failed: $error');
+                  debugPrintStack(stackTrace: stackTrace);
+                }
               }
             },
           ),
