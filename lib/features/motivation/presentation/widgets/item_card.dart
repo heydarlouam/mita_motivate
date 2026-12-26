@@ -8,6 +8,7 @@ class ItemCard extends StatefulWidget {
   final String? indexLabel;
   final VoidCallback onTap;
   final Widget? trailing;
+  final EdgeInsetsGeometry contentPadding;
 
   const ItemCard({
     super.key,
@@ -16,6 +17,7 @@ class ItemCard extends StatefulWidget {
     this.subtitle,
     this.indexLabel,
     this.trailing,
+    this.contentPadding = const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
   });
 
   @override
@@ -44,7 +46,7 @@ class _ItemCardState extends State<ItemCard> {
           radius: 21,
           depth: _pressed ? 3 : 8,
           pressed: _pressed,
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+          padding: widget.contentPadding,
           child: Row(
             children: [
               if (widget.indexLabel != null) ...[
@@ -111,7 +113,7 @@ class _ItemCardState extends State<ItemCard> {
             onHighlightChanged: (value) => setState(() => _pressed = value),
             onTap: widget.onTap,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+              padding: widget.contentPadding,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(21),
                 border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.65)),
