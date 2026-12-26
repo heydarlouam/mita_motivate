@@ -97,10 +97,13 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
         'cachedAccess=${tappedBox.accessLevel}');
 
     final catalog = context.read<MotivationProvider>();
+    final refreshWatch = Stopwatch()..start();
+    debugPrint('[MITA_PURCHASE_TRACE][CATALOG] refresh request; category=${widget.category.id}; tapped=${tappedBox.id}');
     final refreshed = await catalog.loadSubcategories(
       widget.category.id,
       forceRefresh: true,
     );
+    debugPrint('[MITA_PURCHASE_TRACE][CATALOG] refresh response; success=$refreshed; elapsedMs=${refreshWatch.elapsedMilliseconds}; count=${catalog.subcategories.length}; error=${catalog.error}');
     if (!mounted) return;
     if (!refreshed) {
       messenger.showSnackBar(
@@ -127,7 +130,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
 
     debugPrint('[MITA_PURCHASE_FLOW][UI] authoritative access resolved; '
         'subcategorySlug=${activeBox.id}; access=${activeBox.accessLevel}; '
-        'databaseId=${activeBox.databaseId}; sku=${activeBox.sku}');
+        'databaseId=${activeBox.databaseId}; sku=${activeBox.sku}; published=${activeBox.isPublished}; price=${activeBox.priceDisplay}');
 
     void openItems({bool forceRefresh = false}) {
       navigator.push(MaterialPageRoute(
@@ -165,16 +168,19 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     }
 
     try {
-      debugPrint('[MITA_PURCHASE_FLOW][UI] checking verified entitlement');
+      final entitlementWatch = Stopwatch()..start();
+      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check started; userAuthenticated=true; databaseSubcategoryId=$databaseSubcategoryId');
       final alreadyOwned = await locator<MyketPurchaseService>()
           .hasVerifiedEntitlement(databaseSubcategoryId);
-      debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement result; alreadyOwned=$alreadyOwned');
+      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check finished; owned=$alreadyOwned; elapsedMs=${entitlementWatch.elapsedMilliseconds}');
       if (!mounted) return;
       if (alreadyOwned) {
         openItems(forceRefresh: true);
         return;
       }
-    } catch (error) {
+    } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_TRACE][ENTITLEMENT] check ERROR: $error');
+      debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
       messenger.showSnackBar(
         SnackBar(content: Text("بررسی مجوز خرید انجام نشد: $error")),
@@ -182,6 +188,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       return;
     }
 
+    debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] entitlement absent -> checkout branch entered; subcategoryId=$databaseSubcategoryId');
     debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement absent; starting checkout directly');
     showDialog<void>(
       context: context,
@@ -193,8 +200,11 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     );
 
     try {
+      final checkoutWatch = Stopwatch()..start();
+      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory CALL');
       final receipt = await locator<MyketPurchaseService>()
           .purchaseSubcategory(databaseSubcategoryId);
+      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory RETURN; elapsedMs=${checkoutWatch.elapsedMilliseconds}; orderId=${receipt.orderId}; purchaseIdPresent=${receipt.purchaseId?.isNotEmpty == true}; receiptSubcategory=${receipt.subcategoryId}; requestedSubcategory=$databaseSubcategoryId; sku=${receipt.sku}; restored=${receipt.restored}');
       debugPrint('[MITA_PURCHASE_FLOW][UI] purchase service returned; '
           'subcategoryMatches=${receipt.subcategoryId == databaseSubcategoryId}; '
           'restored=${receipt.restored}; sku=${receipt.sku}');
@@ -206,9 +216,11 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی دائمی فعال شد.")),
       );
+      debugPrint('[MITA_PURCHASE_TRACE][NAVIGATION] verified receipt accepted -> pushing ItemsScreen; forceRefresh=true');
       debugPrint('[MITA_PURCHASE_FLOW][UI] opening items after verified purchase');
       openItems(forceRefresh: true);
     } catch (error, stackTrace) {
+      debugPrint('[MITA_PURCHASE_TRACE][CHECKOUT] purchaseSubcategory ERROR: $error');
       debugPrint('[MITA_PURCHASE_FLOW][UI] purchase flow failed: $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
