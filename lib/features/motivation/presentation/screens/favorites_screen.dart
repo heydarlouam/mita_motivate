@@ -49,7 +49,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text("علاقه‌مندی‌ها"), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text("${all.length} مورد", style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))))]),
+        appBar: AppBar(automaticallyImplyLeading: false, title: const Text("علاقه‌مندی‌ها"), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text("${all.length} مورد", style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))))]),
         body: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
