@@ -106,7 +106,7 @@ class MotivationProvider extends ChangeNotifier {
     String subcategorySlug,
   ) async {
     debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=${Supabase.instance.client.auth.currentUser != null}');
-    final loaded = await loadSubcategories(categorySlug, forceRefresh: true);
+    final loaded = await loadSubcategories(categorySlug);
     debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog result; loaded=$loaded; count=${subcategories.length}; error=$error');
     if (!loaded) return false;
 
@@ -280,7 +280,7 @@ class MotivationProvider extends ChangeNotifier {
       subcategories = cached;
       notifyListeners();
 
-      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v3:$categoryId');
+      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v4:$categoryId');
       final shouldRefresh = forceRefresh ||
           !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
@@ -361,8 +361,7 @@ class MotivationProvider extends ChangeNotifier {
 
       final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
       final hasSnapshot = await _catalogCache.hasSnapshot(scopeKey);
-      final cacheNeedsRefresh = cached.isEmpty ||
-          !hasSnapshot ||
+      final cacheNeedsRefresh = !hasSnapshot ||
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
       final shouldRefresh = forceRefresh || cacheNeedsRefresh;
       debugPrint('[MITA_ITEMS_FLOW][PROVIDER] refresh decision; '
