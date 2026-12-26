@@ -212,13 +212,23 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
                 receipt.purchaseId!.isEmpty) {
               throw StateError('رسید خرید با زیر‌دسته انتخاب‌شده مطابقت ندارد.');
             }
+          } on MyketPurchaseCancelled {
+            // Cancellation is expected: stay on the subcategory list and,
+            // critically, do not call loadItems or expose paid content.
+            debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT CANCELLED BY USER');
+            if (!mounted) return;
+            setState(() => _isLoadingStep = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('خرید لغو شد. هر زمان خواستی می‌تونی دوباره تلاش کنی.')),
+            );
+            return;
           } catch (error, stackTrace) {
             debugPrint('[MITA_PURCHASE_TRACE][LEGACY_FLOW] CHECKOUT ERROR: $error');
             debugPrintStack(stackTrace: stackTrace);
             if (!mounted) return;
             setState(() => _isLoadingStep = false);
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('خرید تکمیل نشد: $error')),
+              const SnackBar(content: Text('خرید تکمیل نشد. لطفاً اتصال و وضعیت مایکت را بررسی و دوباره تلاش کن.')),
             );
             return;
           }
