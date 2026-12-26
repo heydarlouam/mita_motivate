@@ -14,6 +14,7 @@ class FootprintScreen extends StatelessWidget {
         textDirection: TextDirection.rtl,
         child: Scaffold(
           appBar: AppBar(
+            automaticallyImplyLeading: false,
             title: const Text('رد پای تو در میتا'),
             centerTitle: false,
             bottom: TabBar(
