@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:mita_motivate/core/notifications/notification_models.dart';
 import 'package:mita_motivate/core/theme/neumorphic_theme_data.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/notifications_provider.dart';
+import 'package:mita_motivate/features/motivation/presentation/screens/notifications_settings_screen.dart';
 import 'package:provider/provider.dart';
 
 /// A standalone analog clock. Enabled reminder schedules appear only as dots.
@@ -42,6 +43,19 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
   void dispose() {
     _clockTimer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _showNotificationsSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * .88,
+        child: const NotificationsSettingsScreen(embedded: true),
+      ),
+    );
   }
 
   @override
@@ -96,33 +110,38 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
             ],
           ),
         ),
-        Center(
-          child: SizedBox(
-            width: diameter,
-            height: diameter,
-            child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CustomPaint(
-              size: Size.square(diameter),
-              painter: _MitaClockPainter(
-                background: neumorphic?.background ?? colors.surface,
-                textColor: foreground,
-                mutedColor: muted,
-                accentColor: accent,
-                dateTime: _now,
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _showNotificationsSheet,
+          child: Center(
+            child: SizedBox(
+              width: diameter,
+              height: diameter,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CustomPaint(
+                    size: Size.square(diameter),
+                    painter: _MitaClockPainter(
+                      background: neumorphic?.background ?? colors.surface,
+                      textColor: foreground,
+                      mutedColor: muted,
+                      accentColor: accent,
+                      dateTime: _now,
+                    ),
+                  ),
+                  for (var index = 0; index < schedules.length; index++)
+                    _buildMarker(
+                      config: schedules[index],
+                      diameter: diameter,
+                      radius: radius,
+                      color: _markerColors[index % _markerColors.length],
+                    ),
+                ],
               ),
             ),
-            for (var index = 0; index < schedules.length; index++)
-              _buildMarker(
-                config: schedules[index],
-                diameter: diameter,
-                radius: radius,
-                color: _markerColors[index % _markerColors.length],
-              ),
-            ],
           ),
-        )),
+        ),
       ],
     );
   }
