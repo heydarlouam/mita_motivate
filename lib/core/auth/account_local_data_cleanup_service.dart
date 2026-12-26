@@ -100,6 +100,7 @@ class AccountLocalDataCleanupService {
     // Drift deletion is transactional. Do it before removing preference
     // snapshots so a database failure does not leave a half-cleared account.
     await _database.clearAccountData(userId);
+    await _database.clearCachedOrders(userId);
 
     final accountScope = 'user_$userId';
     final keys = <String>[
