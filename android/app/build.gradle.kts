@@ -16,7 +16,9 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.mita.mita_motivate"
     compileSdk = flutter.compileSdkVersion
-
+    defaultConfig {
+        ndkVersion = "27.0.12077973"
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -38,6 +40,12 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndkVersion = "28.2.13676358"
+        // ✅ تنظیمات مایکت (نحوۀ KTS)
+        val marketApplicationId = "ir.mservices.market"
+        val marketBindAddress = "ir.mservices.market.InAppBillingService.BIND"
+        manifestPlaceholders["marketApplicationId"] = marketApplicationId
+        manifestPlaceholders["marketBindAddress"] = marketBindAddress
+        manifestPlaceholders["marketPermission"] = "${marketApplicationId}.BILLING"
     }
 
     signingConfigs {
