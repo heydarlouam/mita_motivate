@@ -6,9 +6,6 @@ import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/features/motivation/data/models/item_entity.dart';
-import 'package:mita_motivate/features/motivation/data/models/mantra_item_model.dart';
-import 'package:mita_motivate/features/motivation/data/models/music_item_model.dart';
-import 'package:mita_motivate/features/motivation/data/models/quote_item_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Keeps device-local playback progress and the local view projection used by
@@ -71,12 +68,9 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
     ItemEntity item, {
     String source = 'app',
   }) async {
-    final contentType = switch (item) {
-      QuoteItemModel _ => 'quote',
-      MusicItemModel _ => 'audio',
-      MantraItemModel _ => 'mantra',
-      _ => 'content',
-    };
+    // Keep the exact Supabase content_items.content_type value. The
+    // presentation class may be a generic text model for a future type.
+    final contentType = item.contentType;
 
     await locator<EngagementRepository>().record(
       itemId: item.id,
