@@ -13,6 +13,7 @@ import 'package:mita_motivate/features/motivation/data/datasources/music/music_d
 import 'package:mita_motivate/features/motivation/data/datasources/mantra/mantra_datasource.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
+import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/mantra/mantra_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/music/music_repository.dart';
 import 'package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart';
@@ -97,6 +98,55 @@ class MotivationProvider extends ChangeNotifier {
   void _cacheItem(ItemEntity it) {
     _itemCache[it.id] = it;
   }
+
+  /// Resolve access from fresh server metadata, never from a potentially
+  /// stale local ItemEntity.accessLevel value.
+  Future<bool> _canAccessSubcategory(
+    String categorySlug,
+    String subcategorySlug,
+  ) async {
+    final loaded = await loadSubcategories(categorySlug, forceRefresh: true);
+    if (!loaded) return false;
+
+    SubcategoryModel? authoritative;
+    for (final candidate in subcategories) {
+      if (candidate.id == subcategorySlug && candidate.isPublished) {
+        authoritative = candidate;
+        break;
+      }
+    }
+    if (authoritative == null) return false;
+    if (!authoritative.isPaid) return true;
+
+    final databaseId = authoritative.databaseId;
+    if (databaseId == null || databaseId.isEmpty) return false;
+    try {
+      return await locator<MyketPurchaseService>()
+          .hasVerifiedEntitlement(databaseId);
+    } catch (error) {
+      debugPrint('[MITA_ACCESS][DENIED] entitlement check failed: $error');
+      return false;
+    }
+  }
+
+  Future<List<ItemEntity>> _onlyAccessibleItems(
+    List<ItemEntity> candidates,
+  ) async {
+    final Map<String, Future<bool>> checks = {};
+    final accessible = <ItemEntity>[];
+    for (final item in candidates) {
+      final key = '${item.categoryId}::${item.subcategoryId}';
+      checks.putIfAbsent(
+        key,
+        () => _canAccessSubcategory(item.categoryId, item.subcategoryId),
+      );
+    }
+    for (final item in candidates) {
+      final key = '${item.categoryId}::${item.subcategoryId}';
+      if (await checks[key]!) accessible.add(item);
+    }
+    return accessible;
+  }
   /// Home refresh always revalidates only the top-level categories.
   /// Subcategories and content keep their independent ten-minute windows.
   Future<void> refreshHomeData() async {
@@ -126,13 +176,15 @@ class MotivationProvider extends ChangeNotifier {
     try {
       final cached = await _catalogCache.getAllCachedItems();
       if (requestId == _recommendationRequestId) {
-        recommendationItems = cached;
+        final accessibleCached = await _onlyAccessibleItems(cached);
+        if (requestId != _recommendationRequestId) return;
+        recommendationItems = accessibleCached;
         _itemCache.clear();
-        for (final item in cached) {
+        for (final item in accessibleCached) {
           _cacheItem(item);
         }
         debugPrint(
-          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] cached_items=${cached.length}; '
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] cached_items=${cached.length}; accessible_items=${accessibleCached.length}; '
           'access=${_catalogCache.isAuthenticated ? 'authenticated' : 'anonymous'}',
         );
       }
@@ -268,6 +320,18 @@ class MotivationProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Gate before reading the local item cache or querying content_items.
+      final allowed = await _canAccessSubcategory(categoryId, subcategoryId);
+      if (!allowed) {
+        if (requestId == _itemsRequestId) {
+          error = 'برای مشاهده این محتوا ابتدا باید دسترسی خریداری‌شده تأیید شود.';
+          isLoading = false;
+          notifyListeners();
+        }
+        return false;
+      }
+      if (requestId != _itemsRequestId) return false;
+
       final cached =
           await _catalogCache.getCachedItems(categoryId, subcategoryId);
       if (requestId != _itemsRequestId) return false;
@@ -330,7 +394,8 @@ class MotivationProvider extends ChangeNotifier {
         (items.isNotEmpty || await _catalogCache.hasSnapshot(scopeKey));
   }
 
-  Future<void> loadItemDetail(String itemId) async {
+  Future<bool> loadItemDetail(String itemId) async {
+    var allowed = false;
     await _guard(() async {
       ItemEntity? item = await _catalogCache.getCachedItemById(itemId);
       item ??= _itemCache[itemId];
@@ -338,11 +403,27 @@ class MotivationProvider extends ChangeNotifier {
       item ??= await _musicRepo.getMusicById(itemId);
       item ??= await _mantraRepo.getMantraById(itemId);
 
-      // Render the cached item before resolving a temporary audio URL.
-      // AudioPlayerSection resolves its stream lazily when the player opens.
+      if (item == null) {
+        selectedItem = null;
+        return;
+      }
+
+      // Resolve authoritative access before exposing cached content in UI.
+      final canOpen = await _canAccessSubcategory(
+        item.categoryId,
+        item.subcategoryId,
+      );
+      if (!canOpen) {
+        selectedItem = null;
+        error = 'این محتوا ویژه است یا دسترسی خرید آن تأیید نشده است.';
+        return;
+      }
+
       selectedItem = item;
-      if (item != null) _cacheItem(item);
+      _cacheItem(item);
+      allowed = true;
     });
+    return allowed;
   }
 
 // اضافه کن به کلاس MotivationProvider
