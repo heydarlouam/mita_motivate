@@ -595,9 +595,16 @@ class _MotivationFlowScreenState extends State<MotivationFlowScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final selected = _selectedSub;
-    final details = selected == null
+    final fallbackDetails = selected == null
         ? ("محتوای منتخب این مجموعه", Icons.auto_awesome_rounded)
         : _subcategoryDetails(selected.id);
+    final selectedDescription = selected?.description?.trim();
+    final details = (
+      selectedDescription != null && selectedDescription.isNotEmpty
+          ? selectedDescription
+          : fallbackDetails.$1,
+      fallbackDetails.$2,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 30),
@@ -914,16 +921,33 @@ class _CollectionItemTile extends StatelessWidget {
             color: cs.primary.withValues(alpha: 0.09),
             borderRadius: BorderRadius.circular(14),
           ),
-          child: icon == null
-              ? Text(number.toString().padLeft(2, "0"), style: theme.textTheme.labelLarge?.copyWith(color: cs.primary, fontWeight: FontWeight.w900))
-              : Icon(icon, color: cs.primary, size: 22),
+          child: Text(
+            number.toString().padLeft(2, "0"),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: cs.primary,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
         ),
         const SizedBox(width: 13),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                  if (icon != null) ...[
+                    const SizedBox(width: 8),
+                    Icon(icon, size: 17, color: cs.onSurfaceVariant),
+                  ],
+                ],
+              ),
               if (preview.trim().isNotEmpty) ...[
                 const SizedBox(height: 7),
                 Text(preview, maxLines: 3, overflow: TextOverflow.ellipsis,
