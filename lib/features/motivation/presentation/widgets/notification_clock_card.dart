@@ -84,39 +84,6 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Center(
-            child: SizedBox(
-              width: diameter,
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'TIME REMINDERS',
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        letterSpacing: 1.3,
-                        fontWeight: FontWeight.w800,
-                        color: colors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'یادآوری زمان',
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _showNotificationsSheet,

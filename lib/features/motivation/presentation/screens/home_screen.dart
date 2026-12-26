@@ -276,6 +276,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )),
               const SizedBox(height: 12),
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(child: _heading("یادآوری زمان", "TIME REMINDERS")),
+                ]),
               const NotificationClockCard(),
               const SizedBox(height: 20),
               _heading("روند فعالیت و تعاملات تو", "YOUR ACTIVITY"),
