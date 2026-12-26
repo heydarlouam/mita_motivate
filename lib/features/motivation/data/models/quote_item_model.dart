@@ -11,6 +11,13 @@ class QuoteItemModel extends ItemEntity {
     super.description,
     super.language,
     super.accessLevel,
+    super.contentItemId,
+    super.contentType = 'quote',
+    super.categoryUuid,
+    super.subcategoryUuid,
+    super.displayOrder,
+    super.publishedAt,
+    super.isPublished,
   });
 
   factory QuoteItemModel.fromJson(Map<String, dynamic> json, {
@@ -23,17 +30,38 @@ class QuoteItemModel extends ItemEntity {
       content: json['content'].toString(),
       categoryId: categoryId,
       subcategoryId: subcategoryId,
+      contentItemId: json['contentItemId']?.toString(),
+      contentType: json['contentType']?.toString() ?? 'quote',
+      categoryUuid: json['categoryUuid']?.toString(),
+      subcategoryUuid: json['subcategoryUuid']?.toString(),
+      displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
+      publishedAt: json['publishedAt']?.toString(),
+      isPublished: json['isPublished'] as bool? ?? true,
+      iconKey: json['iconKey']?.toString(),
+      description: json['description']?.toString(),
+      language: json['language']?.toString() ?? 'fa',
+      accessLevel: json['accessLevel']?.toString() ?? 'free',
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
       'id': id,
+      'contentItemId': contentItemId,
+      'contentType': contentType,
       'title': title,
       'content': content,
+      'description': description,
+      'categoryId': categoryId,
       'subcategoryId': subcategoryId,
+      'categoryUuid': categoryUuid,
+      'subcategoryUuid': subcategoryUuid,
+      'iconKey': iconKey,
       'language': language,
       'accessLevel': accessLevel,
+      'displayOrder': displayOrder,
+      'publishedAt': publishedAt,
+      'isPublished': isPublished,
     };
   }
 }
