@@ -615,7 +615,7 @@ class _SubcategoryTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (priceLabel?.trim().isNotEmpty == true)
+                  if (isPaid && priceLabel?.trim().isNotEmpty == true)
                     Text(
                       priceLabel!,
                       style: theme.textTheme.labelSmall?.copyWith(
