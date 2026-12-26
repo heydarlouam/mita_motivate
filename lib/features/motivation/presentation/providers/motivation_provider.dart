@@ -216,7 +216,7 @@ class MotivationProvider extends ChangeNotifier {
       subcategories = cached;
       notifyListeners();
 
-      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:$categoryId');
+      final hasSnapshot = await _catalogCache.hasSnapshot('subcategories:v2:$categoryId');
       final shouldRefresh = !hasSnapshot ||
           await _catalogCache.subcategoriesNeedRefresh(categoryId);
       if (shouldRefresh) {
@@ -269,7 +269,7 @@ class MotivationProvider extends ChangeNotifier {
       }
       notifyListeners();
 
-      final scopeKey = 'items:${_catalogCache.visibilityScope}:$categoryId:$subcategoryId';
+      final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
       final hasSnapshot = await _catalogCache.hasSnapshot(scopeKey);
       final shouldRefresh = !hasSnapshot ||
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
