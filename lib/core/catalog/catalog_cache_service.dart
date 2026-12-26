@@ -283,8 +283,7 @@ class CatalogCacheService {
             'isPublished': row['is_published'] as bool? ?? true,
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
-            'audioBucketId': audioAsset?['bucket_id']?.toString() ??
-                (audioAsset == null ? null : 'private-audio'),
+            'audioBucketId': audioAsset?['bucket_id']?.toString(),
             'audioObjectPath': audioAsset?['object_path']?.toString(),
           };
           return _entry(
@@ -519,6 +518,13 @@ class CatalogCacheService {
         language: item.language,
         accessLevel: item.accessLevel,
         description: item.description,
+        contentItemId: item.contentItemId,
+        contentType: item.contentType,
+        categoryUuid: item.categoryUuid,
+        subcategoryUuid: item.subcategoryUuid,
+        displayOrder: item.displayOrder,
+        publishedAt: item.publishedAt,
+        isPublished: item.isPublished,
         durationSec: item.durationSec,
         source: source,
         audioBucketId: item.audioBucketId,
@@ -585,7 +591,26 @@ class CatalogCacheService {
     final subcategoryId = json['subcategoryId']?.toString() ?? '';
     final iconKey = json['iconKey']?.toString();
     final description = json['description']?.toString();
-    switch (json['contentType']?.toString()) {
+    final contentType = json['contentType']?.toString() ?? 'quote';
+    final common = <String, dynamic>{
+      'id': id,
+      'title': title,
+      'content': content,
+      'categoryId': categoryId,
+      'subcategoryId': subcategoryId,
+      'iconKey': iconKey,
+      'description': description,
+      'language': json['language']?.toString() ?? 'fa',
+      'accessLevel': json['accessLevel']?.toString() ?? 'free',
+      'contentItemId': json['contentItemId']?.toString(),
+      'contentType': contentType,
+      'categoryUuid': json['categoryUuid']?.toString(),
+      'subcategoryUuid': json['subcategoryUuid']?.toString(),
+      'displayOrder': (json['displayOrder'] as num?)?.toInt() ?? 0,
+      'publishedAt': json['publishedAt']?.toString(),
+      'isPublished': json['isPublished'] as bool? ?? true,
+    };
+    switch (contentType) {
       case 'audio':
         return MusicItemModel(
           id: id,
@@ -594,22 +619,16 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
-          language: json['language']?.toString() ?? 'fa',
-          accessLevel: json['accessLevel']?.toString() ?? 'free',
           description: description,
-          contentItemId: json['contentItemId']?.toString(),
-          contentType: json['contentType']?.toString() ?? 'quote',
-          categoryUuid: json['categoryUuid']?.toString(),
-          subcategoryUuid: json['subcategoryUuid']?.toString(),
-          displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
-          publishedAt: json['publishedAt']?.toString(),
-          isPublished: json['isPublished'] as bool? ?? true,
-          contentItemId: json['contentItemId']?.toString(),
-          categoryUuid: json['categoryUuid']?.toString(),
-          subcategoryUuid: json['subcategoryUuid']?.toString(),
-          displayOrder: (json['displayOrder'] as num?)?.toInt() ?? 0,
-          publishedAt: json['publishedAt']?.toString(),
-          isPublished: json['isPublished'] as bool? ?? true,
+          language: common['language'] as String,
+          accessLevel: common['accessLevel'] as String,
+          contentItemId: common['contentItemId'] as String?,
+          contentType: contentType,
+          categoryUuid: common['categoryUuid'] as String?,
+          subcategoryUuid: common['subcategoryUuid'] as String?,
+          displayOrder: common['displayOrder'] as int,
+          publishedAt: common['publishedAt'] as String?,
+          isPublished: common['isPublished'] as bool,
           durationSec: (json['durationSec'] as num?)?.toInt(),
           audioBucketId: json['audioBucketId']?.toString(),
           audioObjectPath: json['audioObjectPath']?.toString(),
@@ -622,9 +641,16 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
-          language: json['language']?.toString() ?? 'fa',
-          accessLevel: json['accessLevel']?.toString() ?? 'free',
           description: description,
+          language: common['language'] as String,
+          accessLevel: common['accessLevel'] as String,
+          contentItemId: common['contentItemId'] as String?,
+          contentType: contentType,
+          categoryUuid: common['categoryUuid'] as String?,
+          subcategoryUuid: common['subcategoryUuid'] as String?,
+          displayOrder: common['displayOrder'] as int,
+          publishedAt: common['publishedAt'] as String?,
+          isPublished: common['isPublished'] as bool,
         );
       default:
         return QuoteItemModel(
@@ -634,9 +660,16 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
-          language: json['language']?.toString() ?? 'fa',
-          accessLevel: json['accessLevel']?.toString() ?? 'free',
           description: description,
+          language: common['language'] as String,
+          accessLevel: common['accessLevel'] as String,
+          contentItemId: common['contentItemId'] as String?,
+          contentType: contentType,
+          categoryUuid: common['categoryUuid'] as String?,
+          subcategoryUuid: common['subcategoryUuid'] as String?,
+          displayOrder: common['displayOrder'] as int,
+          publishedAt: common['publishedAt'] as String?,
+          isPublished: common['isPublished'] as bool,
         );
     }
   }
