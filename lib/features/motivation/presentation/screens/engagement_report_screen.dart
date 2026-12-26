@@ -14,10 +14,12 @@ class EngagementReportScreen extends StatefulWidget {
     super.key,
     this.embedded = false,
     this.homePreview = false,
+    this.onHomeSectionTap,
   });
 
   final bool embedded;
   final bool homePreview;
+  final VoidCallback? onHomeSectionTap;
 
   @override
   State<EngagementReportScreen> createState() => _EngagementReportScreenState();
@@ -157,23 +159,47 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
             else ...[
               if (!widget.homePreview) _rangeSelector(),
               const SizedBox(height: 12),
-              _sectionTitle(theme, 'روند فعالیت روزانه'),
-              const SizedBox(height: 8),
-              _buildTrend(theme, recent, now),
+              InkWell(
+                onTap: widget.onHomeSectionTap,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _sectionTitle(theme, 'روند فعالیت روزانه'),
+                      const SizedBox(height: 8),
+                      _buildTrend(theme, recent, now),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 14),
-              _sectionTitle(theme, 'سهم و توزیع تعاملات'),
-              const SizedBox(height: 8),
-              _buildDistribution(
-                theme,
-                itemOpened,
-                itemFavorited,
-                itemUnfavorited,
-                notificationScheduled,
-                notificationOpened,
-                notificationDismissed,
-                notificationRead,
-                topCategories,
-                maxCategory,
+              InkWell(
+                onTap: widget.onHomeSectionTap,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _sectionTitle(theme, 'سهم و توزیع تعاملات'),
+                      const SizedBox(height: 8),
+                      _buildDistribution(
+                        theme,
+                        itemOpened,
+                        itemFavorited,
+                        itemUnfavorited,
+                        notificationScheduled,
+                        notificationOpened,
+                        notificationDismissed,
+                        notificationRead,
+                        topCategories,
+                        maxCategory,
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ],
