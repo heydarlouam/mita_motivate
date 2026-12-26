@@ -144,30 +144,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text("خرید ${box.title}"),
-        content: Text(
-          box.priceDisplay?.isNotEmpty == true
-              ? "برای دسترسی دائمی به این بخش، خرید را از طریق مایکت تکمیل کنید. قیمت نمایش‌داده‌شده: ${box.priceDisplay} ${box.currency ?? ''}"
-              : "برای دسترسی دائمی به این بخش، خرید را از طریق مایکت تکمیل کنید.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("انصراف"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("ادامه و خرید"),
-          ),
-        ],
-      ),
-    );
-    debugPrint('[MITA_PURCHASE_FLOW][UI] confirmation dialog result; confirmed=$confirmed');
-    if (confirmed != true || !mounted) return;
-    debugPrint('[MITA_PURCHASE_FLOW][UI] user confirmed checkout; starting purchase service');
+    debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement absent; starting checkout directly');
 
     showDialog<void>(
       context: context,
