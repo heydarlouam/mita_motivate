@@ -32,7 +32,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
   }
 
   Future<void> _refresh() async {
-    final refresh = locator<OrdersCacheService>().refreshAndMerge();
+    final refresh = locator<OrdersCacheService>().loadCachedThenRefresh();
     setState(() => _ordersFuture = refresh);
     await refresh;
   }
