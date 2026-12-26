@@ -365,8 +365,9 @@ class CatalogCacheService {
       entityType: 'item',
       scopePrefix: 'items:$visibilityScope:v3:',
     );
-    for (final entry in currentRows) {
-      final payload = Map<String, dynamic>.from(entry['payload'] as Map);
+    for (final payload in currentRows) {
+      // readAllCatalogEntries already JSON-decodes each row's payload and
+      // returns the payload map itself (not the SQLite row wrapper).
       final item = _itemFromPayload(payload);
       if (requested.contains(item.id)) found[item.id] = item;
     }
@@ -495,29 +496,24 @@ class CatalogCacheService {
       scopePrefix: 'items:$visibilityScope:v3:',
     );
     final byLegacyKey = <String, ItemEntity>{};
-    for (final entry in legacyRows) {
-      final rawPayload = entry['payload'];
-      if (rawPayload is! Map) {
+    for (final payload in legacyRows) {
+      // readAllCatalogEntries returns decoded payload maps, not raw DB rows.
+      if (payload.isEmpty) {
         debugPrint(
-          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] skipping invalid v2 cache entry '
-          'id=${entry['id']}; payload is ${rawPayload.runtimeType}',
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] skipping empty v2 cache payload',
         );
         continue;
       }
-      final payload = Map<String, dynamic>.from(rawPayload);
       final item = _itemFromPayload(payload);
       byLegacyKey[item.id] = item;
     }
-    for (final entry in currentRows) {
-      final rawPayload = entry['payload'];
-      if (rawPayload is! Map) {
+    for (final payload in currentRows) {
+      if (payload.isEmpty) {
         debugPrint(
-          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] skipping invalid v3 cache entry '
-          'id=${entry['id']}; payload is ${rawPayload.runtimeType}',
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] skipping empty v3 cache payload',
         );
         continue;
       }
-      final payload = Map<String, dynamic>.from(rawPayload);
       final item = _itemFromPayload(payload);
       byLegacyKey[item.id] = item;
     }
