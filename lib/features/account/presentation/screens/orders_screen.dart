@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
+import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 import 'package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart';
 
 class OrdersScreen extends StatefulWidget {
@@ -25,32 +26,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
     _ordersFuture = _loadOrders();
   }
 
-  Future<List<Map<String, dynamic>>> _loadOrders() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return [];
-    final rows = await _client
-        .from('orders')
-        .select('id, subcategory_id, store, sku, status, created_at, updated_at, subcategories(title)')
-        .eq('user_id', user.id)
-        .order('created_at', ascending: false);
-    final orders = List<Map<String, dynamic>>.from(rows);
-    final purchases = await _client
-        .from('purchases')
-        .select('order_id, store_order_id, verification_status, verified_at, transaction_reference, amount, currency, transaction_status, transaction_recorded_at')
-        .eq('user_id', user.id);
-    final purchaseByOrder = <String, Map<String, dynamic>>{
-      for (final purchase in purchases)
-        purchase['order_id'].toString(): Map<String, dynamic>.from(purchase),
-    };
-    for (final order in orders) {
-      order['purchase'] = purchaseByOrder[order['id'].toString()];
-    }
-    return orders;
+  Future<List<Map<String, dynamic>>> _loadOrders() {
+    // Opening this screen is a local SQLite read only.
+    return locator<OrdersCacheService>().readOrders();
   }
 
   Future<void> _refresh() async {
-    setState(() => _ordersFuture = _loadOrders());
-    await _ordersFuture;
+    final refresh = locator<OrdersCacheService>().refreshAndMerge();
+    setState(() => _ordersFuture = refresh);
+    await refresh;
   }
 
   Future<void> _checkUnsuccessfulPurchases() async {
