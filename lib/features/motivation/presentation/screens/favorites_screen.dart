@@ -81,7 +81,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   itemBuilder: (context, index) {
                     final it = filtered[index];
                     return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
                       child: MotionEntrance(
                         delay: Duration(milliseconds: 45 * index.clamp(0, 6).toInt()),
                         child: ItemCard(
