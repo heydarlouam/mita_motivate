@@ -78,8 +78,8 @@ class UserActivityProvider extends ChangeNotifier with WidgetsBindingObserver {
       source: source,
       metadata: {
         'item_title': item.title,
-        'category_id': item.categoryId,
-        'subcategory_id': item.subcategoryId,
+        'category_id': item.categoryUuid ?? item.categoryId,
+        'subcategory_id': item.subcategoryUuid ?? item.subcategoryId,
         'content_type': contentType,
         'activity_date': _dateKey(DateTime.now()),
       },
