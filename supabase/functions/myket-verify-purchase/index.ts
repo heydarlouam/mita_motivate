@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
   const clientPurchaseState = Number(body.purchaseState);
 
   if (
-    !/^[0-9a-f-]{36}$/i.test(orderId) ||
+    (orderId !== "" && !/^[0-9a-f-]{36}$/i.test(orderId)) ||
     !sku || sku.length > 200 ||
     !purchaseToken || purchaseToken.length > 4096 ||
     purchasePackage !== packageName ||
@@ -67,13 +67,15 @@ Deno.serve(async (req: Request) => {
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
   const userId = authData.user.id;
 
-  const { data: order, error: orderError } = await admin
+  let orderQuery = admin
     .from("orders")
     .select("id, user_id, subcategory_id, store, sku, status, developer_payload")
-    .eq("id", orderId)
     .eq("user_id", userId)
-    .eq("store", "myket")
-    .maybeSingle();
+    .eq("store", "myket");
+  orderQuery = orderId
+    ? orderQuery.eq("id", orderId)
+    : orderQuery.eq("developer_payload", developerPayload);
+  const { data: order, error: orderError } = await orderQuery.maybeSingle();
   if (orderError) {
     console.error("Could not load order", orderError);
     return json({ error: "order_lookup_failed" }, 500);
