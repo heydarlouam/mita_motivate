@@ -167,7 +167,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _sectionTitle(theme, 'روند فعالیت روزانه'),
+                      _sectionTitle(theme,'روند فعالیت روزانه'),
                       const SizedBox(height: 8),
                       _buildTrend(theme, recent, now),
                     ],
@@ -333,7 +333,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
     return _reportPanel(theme, Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle(theme, 'روند فعالیت روزانه'),
+        _sectionTitle(theme,' '+ 'روند فعالیت روزانه'),
         const SizedBox(height: 5),
         Text('روند تعاملات در بازه‌های $bucketDays روزه؛ بستن اعلان جدا از فعالیت مثبت نگه داشته شده است.',
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant, height: 1.5)),
@@ -383,7 +383,7 @@ class _EngagementReportScreenState extends State<EngagementReportScreen> with Wi
         _reportPanel(theme, Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _sectionTitle(theme, 'سهم هر نوع تعامل'),
+            _sectionTitle(theme,' '+ 'سهم هر نوع تعامل'),
             const SizedBox(height: 14),
             if (total == 0)
               _message(theme, 'هنوز تعاملی برای نمایش نمودار وجود ندارد.')
