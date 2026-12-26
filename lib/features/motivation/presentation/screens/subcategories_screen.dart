@@ -85,31 +85,70 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     };
   }
 
-  Future<void> _openSubcategory(SubcategoryModel box) async {
+  Future<void> _openSubcategory(SubcategoryModel tappedBox) async {
     final navigator = Navigator.of(context);
     final rootNavigator = Navigator.of(context, rootNavigator: true);
     final messenger = ScaffoldMessenger.of(context);
-    final isAuthenticated = context.read<AuthProvider>().isAuthenticated;
-    debugPrint('[MITA_PURCHASE_FLOW][UI] tapped; categorySlug=${widget.category.id}; '
-        'subcategorySlug=${box.id}; databaseId=${box.databaseId}; '
-        'isPaid=${box.isPaid}; published=${box.isPublished}; sku=${box.sku}');
+
+    // Never trust a possibly stale local access_level when deciding whether
+    // to expose a subcategory. Revalidate the catalog record before routing.
+    debugPrint('[MITA_PURCHASE_FLOW][UI] tap received; '
+        'categorySlug=${widget.category.id}; subcategorySlug=${tappedBox.id}; '
+        'cachedAccess=${tappedBox.accessLevel}');
+
+    final catalog = context.read<MotivationProvider>();
+    final refreshed = await catalog.loadSubcategories(
+      widget.category.id,
+      forceRefresh: true,
+    );
+    if (!mounted) return;
+    if (!refreshed) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('وضعیت دسترسی این بخش بررسی نشد. لطفاً دوباره تلاش کنید.'),
+        ),
+      );
+      return;
+    }
+
+    SubcategoryModel? activeBox;
+    for (final candidate in catalog.subcategories) {
+      if (candidate.id == tappedBox.id) {
+        activeBox = candidate;
+        break;
+      }
+    }
+    if (activeBox == null || !activeBox.isPublished) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('این زیر‌دسته در حال حاضر در دسترس نیست.')),
+      );
+      return;
+    }
+
+    debugPrint('[MITA_PURCHASE_FLOW][UI] authoritative access resolved; '
+        'subcategorySlug=${activeBox.id}; access=${activeBox.accessLevel}; '
+        'databaseId=${activeBox.databaseId}; sku=${activeBox.sku}');
+
     void openItems({bool forceRefresh = false}) {
       navigator.push(MaterialPageRoute(
         builder: (_) => ItemsScreen(
           category: widget.category,
-          subcategory: box,
+          subcategory: activeBox!,
           forceRefreshOnOpen: forceRefresh,
         ),
       ));
     }
 
-    if (!box.isPaid) {
-      debugPrint('[MITA_PURCHASE_FLOW][UI] free subcategory -> open items');
+    // Free content opens directly. Paid content must go through entitlement
+    // verification and checkout; no ItemsScreen is created before purchase.
+    if (!activeBox.isPaid) {
+      debugPrint('[MITA_PURCHASE_FLOW][UI] verified free subcategory -> open items');
       openItems();
       return;
     }
 
-    debugPrint('[MITA_PURCHASE_FLOW][UI] authentication check; authenticated=$isAuthenticated');
+    final isAuthenticated = context.read<AuthProvider>().isAuthenticated;
+    debugPrint('[MITA_PURCHASE_FLOW][UI] paid subcategory; authenticated=$isAuthenticated');
     if (!isAuthenticated) {
       messenger.showSnackBar(
         const SnackBar(content: Text("برای خرید این بخش ابتدا وارد حساب کاربری شوید.")),
@@ -117,8 +156,7 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       return;
     }
 
-    final databaseSubcategoryId = box.databaseId;
-    debugPrint('[MITA_PURCHASE_FLOW][UI] database id resolved; present=${databaseSubcategoryId?.isNotEmpty == true}');
+    final databaseSubcategoryId = activeBox.databaseId;
     if (databaseSubcategoryId == null || databaseSubcategoryId.isEmpty) {
       messenger.showSnackBar(
         const SnackBar(content: Text("شناسه پایگاه‌داده این بخش دریافت نشده است. فهرست را تازه‌سازی کنید.")),
@@ -145,7 +183,6 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     }
 
     debugPrint('[MITA_PURCHASE_FLOW][UI] entitlement absent; starting checkout directly');
-
     showDialog<void>(
       context: context,
       barrierDismissible: false,
