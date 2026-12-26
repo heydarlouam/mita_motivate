@@ -26,7 +26,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
     if (user == null) return [];
     final rows = await _client
         .from('purchases')
-        .select('id, order_id, subcategory_id, store, store_order_id, verification_status, verified_at, created_at, subcategories(title)')
+        .select('id, order_id, subcategory_id, store, store_order_id, verification_status, verified_at, created_at, transaction_reference, amount, currency, transaction_status, raw_status, transaction_recorded_at, subcategories(title)')
         .eq('user_id', user.id)
         .order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
@@ -88,7 +88,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> {
                           leading: const Icon(Icons.verified_outlined, color: Colors.green),
                           title: Text((row['subcategories'] is Map ? (row['subcategories'] as Map)['title'] : null)?.toString() ?? 'محتوای خریداری‌شده'),
                           subtitle: Text('فروشگاه: ${row['store'] ?? '—'}\nشناسه خرید: ${row['store_order_id'] ?? '—'}\nتاریخ تأیید: ${_date(row['verified_at'])}'),
-                          isThreeLine: true,
+                          isThreeLine: false,
                           trailing: const Text('تأییدشده', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 12)),
                         ),
                       ),
