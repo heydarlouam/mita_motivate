@@ -279,9 +279,14 @@ class MotivationProvider extends ChangeNotifier {
 
       final scopeKey = 'items:${_catalogCache.visibilityScope}:v3:$categoryId:$subcategoryId';
       final hasSnapshot = await _catalogCache.hasSnapshot(scopeKey);
-      final shouldRefresh = forceRefresh ||
+      final cacheNeedsRefresh = cached.isEmpty ||
           !hasSnapshot ||
           await _catalogCache.itemsNeedRefresh(categoryId, subcategoryId);
+      final shouldRefresh = forceRefresh || cacheNeedsRefresh;
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] refresh decision; '
+          'forceRefresh=$forceRefresh; hasSnapshot=$hasSnapshot; '
+          'cachedCount=${cached.length}; cacheNeedsRefresh=$cacheNeedsRefresh; '
+          'shouldRefresh=$shouldRefresh');
       if (shouldRefresh) {
         try {
           final refreshed =
