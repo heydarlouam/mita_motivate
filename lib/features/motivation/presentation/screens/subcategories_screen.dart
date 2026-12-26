@@ -4,6 +4,7 @@ import "package:mita_motivate/core/payments/myket_purchase_service.dart";
 import "package:mita_motivate/features/auth/presentation/providers/auth_provider.dart";
 import "package:mita_motivate/features/motivation/presentation/widgets/neumorphic_surface.dart";
 import "package:mita_motivate/features/motivation/data/models/category_model.dart";
+import "package:mita_motivate/features/motivation/data/models/subcategory_model.dart";
 import "package:provider/provider.dart";
 
 import "../providers/motivation_provider.dart";
@@ -84,7 +85,10 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
     };
   }
 
-  Future<void> _openSubcategory(BuildContext context, box) async {
+  Future<void> _openSubcategory(
+    BuildContext context,
+    SubcategoryModel box,
+  ) async {
     void openItems({bool forceRefresh = false}) {
       Navigator.push(context, MaterialPageRoute(
         builder: (_) => ItemsScreen(
@@ -143,10 +147,10 @@ class _SubcategoriesScreenState extends State<SubcategoriesScreen> {
       final receipt = await locator<MyketPurchaseService>()
           .purchaseSubcategory(box.id);
       if (!mounted) return;
-      Navigator.of(context, rootNavigator: true).pop();
       if (receipt.subcategoryId != box.id) {
         throw StateError("خرید تأیید شد اما بخش خریداری‌شده با درخواست مطابقت ندارد.");
       }
+      Navigator.of(context, rootNavigator: true).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("خرید با موفقیت تأیید شد. دسترسی دائمی فعال شد.")),
       );
