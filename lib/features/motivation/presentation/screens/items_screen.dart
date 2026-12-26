@@ -209,9 +209,13 @@ class _ItemsScreenState extends State<ItemsScreen> {
         final it = p.items[index];
         final isFav = fav.isFavorite(it.id);
 
-        final trailing = Icon(
-          isFav ? Icons.favorite : Icons.favorite_border,
-          color: isFav ? Colors.redAccent : null,
+        final trailing = IconButton(
+          tooltip: isFav ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها',
+          onPressed: () => context.read<FavoritesProvider>().toggle(it),
+          icon: Icon(
+            isFav ? Icons.favorite : Icons.favorite_border,
+            color: isFav ? Colors.redAccent : null,
+          ),
         );
 
         return MotionEntrance(
