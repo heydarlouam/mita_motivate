@@ -32,6 +32,8 @@ abstract class ItemEntity {
   final String? subcategoryUuid;
   final int displayOrder;
   final String? publishedAt;
+  final String? createdAt;
+  final String? updatedAt;
   final bool isPublished;
 
   String get legacyKey => id;
@@ -52,6 +54,8 @@ abstract class ItemEntity {
     this.subcategoryUuid,
     this.displayOrder = 0,
     this.publishedAt,
+    this.createdAt,
+    this.updatedAt,
     this.isPublished = true,
   });
 
