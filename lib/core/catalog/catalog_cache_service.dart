@@ -496,12 +496,28 @@ class CatalogCacheService {
     );
     final byLegacyKey = <String, ItemEntity>{};
     for (final entry in legacyRows) {
-      final payload = Map<String, dynamic>.from(entry['payload'] as Map);
+      final rawPayload = entry['payload'];
+      if (rawPayload is! Map) {
+        debugPrint(
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] skipping invalid v2 cache entry '
+          'id=${entry['id']}; payload is ${rawPayload.runtimeType}',
+        );
+        continue;
+      }
+      final payload = Map<String, dynamic>.from(rawPayload);
       final item = _itemFromPayload(payload);
       byLegacyKey[item.id] = item;
     }
     for (final entry in currentRows) {
-      final payload = Map<String, dynamic>.from(entry['payload'] as Map);
+      final rawPayload = entry['payload'];
+      if (rawPayload is! Map) {
+        debugPrint(
+          '[MITA_CATALOG][LOCAL_RECOMMENDATIONS] skipping invalid v3 cache entry '
+          'id=${entry['id']}; payload is ${rawPayload.runtimeType}',
+        );
+        continue;
+      }
+      final payload = Map<String, dynamic>.from(rawPayload);
       final item = _itemFromPayload(payload);
       byLegacyKey[item.id] = item;
     }
