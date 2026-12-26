@@ -198,7 +198,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           child: ListTile(
                             leading: const Icon(Icons.receipt_long_rounded),
                             title: Text((row['subcategories'] is Map ? (row['subcategories'] as Map)['title'] : null)?.toString() ?? 'خرید محتوای Mita'),
-                            subtitle: Text(_orderSubtitle(row)),
+                            subtitle: Text(_orderSubtitle(row), maxLines: row['status'] == 'verified' ? 6 : 2, overflow: TextOverflow.ellipsis),
                             isThreeLine: true,
                             trailing: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
