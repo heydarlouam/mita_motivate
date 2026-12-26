@@ -121,7 +121,6 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
                       _buildMarker(
                         context: context,
                         config: schedules[index],
-                        index: index,
                         count: provider.rules.where((rule) =>
                             rule.configId == schedules[index].id &&
                             rule.enabled).length,
@@ -175,7 +174,6 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
   Widget _buildMarker({
     required BuildContext context,
     required NotificationConfig config,
-    required int index,
     required int count,
     required double diameter,
     required double radius,
@@ -224,10 +222,10 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
     NotificationConfig config,
     int count,
     Color color,
-  ) {
+  ) async {
     final theme = Theme.of(context);
     final neumorphic = theme.extension<NeumorphicThemeData>();
-    return showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       backgroundColor: neumorphic?.background ?? theme.colorScheme.surface,
