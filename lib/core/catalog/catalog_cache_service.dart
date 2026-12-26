@@ -38,10 +38,10 @@ class CatalogCacheService {
   }
 
   String _subcategoryScope(String categoryId) =>
-      'subcategories:$categoryId';
+      'subcategories:v2:$categoryId';
 
   String _itemsScope(String categoryId, String subcategoryId) =>
-      'items:$visibilityScope:$categoryId:$subcategoryId';
+      'items:$visibilityScope:v2:$categoryId:$subcategoryId';
 
   Future<bool> categoriesNeedRefresh() => needsRefresh(_categoryScope);
 
@@ -207,7 +207,7 @@ class CatalogCacheService {
 
         final subcategoryRow = await _client
             .from('subcategories')
-            .select('id')
+            .select('id, access_level')
             .eq('slug', subcategoryId)
             .eq('category_id', categoryUuid)
             .single();
@@ -272,7 +272,7 @@ class CatalogCacheService {
             'iconKey': row['icon_key']?.toString(),
             'language': row['language']?.toString() ?? 'fa',
             'description': row['description']?.toString(),
-            'accessLevel': 'free',
+            'accessLevel': subcategoryRow['access_level']?.toString() ?? 'free',
             'contentType': row['content_type']?.toString() ?? 'quote',
             'durationSec':
                 (audioAsset?['duration_seconds'] as num?)?.toInt(),
@@ -353,7 +353,7 @@ class CatalogCacheService {
 
     final rows = await _client.from('content_items').select(
       'legacy_key, id, content_type, title, body, description, icon_key, language, '
-      'categories!inner(slug), subcategories!inner(slug), '
+      'categories!inner(slug), subcategories!inner(slug, access_level), '
       'audio_assets(bucket_id, object_path, duration_seconds)',
     ).inFilter('legacy_key', missing).eq('is_published', true);
 
@@ -395,6 +395,7 @@ class CatalogCacheService {
           categoryId: categoryId,
           subcategoryId: subcategoryId,
           iconKey: iconKey,
+          accessLevel: subcategory['access_level']?.toString() ?? 'free',
           description: row['description']?.toString(),
           language: row['language']?.toString() ?? 'fa',
           durationSec: (asset['duration_seconds'] as num?)?.toInt(),
@@ -405,6 +406,7 @@ class CatalogCacheService {
         item = MantraItemModel(
           id: key, title: title, content: body, categoryId: categoryId,
           subcategoryId: subcategoryId, iconKey: iconKey,
+          accessLevel: subcategory['access_level']?.toString() ?? 'free',
           language: row['language']?.toString() ?? 'fa',
           description: row['description']?.toString(),
         );
@@ -426,7 +428,7 @@ class CatalogCacheService {
   Future<List<ItemEntity>> getAllCachedItems() async {
     final rows = await _database.readAllCatalogEntries(
       entityType: 'item',
-      scopePrefix: 'items:$visibilityScope:',
+      scopePrefix: 'items:$visibilityScope:v2:',
     );
     return rows.map(_itemFromPayload).toList(growable: false);
   }
