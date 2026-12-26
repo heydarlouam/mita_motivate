@@ -97,7 +97,7 @@ class _NotificationClockCardState extends State<NotificationClockCard> {
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, constraints) {
-              final diameter = math.min(constraints.maxWidth, 290.0);
+              final diameter = math.min(constraints.maxWidth, 290.0).toDouble();
               final radius = diameter * .405;
               return SizedBox(
                 width: diameter,
