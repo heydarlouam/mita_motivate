@@ -13,6 +13,35 @@ function json(body: Record<string, unknown>, status = 200): Response {
   });
 }
 
+async function hasActiveInstallation(
+  admin: ReturnType<typeof createClient>,
+  req: Request,
+  userId: string,
+): Promise<boolean> {
+  const installationId = req.headers.get("x-mita-installation-id")?.trim() ?? "";
+  const deviceToken = req.headers.get("x-mita-device-token")?.trim() ?? "";
+  if (!installationId || !deviceToken) return false;
+
+  const { data, error } = await admin
+    .from("user_active_devices")
+    .select("installation_id, device_token_hash")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error || !data || data.installation_id !== installationId || !data.device_token_hash) {
+    return false;
+  }
+
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(deviceToken),
+  );
+  const actualHash = Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  const storedHash = String(data.device_token_hash).replace(/^\\\\x/i, "").toLowerCase();
+  return actualHash === storedHash;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -50,6 +79,14 @@ Deno.serve(async (req: Request) => {
   const { data: authData, error: authError } = await admin.auth.getUser(jwt);
   if (authError || !authData.user) return json({ error: "unauthorized" }, 401);
   const userId = authData.user.id;
+  try {
+    if (!await hasActiveInstallation(admin, req, userId)) {
+      return json({ error: "active_installation_required" }, 403);
+    }
+  } catch (error) {
+    console.error("Active installation check failed", error);
+    return json({ error: "device_verification_failed" }, 500);
+  }
 
   const { data: subcategory, error: subcategoryError } = await admin
     .from("subcategories")
