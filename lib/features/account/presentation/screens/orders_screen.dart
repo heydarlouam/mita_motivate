@@ -450,17 +450,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(18, 19, 18, 18),
                     decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(24),
-                      gradient: LinearGradient(
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                        colors: [
-                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
-                          Theme.of(context).colorScheme.surface,
-                        ],
-                      ),
                       border: Border.all(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                        color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45),
                       ),
                     ),
                     child: Column(
