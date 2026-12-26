@@ -151,6 +151,7 @@ class CatalogCacheService {
             title: row['title']?.toString() ?? '',
             categoryId: category['slug'].toString(),
             iconKey: row['icon_key']?.toString(),
+            accessLevel: row['access_level']?.toString() ?? 'free',
             description: row['description']?.toString(),
             sku: row['sku']?.toString(),
             priceDisplay: row['price_display']?.toString(),
@@ -414,6 +415,7 @@ class CatalogCacheService {
         item = QuoteItemModel(
           id: key, title: title, content: body, categoryId: categoryId,
           subcategoryId: subcategoryId, iconKey: iconKey,
+          accessLevel: subcategory['access_level']?.toString() ?? 'free',
           language: row['language']?.toString() ?? 'fa',
           description: row['description']?.toString(),
         );
