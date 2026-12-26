@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
 import 'package:mita_motivate/core/orders/orders_cache_service.dart';
@@ -15,7 +14,6 @@ class OrdersScreen extends StatefulWidget {
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  final _client = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _ordersFuture;
   bool _isCheckingPurchases = false;
   String _selectedFilter = 'all';
