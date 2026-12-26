@@ -328,24 +328,27 @@ class CatalogCacheService {
   /// when stale. A failed refresh never discards a usable local snapshot.
   Future<List<CategoryModel>> loadCategories() async {
     final cached = await getCachedCategories();
-    if (cached.isNotEmpty && !await categoriesNeedRefresh()) return cached;
+    final hasLocalSnapshot = await hasSnapshot(_categoryScope);
+    if (hasLocalSnapshot && !await categoriesNeedRefresh()) return cached;
     try {
       return await refreshCategories();
     } catch (_) {
-      if (cached.isNotEmpty) return cached;
+      if (hasLocalSnapshot || cached.isNotEmpty) return cached;
       rethrow;
     }
   }
 
   Future<List<SubcategoryModel>> loadSubcategories(String categoryId) async {
     final cached = await getCachedSubcategories(categoryId);
-    if (cached.isNotEmpty && !await subcategoriesNeedRefresh(categoryId)) {
+    final scope = _subcategoryScope(categoryId);
+    final hasLocalSnapshot = await hasSnapshot(scope);
+    if (hasLocalSnapshot && !await subcategoriesNeedRefresh(categoryId)) {
       return cached;
     }
     try {
       return await refreshSubcategories(categoryId);
     } catch (_) {
-      if (cached.isNotEmpty) return cached;
+      if (hasLocalSnapshot || cached.isNotEmpty) return cached;
       rethrow;
     }
   }
@@ -355,14 +358,16 @@ class CatalogCacheService {
     String subcategoryId,
   ) async {
     final cached = await getCachedItems(categoryId, subcategoryId);
-    if (cached.isNotEmpty &&
+    final scope = _itemsScope(categoryId, subcategoryId);
+    final hasLocalSnapshot = await hasSnapshot(scope);
+    if (hasLocalSnapshot &&
         !await itemsNeedRefresh(categoryId, subcategoryId)) {
       return cached;
     }
     try {
       return await refreshItems(categoryId, subcategoryId);
     } catch (_) {
-      if (cached.isNotEmpty) return cached;
+      if (hasLocalSnapshot || cached.isNotEmpty) return cached;
       rethrow;
     }
   }
