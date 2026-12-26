@@ -14,6 +14,9 @@ class EngagementEvent {
   });
 
   final String id;
+
+  /// Stable local item key (content_items.legacy_key). The repository resolves
+  /// it to content_items.id only when building the aggregate Supabase payload.
   final String itemId;
   final String eventType;
   final String source;
