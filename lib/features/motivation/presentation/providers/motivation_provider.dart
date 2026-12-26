@@ -105,7 +105,9 @@ class MotivationProvider extends ChangeNotifier {
     String categorySlug,
     String subcategorySlug,
   ) async {
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=${Supabase.instance.client.auth.currentUser != null}');
     final loaded = await loadSubcategories(categorySlug, forceRefresh: true);
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog result; loaded=$loaded; count=${subcategories.length}; error=$error');
     if (!loaded) return false;
 
     SubcategoryModel? authoritative;
@@ -115,19 +117,23 @@ class MotivationProvider extends ChangeNotifier {
         break;
       }
     }
-    if (authoritative == null) return false;
-    if (!authoritative.isPaid) return true;
+    if (authoritative == null) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=subcategory_missing_or_unpublished'); return false; }
+    debugPrint('[MITA_ACCESS_TRACE][RESOLVE] subcategory; id=${authoritative.id}; databaseId=${authoritative.databaseId}; access=${authoritative.accessLevel}; published=${authoritative.isPublished}');
+    if (!authoritative.isPaid) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] ALLOW; reason=free'); return true; }
 
     // A guest can never own a server entitlement. Stop here: do not even
     // invoke the entitlement service until Supabase has an authenticated user.
-    if (Supabase.instance.client.auth.currentUser == null) return false;
+    if (Supabase.instance.client.auth.currentUser == null) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=guest_paid_content'); return false; }
 
     final databaseId = authoritative.databaseId;
-    if (databaseId == null || databaseId.isEmpty) return false;
+    if (databaseId == null || databaseId.isEmpty) { debugPrint('[MITA_ACCESS_TRACE][RESOLVE] DENY; reason=missing_database_id'); return false; }
     try {
-      return await locator<MyketPurchaseService>()
-          .hasVerifiedEntitlement(databaseId);
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query START; databaseId=$databaseId');
+      final owned = await locator<MyketPurchaseService>().hasVerifiedEntitlement(databaseId);
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query RESULT; owned=$owned');
+      return owned;
     } catch (error) {
+      debugPrint('[MITA_ACCESS_TRACE][RESOLVE] entitlement query ERROR: $error');
       debugPrint('[MITA_ACCESS][DENIED] entitlement check failed: $error');
       return false;
     }
@@ -327,7 +333,10 @@ class MotivationProvider extends ChangeNotifier {
 
     try {
       // Gate before reading the local item cache or querying content_items.
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] access gate START; category=$categoryId; subcategory=$subcategoryId; auth=${Supabase.instance.client.auth.currentUser != null}');
+      final accessWatch = Stopwatch()..start();
       final allowed = await _canAccessSubcategory(categoryId, subcategoryId);
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] access gate RESULT; allowed=$allowed; elapsedMs=${accessWatch.elapsedMilliseconds}');
       if (!allowed) {
         if (requestId == _itemsRequestId) {
           error = 'برای مشاهده این محتوا ابتدا باید دسترسی خریداری‌شده تأیید شود.';
@@ -338,8 +347,10 @@ class MotivationProvider extends ChangeNotifier {
       }
       if (requestId != _itemsRequestId) return false;
 
-      final cached =
-          await _catalogCache.getCachedItems(categoryId, subcategoryId);
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] access passed; reading local item cache NOW');
+      final cacheWatch = Stopwatch()..start();
+      final cached = await _catalogCache.getCachedItems(categoryId, subcategoryId);
+      debugPrint('[MITA_ITEMS_FLOW][PROVIDER] local cache response; count=${cached.length}; elapsedMs=${cacheWatch.elapsedMilliseconds}');
       if (requestId != _itemsRequestId) return false;
       items = cached;
       debugPrint('[MITA_ITEMS_FLOW][PROVIDER] local cache loaded; count=${cached.length}');
@@ -360,8 +371,10 @@ class MotivationProvider extends ChangeNotifier {
           'shouldRefresh=$shouldRefresh');
       if (shouldRefresh) {
         try {
-          final refreshed =
-              await _catalogCache.refreshItems(categoryId, subcategoryId);
+          debugPrint('[MITA_ITEMS_FLOW][PROVIDER] content_items refresh START; category=$categoryId; subcategory=$subcategoryId');
+          final remoteWatch = Stopwatch()..start();
+          final refreshed = await _catalogCache.refreshItems(categoryId, subcategoryId);
+          debugPrint('[MITA_ITEMS_FLOW][PROVIDER] content_items refresh RESPONSE; count=${refreshed.length}; elapsedMs=${remoteWatch.elapsedMilliseconds}');
           if (requestId != _itemsRequestId) return false;
           items = refreshed;
           debugPrint('[MITA_ITEMS_FLOW][PROVIDER] remote refresh completed; count=${refreshed.length}');
