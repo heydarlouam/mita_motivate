@@ -2,7 +2,6 @@ import "dart:async";
 import "package:flutter/widgets.dart";
 import "package:mita_motivate/core/services/service_locator.dart";
 import "package:mita_motivate/core/monitoring/mita_error_reporter.dart";
-import "package:mita_motivate/core/engagement/engagement_repository.dart";
 import "package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/item_entity.dart";
 import "package:mita_motivate/features/motivation/data/repositories/quote/quote_repository.dart";
@@ -456,18 +455,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     ];
     await _local.saveRules(rules);
 
-    if (enabled && !wasEnabled) {
-      await locator<EngagementRepository>().record(
-        itemId: itemId,
-        eventType: 'notification_scheduled',
-        source: 'notification',
-        metadata: {
-          'config_id': configId,
-          if (_mp?.getItemById(itemId)?.title != null)
-            'item_title': _mp!.getItemById(itemId)!.title,
-        },
-      );
-    }
     await _reschedule();
     notifyListeners();
   }
@@ -520,14 +507,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       ];
       await _local.saveRules(rules);
 
-      if (nextEnabled) {
-        await locator<EngagementRepository>().record(
-          itemId: itemId,
-          eventType: 'notification_scheduled',
-          source: 'notification',
-          metadata: {'config_id': configId},
-        );
-      }
       await _reschedule();
       notifyListeners();
     });
