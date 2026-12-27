@@ -85,9 +85,7 @@ class AccountLocalDataCleanupService {
       '$accountScope::notif_onboarding_seen_v1',
       '${StorageKeys.notificationsSyncPending}::$accountScope',
 
-      // Retired Growth goal preferences and device-only playback progress.
-      'activity_daily_goal_v1::$accountScope',
-      'activity_daily_goal_sync_pending_v1::$accountScope',
+      // Device-only playback progress.
       '${StorageKeys.playbackCache}::$accountScope',
       'activity_playback_sync_pending_v1::$accountScope',
       'activity_playback_pending_items_v1::$accountScope',
