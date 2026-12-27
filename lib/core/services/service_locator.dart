@@ -3,7 +3,6 @@ import 'package:mita_motivate/core/payments/myket_purchase_service.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mita_motivate/core/notifications/notification_service.dart';
 import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
-import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
 import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
@@ -27,7 +26,6 @@ import 'package:mita_motivate/features/motivation/presentation/providers/notific
 import 'package:mita_motivate/features/motivation/presentation/providers/settings_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
-import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final locator = GetIt.instance;
@@ -61,17 +59,9 @@ Future<void> setupLocator() async {
     () => OrdersCacheService(database: locator<MitaDatabase>()),
   );
 
-  locator.registerLazySingleton<EngagementRepository>(
-    () => EngagementRepository(
-      storage: locator<AppStorage>(),
-      database: locator<MitaDatabase>(),
-    ),
-  );
-
   locator.registerLazySingleton<CentralSyncService>(
     () => CentralSyncService(
       storage: locator<AppStorage>(),
-      engagementRepository: locator<EngagementRepository>(),
       ordersCacheService: locator<OrdersCacheService>(),
     ),
   );
@@ -119,7 +109,6 @@ Future<void> setupLocator() async {
   locator.registerLazySingleton<SettingsProvider>(() => SettingsProvider());
   locator.registerLazySingleton<MotivationProvider>(() => MotivationProvider());
   locator.registerLazySingleton<FavoritesProvider>(() => FavoritesProvider());
-  locator.registerLazySingleton<UserActivityProvider>(() => UserActivityProvider());
   locator.registerLazySingleton<NotificationsProvider>(() {
     final provider = NotificationsProvider();
     provider.attachMotivation(locator<MotivationProvider>());
