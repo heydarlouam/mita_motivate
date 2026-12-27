@@ -78,7 +78,6 @@ Future<void> setupLocator() async {
   locator.registerLazySingleton<NotificationService>(
     () => NotificationService(
       navigatorKey: locator<GlobalKey<NavigatorState>>(),
-      engagementRepository: locator<EngagementRepository>(),
     ),
   );
   locator.registerLazySingleton<MyketPurchaseService>(
