@@ -26,6 +26,7 @@ import 'package:mita_motivate/features/motivation/presentation/providers/notific
 import 'package:mita_motivate/features/motivation/presentation/providers/settings_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/motivation_provider.dart';
 import 'package:mita_motivate/features/motivation/presentation/providers/favorites_provider.dart';
+import 'package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final locator = GetIt.instance;
@@ -109,6 +110,7 @@ Future<void> setupLocator() async {
   locator.registerLazySingleton<SettingsProvider>(() => SettingsProvider());
   locator.registerLazySingleton<MotivationProvider>(() => MotivationProvider());
   locator.registerLazySingleton<FavoritesProvider>(() => FavoritesProvider());
+  locator.registerLazySingleton<UserActivityProvider>(() => UserActivityProvider());
   locator.registerLazySingleton<NotificationsProvider>(() {
     final provider = NotificationsProvider();
     provider.attachMotivation(locator<MotivationProvider>());
