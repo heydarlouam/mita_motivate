@@ -41,7 +41,6 @@ class NotificationService {
   bool _initialized = false;
   Future<void>? _initialization;
   String? _pendingItemId;
-  String _pendingItemSource = 'notification';
   String? _lastOpenResponseKey;
   DateTime? _lastOpenResponseAt;
   Future<void> Function()? _nowPlayingActionHandler;
@@ -76,9 +75,6 @@ class NotificationService {
     // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
       if (!await _claimNotificationOpenResponse(response)) return;
-      // ItemDetailSheet records exactly one open event after the item loads.
-      // The notification source is forwarded into that event so the footprint
-      // can distinguish notification opens from in-app opens without double counting.
       debugPrint(
         '[MITA_REMINDER][OPEN] pressed; payload=${response.payload}',
       );
@@ -224,7 +220,7 @@ class NotificationService {
     final itemId = _pendingItemId;
     if (itemId == null || itemId.isEmpty) return;
     _pendingItemId = null;
-    await _openItem(itemId, source: _pendingItemSource);
+    await _openItem(itemId);
   }
 
   Future<void> _init() async {
@@ -971,25 +967,23 @@ class NotificationService {
     if (itemId.isEmpty) return;
     if (navigatorKey.currentState == null || navigatorKey.currentContext == null) {
       _pendingItemId = itemId;
-      _pendingItemSource = 'notification';
       return;
     }
-    await _openItem(itemId, source: 'notification');
+    await _openItem(itemId);
   }
 
 
-  Future<void> _openItem(String itemId, {String source = 'app'}) async {
+  Future<void> _openItem(String itemId) async {
     final nav = navigatorKey.currentState;
     if (nav == null) {
       _pendingItemId = itemId;
-      _pendingItemSource = source;
       return;
     }
     nav.popUntil((route) => route.isFirst);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final context = navigatorKey.currentContext;
       if (context != null) {
-        ItemDetailSheet.show(context, itemId: itemId, openSource: source);
+        ItemDetailSheet.show(context, itemId: itemId);
       } else {
         _pendingItemId = itemId;
         _pendingItemSource = source;
