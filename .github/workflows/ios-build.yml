@@ -14,7 +14,7 @@ on:
       - '.github/workflows/ios-build.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-ios:
@@ -59,10 +59,21 @@ jobs:
           ditto -c -k --sequesterRsrc Payload Mita-iOS-Unsigned.ipa
           unzip -l Mita-iOS-Unsigned.ipa
 
-      - name: Upload unsigned IPA
+      - name: Upload unsigned IPA as workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: mita-ios-unsigned-ipa-${{ github.run_number }}
           path: Mita-iOS-Unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish IPA to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-build-${{ github.run_number }}
+          name: Mita iOS Build #${{ github.run_number }}
+          target_commitish: solid
+          prerelease: true
+          make_latest: false
+          generate_release_notes: true
+          files: Mita-iOS-Unsigned.ipa
