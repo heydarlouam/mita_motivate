@@ -311,7 +311,6 @@ class FavoritesProvider extends ChangeNotifier {
   Future<void> remove(String itemId) async {
     await _guard(() async {
       final wasFavorite = _ids.contains(itemId);
-      final itemTitle = _cache[itemId]?.title;
       final user = _client.auth.currentUser;
       if (user == null) {
         if (!_ids.contains(itemId)) return;
@@ -319,9 +318,6 @@ class FavoritesProvider extends ChangeNotifier {
         _cache.remove(itemId);
         await _local.saveIds(_ids.toList());
         await _saveItemSnapshots(null);
-        if (wasFavorite) {
-
-        }
         return;
       }
 
@@ -332,19 +328,12 @@ class FavoritesProvider extends ChangeNotifier {
       }
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _saveItemSnapshots(user.id);
-      if (wasFavorite) {
-
-      }
     });
   }
 
   Future<void> clear() async {
     await _guard(() async {
       final removedIds = _ids.toList(growable: false);
-      final removedTitles = {
-        for (final id in removedIds)
-          if (_cache[id]?.title != null) id: _cache[id]!.title,
-      };
       final user = _client.auth.currentUser;
       if (user == null) {
         await _local.clear();
@@ -361,9 +350,6 @@ class FavoritesProvider extends ChangeNotifier {
       if (user == null) {
         _ids.clear();
         _cache.clear();
-      }
-      for (final itemId in removedIds) {
-
       }
     });
   }
