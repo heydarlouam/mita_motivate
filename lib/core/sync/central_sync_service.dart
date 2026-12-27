@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/monitoring/mita_error_reporter.dart';
-import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/orders/orders_cache_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -16,10 +15,8 @@ typedef SyncTask = Future<void> Function();
 class CentralSyncService extends ChangeNotifier {
   CentralSyncService({
     required AppStorage storage,
-    required EngagementRepository engagementRepository,
     required OrdersCacheService ordersCacheService,
   })  : _storage = storage,
-        _engagementRepository = engagementRepository,
         _ordersCacheService = ordersCacheService {
     final raw = _storage.getString(_lastSuccessKey);
     lastSuccessfulSync = DateTime.tryParse(raw ?? '')?.toLocal();
@@ -29,7 +26,6 @@ class CentralSyncService extends ChangeNotifier {
   static const String _lastSuccessKey = 'central_sync_last_success_v1';
 
   final AppStorage _storage;
-  final EngagementRepository _engagementRepository;
   final OrdersCacheService _ordersCacheService;
 
   SyncTask? _notificationsSync;
@@ -42,12 +38,10 @@ class CentralSyncService extends ChangeNotifier {
   DateTime? lastSuccessfulSync;
   String? lastError;
   int pendingChangesCount = 0;
-  int pendingEngagementEventsCount = 0;
   int pendingFavoritesCount = 0;
   bool notificationsSyncPending = false;
 
   bool get hasUnbackedUpData =>
-      pendingEngagementEventsCount > 0 ||
       pendingFavoritesCount > 0 ||
       notificationsSyncPending;
 
@@ -210,14 +204,13 @@ class CentralSyncService extends ChangeNotifier {
         notifyListeners();
         return false;
       }
-      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=true; domains=purchases,notifications,favorites,footprint');
+      debugPrint('[MITA_SYNC][CENTRAL] START; authenticated=true; domains=purchases,notifications,favorites');
       await runTask('PURCHASES', () async {
         final orders = await _ordersCacheService.refreshAndMerge();
         debugPrint('[MITA_SYNC][PURCHASES] local cache updated; orders=${orders.length}');
       });
       await runTask('NOTIFICATIONS', _syncNotificationsOnly);
       await runTask('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true));
-      await runTask('FOOTPRINT', _engagementRepository.syncPendingForCurrentUser);
 
       if (failed) {
         lastError = 'همگام‌سازی ناموفق بود: ${failureDetails.join(' | ')}';
@@ -263,8 +256,6 @@ class CentralSyncService extends ChangeNotifier {
   Future<void> _refreshPendingCount() async {
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      final engagementCount =
-          await _engagementRepository.pendingSyncableEventCount();
       var favoriteCount = 0;
       var notificationPending = false;
 
@@ -287,12 +278,9 @@ class CentralSyncService extends ChangeNotifier {
         }
       }
 
-      pendingEngagementEventsCount = engagementCount;
       pendingFavoritesCount = favoriteCount;
       notificationsSyncPending = notificationPending;
-      pendingChangesCount = engagementCount +
-          favoriteCount +
-          (notificationPending ? 1 : 0);
+      pendingChangesCount = favoriteCount + (notificationPending ? 1 : 0);
     } catch (_) {
       // Status counters must never block synchronization or local UI.
     }
