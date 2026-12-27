@@ -986,7 +986,6 @@ class NotificationService {
         ItemDetailSheet.show(context, itemId: itemId);
       } else {
         _pendingItemId = itemId;
-        _pendingItemSource = source;
       }
     });
   }
