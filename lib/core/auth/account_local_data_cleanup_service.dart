@@ -14,8 +14,7 @@ class AccountLocalDataCleanupService {
     required CentralSyncService centralSync,
   })  : _storage = storage,
         _database = database,
-        _centralSync = centralSync,
-;
+        _centralSync = centralSync;
 
   final AppStorage _storage;
   final MitaDatabase _database;
