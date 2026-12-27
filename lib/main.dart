@@ -8,7 +8,6 @@ import "package:flutter/foundation.dart";
 import "package:flutter/material.dart";
 import "core/theme/neumorphic_theme_data.dart";
 import "core/sync/central_sync_service.dart";
-import "core/engagement/engagement_repository.dart";
 import "core/navigation/slow_material_page_route.dart";
 import "package:supabase_flutter/supabase_flutter.dart";
 import "package:shared_preferences/shared_preferences.dart";
@@ -98,9 +97,6 @@ class MyApp extends StatelessWidget {
                 locator<SettingsProvider>().setUserScope(userId),
                 locator<NotificationsProvider>().setUserScope(userId),
               ]);
-              if (userId != null) {
-                await locator<EngagementRepository>().migrateGuestEventsToUser(userId);
-              }
             },
           ),
         ),
