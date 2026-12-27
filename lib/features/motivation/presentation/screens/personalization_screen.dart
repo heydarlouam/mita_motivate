@@ -243,10 +243,6 @@ class _SyncSettingsCardState extends State<_SyncSettingsCard> {
             ),
             const SizedBox(height: 12),
             _SyncStatusRow(
-              label: "رویدادهای ردپا در انتظار پشتیبان‌گیری",
-              value: sync.pendingEngagementEventsCount.toString(),
-            ),
-            _SyncStatusRow(
               label: "تغییرات علاقه‌مندی در انتظار ارسال",
               value: sync.pendingFavoritesCount.toString(),
             ),
