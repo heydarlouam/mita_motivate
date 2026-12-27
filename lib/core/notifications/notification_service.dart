@@ -10,87 +10,25 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mita_motivate/core/notifications/notification_models.dart';
-import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 @pragma('vm:entry-point')
 void notificationBackgroundActionHandler(NotificationResponse response) async {
+  // All user-facing notification actions open the app; no interaction
+  // analytics or read/dismiss actions are handled in the background.
   debugPrint(
-    '[MITA_REMINDER][BACKGROUND] callback received; '
-    'actionId=${response.actionId}, notificationId=${response.id}, '
-    'payload=${response.payload}',
+    '[MITA_REMINDER][BACKGROUND] open action received; '
+    'notificationId=${response.id}, payload=${response.payload}',
   );
-
-  // Only record background-only actions here. The "open_item" action
-  // launches the app (showsUserInterface=true); its single event is recorded
-  // by the foreground/launch-details handler. Recording it in both callbacks
-  // caused one button press to be counted twice.
-  final eventType = switch (response.actionId) {
-    'dismiss_notification' => 'notification_dismissed',
-    'mark_as_read' => 'notification_marked_read',
-    _ => null,
-  };
-
-  // Await the local write before this background callback completes.
-  // Do not fire-and-forget: Android may stop the background isolate.
-  if (eventType != null) {
-    try {
-      await EngagementRepository.recordBackgroundNotificationAction(
-        payload: response.payload,
-        eventType: eventType,
-        notificationId: response.id,
-      );
-    } catch (error, stackTrace) {
-      MitaErrorReporter.report('notification_background_action_record', stackTrace);
-      debugPrint('[MITA_REMINDER][BACKGROUND] action record failed');
-    }
-    debugPrint(
-      '[MITA_REMINDER][BACKGROUND] event handler completed; '
-      'actionId=${response.actionId}, eventType=$eventType',
-    );
-  } else {
-    debugPrint(
-      '[MITA_REMINDER][BACKGROUND] no event mapped for '
-      'actionId=${response.actionId}',
-    );
-  }
-
-  if (response.actionId == 'dismiss_notification' ||
-      response.actionId == 'mark_as_read') {
-    final id = response.id;
-    if (id == null) {
-      debugPrint(
-        '[MITA_REMINDER][BACKGROUND] cancel skipped: notificationId is null',
-      );
-      return;
-    }
-
-    try {
-      await FlutterLocalNotificationsPlugin().cancel(id: id);
-      debugPrint(
-        '[MITA_REMINDER][BACKGROUND] cancel completed; '
-        'actionId=${response.actionId}, notificationId=$id',
-      );
-    } catch (error, stackTrace) {
-      debugPrint(
-        '[MITA_REMINDER][BACKGROUND] cancel FAILED; '
-        'actionId=${response.actionId}, notificationId=$id, '
-        'error=$error, stackTrace=$stackTrace',
-      );
-    }
-  }
 }
-
 class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   final GlobalKey<NavigatorState> navigatorKey;
-  final EngagementRepository engagementRepository;
 
   NotificationService({
     required this.navigatorKey,
-    required this.engagementRepository,
   });
 
   static const String channelId = "mita_reminders_v2";
@@ -134,56 +72,6 @@ class NotificationService {
       'actionId=${response.actionId}, notificationId=${response.id}, '
       'payload=${response.payload}',
     );
-
-    // State 1: "بستن" — dismiss only, never open the item.
-    if (response.actionId == 'dismiss_notification') {
-      await _recordNotificationEvent(response, 'notification_dismissed');
-      final id = response.id;
-      debugPrint(
-        '[MITA_REMINDER][DISMISS] pressed; notificationId=$id',
-      );
-      if (id != null) {
-        try {
-          await _plugin.cancel(id: id);
-          debugPrint(
-            '[MITA_REMINDER][DISMISS] plugin.cancel completed; notificationId=$id',
-          );
-        } catch (error, stackTrace) {
-          debugPrint(
-            '[MITA_REMINDER][DISMISS] plugin.cancel FAILED; '
-            'notificationId=$id, error=$error, stackTrace=$stackTrace',
-          );
-        }
-      } else {
-        debugPrint('[MITA_REMINDER][DISMISS] cancel skipped: id is null');
-      }
-      return;
-    }
-
-    // State 2: "خواندم" — dismiss only, never open the item.
-    if (response.actionId == 'mark_as_read') {
-      await _recordNotificationEvent(response, 'notification_marked_read');
-      final id = response.id;
-      debugPrint(
-        '[MITA_REMINDER][READ] pressed; notificationId=$id',
-      );
-      if (id != null) {
-        try {
-          await _plugin.cancel(id: id);
-          debugPrint(
-            '[MITA_REMINDER][READ] plugin.cancel completed; notificationId=$id',
-          );
-        } catch (error, stackTrace) {
-          debugPrint(
-            '[MITA_REMINDER][READ] plugin.cancel FAILED; '
-            'notificationId=$id, error=$error, stackTrace=$stackTrace',
-          );
-        }
-      } else {
-        debugPrint('[MITA_REMINDER][READ] cancel skipped: id is null');
-      }
-      return;
-    }
 
     // State 3: "باز کردن آیتم" — open the linked item.
     if (response.actionId == 'open_item') {
@@ -285,37 +173,6 @@ class NotificationService {
     return true;
   }
 
-  Future<void> _recordNotificationEvent(
-    NotificationResponse response,
-    String eventType,
-  ) async {
-    try {
-      final payload = response.payload;
-      if (payload == null || payload.isEmpty) return;
-      final decoded = jsonDecode(payload);
-      if (decoded is! Map) return;
-      final itemId = decoded['itemId']?.toString() ?? '';
-      if (itemId.isEmpty) return;
-      final ownerScope = decoded['ownerScope']?.toString();
-      await engagementRepository.recordForScope(
-        ownerScope: ownerScope == null || ownerScope.isEmpty
-            ? await engagementRepository.currentOwnerScope()
-            : ownerScope,
-        itemId: itemId,
-        eventType: eventType,
-        source: 'notification',
-        notificationId: response.id?.toString(),
-        metadata: {
-          if (decoded['itemTitle'] != null) 'item_title': decoded['itemTitle'].toString(),
-          if (eventType == 'notification_dismissed') 'action': 'dismiss_button',
-        },
-      );
-    } catch (error, stackTrace) {
-      MitaErrorReporter.report('notification_engagement_event_record', stackTrace);
-      debugPrint('[MITA_ENGAGEMENT][NOTIFICATION] event record failed');
-    }
-  }
-
   static const MethodChannel _mediaChannel = MethodChannel('mita_motivate/media_session');
   Future<void> Function(Duration)? _nowPlayingSeekHandler;
   Duration? _pendingSeekPosition;
@@ -415,22 +272,11 @@ class NotificationService {
           'mita_reminders',
           actions: <DarwinNotificationAction>[
             DarwinNotificationAction.plain(
-              'dismiss_notification',
-              'بستن',
-              options: <DarwinNotificationActionOption>{
-                DarwinNotificationActionOption.destructive,
-              },
-            ),
-            DarwinNotificationAction.plain(
               'open_item',
               'باز کردن آیتم',
               options: <DarwinNotificationActionOption>{
                 DarwinNotificationActionOption.foreground,
               },
-            ),
-            DarwinNotificationAction.plain(
-              'mark_as_read',
-              'خواندم',
             ),
           ],
         ),
@@ -979,11 +825,9 @@ class NotificationService {
     final rtlBody = '\u200F$b\u200F';
 
     final id = _notifId(itemId, c.id);
-    final ownerScope = await engagementRepository.currentOwnerScope();
     final payload = jsonEncode({
       "itemId": itemId,
       "configId": c.id,
-      "ownerScope": ownerScope,
       "itemTitle": t,
     });
 
@@ -1002,28 +846,13 @@ class NotificationService {
         // scheduled for its next occurrence.
         autoCancel: true,
         ongoing: false,
-        // Android lays out notification actions in declaration order.
-        // Required visual order: dismiss (left), open (center), read (right).
+        // The only notification action opens the linked item.
         actions: const <AndroidNotificationAction>[
-          AndroidNotificationAction(
-            'dismiss_notification',
-            'بستن',
-            titleColor: Color(0xFFE5484D),
-            showsUserInterface: false,
-            cancelNotification: true,
-          ),
           AndroidNotificationAction(
             'open_item',
             'باز کردن آیتم',
             titleColor: Color(0xFF3978F6),
             showsUserInterface: true,
-            cancelNotification: true,
-          ),
-          AndroidNotificationAction(
-            'mark_as_read',
-            'خواندم',
-            titleColor: Color(0xFF20A464),
-            showsUserInterface: false,
             cancelNotification: true,
           ),
         ],
