@@ -438,7 +438,6 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     final existingRule = rules.where(
       (rule) => rule.itemId == itemId && rule.configId == configId,
     );
-    final wasEnabled = existingRule.any((rule) => rule.enabled);
     final nextRule = ScheduledItemRule(
       itemId: itemId,
       configId: configId,
