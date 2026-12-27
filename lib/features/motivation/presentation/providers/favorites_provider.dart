@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:mita_motivate/core/services/service_locator.dart';
-import 'package:mita_motivate/core/engagement/engagement_repository.dart';
 import 'package:mita_motivate/core/catalog/catalog_cache_service.dart';
 import 'package:mita_motivate/core/settings/favorites_local_datasource.dart';
 import 'package:mita_motivate/core/sync/central_sync_service.dart';
@@ -288,12 +287,7 @@ class FavoritesProvider extends ChangeNotifier {
         }
         await _local.saveIds(_ids.toList());
         await _saveItemSnapshots(null);
-        await locator<EngagementRepository>().record(
-          itemId: item.id,
-          eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
-          source: 'app',
-          metadata: {'item_title': item.title},
-        );
+
         return;
       }
 
@@ -310,12 +304,7 @@ class FavoritesProvider extends ChangeNotifier {
       await _queueFavoriteOperation(user.id, item.id, nextFavorite);
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _saveItemSnapshots(user.id);
-      await locator<EngagementRepository>().record(
-        itemId: item.id,
-        eventType: wasFavorite ? 'item_unfavorited' : 'item_favorited',
-        source: 'app',
-        metadata: {'item_title': item.title},
-      );
+
     });
   }
 
@@ -331,14 +320,7 @@ class FavoritesProvider extends ChangeNotifier {
         await _local.saveIds(_ids.toList());
         await _saveItemSnapshots(null);
         if (wasFavorite) {
-          await locator<EngagementRepository>().record(
-            itemId: itemId,
-            eventType: 'item_unfavorited',
-            source: 'app',
-            metadata: {
-              'item_title': ?itemTitle,
-            },
-          );
+
         }
         return;
       }
@@ -351,14 +333,7 @@ class FavoritesProvider extends ChangeNotifier {
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _saveItemSnapshots(user.id);
       if (wasFavorite) {
-        await locator<EngagementRepository>().record(
-          itemId: itemId,
-          eventType: 'item_unfavorited',
-          source: 'app',
-          metadata: {
-            'item_title': ?itemTitle,
-          },
-        );
+
       }
     });
   }
@@ -388,14 +363,7 @@ class FavoritesProvider extends ChangeNotifier {
         _cache.clear();
       }
       for (final itemId in removedIds) {
-        await locator<EngagementRepository>().record(
-          itemId: itemId,
-          eventType: 'item_unfavorited',
-          source: 'app',
-          metadata: {
-            if (removedTitles[itemId] != null) 'item_title': removedTitles[itemId],
-          },
-        );
+
       }
     });
   }
