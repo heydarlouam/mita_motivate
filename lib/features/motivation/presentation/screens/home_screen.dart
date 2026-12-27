@@ -14,8 +14,6 @@ import "package:mita_motivate/features/motivation/presentation/providers/motivat
 import "package:mita_motivate/features/motivation/presentation/providers/user_activity_provider.dart";
 import "package:mita_motivate/features/motivation/data/models/personalized_recommendation.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/favorites_screen.dart";
-import "package:mita_motivate/features/motivation/presentation/screens/footprint_screen.dart";
-import "package:mita_motivate/features/motivation/presentation/screens/engagement_report_screen.dart";
 
 import "package:mita_motivate/features/motivation/presentation/screens/item_detail_sheet.dart";
 import "package:mita_motivate/features/motivation/presentation/screens/motivation_flow_screen.dart";
@@ -66,20 +64,6 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (sheetContext) => SizedBox(
         height: MediaQuery.sizeOf(sheetContext).height * .98,
         child: const FavoritesScreen(),
-      ),
-    );
-  }
-
-  Future<void> _showFootprintSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      builder: (sheetContext) => SizedBox(
-        height: MediaQuery.sizeOf(sheetContext).height * .98,
-        child: const FootprintScreen(),
       ),
     );
   }
@@ -192,7 +176,6 @@ class _HomeScreenState extends State<HomeScreen> {
       };
     }).whereType<Map<String, dynamic>>();
     final recommendationViews = <Map<String, dynamic>>[
-      ...activity.contentViews,
       ...playbackViews,
     ];
     final recommendation = PersonalizedRecommendationEngine.recommend(
@@ -295,14 +278,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ]),
               const NotificationClockCard(),
               const SizedBox(height: 20),
-              _heading("روند فعالیت و تعاملات تو", "YOUR ACTIVITY"),
-              const SizedBox(height: 10),
-              EngagementReportScreen(
-                embedded: true,
-                homePreview: true,
-                onHomeSectionTap: _showFootprintSheet,
-              ),
-              const SizedBox(height: 12),
               ],
             ),
           ),
