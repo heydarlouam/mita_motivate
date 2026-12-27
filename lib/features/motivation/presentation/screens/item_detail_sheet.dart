@@ -30,13 +30,11 @@ import "../providers/notifications_provider.dart";
 
 class ItemDetailSheet extends StatefulWidget {
   final String itemId;
-  final String openSource;
-  const ItemDetailSheet({super.key, required this.itemId, this.openSource = 'app'});
+  const ItemDetailSheet({super.key, required this.itemId});
 
   static Future<void> show(
     BuildContext context, {
     required String itemId,
-    String openSource = 'app',
   }) async {
     await showModalBottomSheet(
       context: context,
@@ -44,7 +42,7 @@ class ItemDetailSheet extends StatefulWidget {
       showDragHandle: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => ItemDetailSheet(itemId: itemId, openSource: openSource),
+      builder: (_) => ItemDetailSheet(itemId: itemId),
     );
 
     if (context.mounted) {
