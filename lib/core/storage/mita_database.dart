@@ -345,8 +345,7 @@ class MitaDatabase extends GeneratedDatabase {
     });
   }
 
-  /// Deletes one signed-in account's local journal and cached cloud projections.
-  /// Guest rows and other accounts remain untouched.
+  /// Deletes account-scoped catalog cache and sync tombstones.
   Future<void> clearAccountData(String userId) async {
     final ownerScope = 'user:$userId';
     await transaction(() async {
