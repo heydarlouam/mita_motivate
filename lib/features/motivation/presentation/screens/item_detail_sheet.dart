@@ -68,13 +68,6 @@ class _ItemDetailSheetState extends State<ItemDetailSheet> {
       final motivation = context.read<MotivationProvider>();
       await motivation.loadItemDetail(widget.itemId);
       if (!mounted) return;
-      final item = motivation.selectedItem;
-      if (item != null) {
-        await context.read<UserActivityProvider>().recordContentOpened(
-          item,
-          source: widget.openSource,
-        );
-      }
     });
   }
 
