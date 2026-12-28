@@ -54,6 +54,9 @@ class _SplashGateState extends State<SplashGate> {
       backendReachable = false;
     }
     debugPrint('[MITA_BOOT] backendReachable=$backendReachable');
+    locator<CentralSyncService>().setBackendSyncAllowed(
+      backendReachable && authProvider.user != null && !authProvider.deviceTransferRequired,
+    );
     final userId = authProvider.user?.id;
     await locator<SettingsProvider>().setUserScope(userId);
 
