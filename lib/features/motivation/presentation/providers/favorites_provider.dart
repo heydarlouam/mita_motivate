@@ -385,10 +385,13 @@ class FavoritesProvider extends ChangeNotifier {
     }
     final revision = DateTime.now().microsecondsSinceEpoch;
     final index = operations.indexWhere((row) => row['item_id']?.toString() == itemId);
+    final retainedContentItemId = contentItemId ??
+        (index >= 0 ? operations[index]['content_item_id']?.toString() : null);
     final operation = <String, dynamic>{
       'item_id': itemId,
-      if (contentItemId != null && _isContentUuid(contentItemId))
-        'content_item_id': contentItemId,
+      if (retainedContentItemId != null &&
+          _isContentUuid(retainedContentItemId))
+        'content_item_id': retainedContentItemId,
       'favorite': favorite,
       'revision': revision,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
