@@ -72,6 +72,9 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
   @override
   Widget build(BuildContext context) {
     final np = context.watch<NotificationsProvider>();
+    final activeConfigs = np.configs
+        .where((config) => config.enabled)
+        .toList(growable: false);
 
     return FutureBuilder<bool>(
       future: _permissionFuture,
@@ -139,13 +142,13 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
               ),
             ),
             const SizedBox(height: 14),
-            if (np.configs.isEmpty)
+            if (activeConfigs.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text("هنوز کانفیگی ساخته نشده."),
+                child: Text("هنوز یادآوری فعالی نداری. می‌توانی یک یادآور جدید بسازی."),
               )
             else
-              ...np.configs.map((c) => _ConfigTile(config: c)),
+              ...activeConfigs.map((c) => _ConfigTile(config: c)),
           ],
         );
       },
