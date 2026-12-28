@@ -212,12 +212,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       context,
                       SlowMaterialPageRoute(builder: (_) => const AccountScreen()),
                     ),
-                    onFavoritesTap: _showFavoritesSheet,
                   )
                 else
-                  _GuestWelcomeCard(
-                    onFavoritesTap: _showFavoritesSheet,
-                  ),
+                  const _GuestWelcomeCard(),
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
                 const SizedBox(height: 12),
@@ -298,11 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
 class _GuestWelcomeCard extends StatelessWidget {
-  const _GuestWelcomeCard({
-    required this.onFavoritesTap,
-  });
-
-  final VoidCallback onFavoritesTap;
+  const _GuestWelcomeCard();
 
   @override
   Widget build(BuildContext context) {
@@ -340,18 +333,6 @@ class _GuestWelcomeCard extends StatelessWidget {
           ),
           child: const Text("ورود یا ساخت حساب"),
         ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _HomeQuickAction(
-                icon: Icons.favorite_border_rounded,
-                label: "علاقه‌مندی‌ها",
-                onTap: onFavoritesTap,
-              ),
-            ),
-          ],
-        ),
       ],
     );
     if (theme.extension<NeumorphicThemeData>() != null) {
@@ -369,61 +350,16 @@ class _GuestWelcomeCard extends StatelessWidget {
   }
 }
 
-class _HomeQuickAction extends StatelessWidget {
-  const _HomeQuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    if (Theme.of(context).extension<NeumorphicThemeData>() != null) {
-      final colors = Theme.of(context).extension<NeumorphicThemeData>()!;
-      return NeumorphicSurface(
-        onTap: onTap,
-        radius: 16,
-        depth: 6,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: colors.accent, size: 20),
-            const SizedBox(width: 8),
-            Flexible(child: Text(label, style: TextStyle(color: colors.text, fontWeight: FontWeight.w700))),
-          ],
-        ),
-      );
-    }
-    return NeumorphicIconActionButton(outlined: true, 
-      onPressed: onTap,
-      icon: Icon(icon),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        alignment: Alignment.center,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-      ),
-    );
-  }
-}
-
 class _HomeProfileCard extends StatelessWidget {
   const _HomeProfileCard({
     required this.displayName,
     required this.email,
     required this.onTap,
-    required this.onFavoritesTap,
   });
 
   final String displayName;
   final String email;
   final VoidCallback onTap;
-  final VoidCallback onFavoritesTap;
 
   @override
   Widget build(BuildContext context) {
@@ -464,241 +400,6 @@ class _HomeProfileCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         profileInfo,
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(child: _HomeQuickAction(
-              icon: Icons.favorite_border_rounded,
-              label: "علاقه‌مندی‌ها",
-              onTap: onFavoritesTap,
-            )),
-          ],
-        ),
-      ],
-    );
-
-    if (theme.extension<NeumorphicThemeData>() != null) {
-      return NeumorphicSurface(
-        onTap: onTap,
-        radius: 20,
-        depth: 7,
-        padding: const EdgeInsets.all(14),
-        child: content,
-      );
-    }
-
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: content,
-        ),
-      ),
-    );
-  }
-}
-
-class _DailyQuoteCard extends StatelessWidget {
-  final ItemEntity item;
-  final String sourceLabel;
-  const _DailyQuoteCard({required this.item, required this.sourceLabel});
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final previewText = item.categoryType == CategoryType.music
-        ? item.title
-        : item.content;
-    if (theme.extension<NeumorphicThemeData>() != null) {
-      final neumorphic = theme.extension<NeumorphicThemeData>()!;
-      return NeumorphicSurface(
-        onTap: () => ItemDetailSheet.show(context, itemId: item.id),
-        radius: 24,
-        depth: 8,
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(
-                switch (item.categoryType) {
-                  CategoryType.quotes => Icons.format_quote_rounded,
-                  CategoryType.mantra => Icons.self_improvement_rounded,
-                  CategoryType.music => Icons.headphones_rounded,
-                },
-                color: neumorphic.accent,
-                size: 25,
-              ),
-              const SizedBox(width: 7),
-              Expanded(child: Text(sourceLabel, style: theme.textTheme.labelLarge?.copyWith(color: neumorphic.accent, fontWeight: FontWeight.w800))),
-              Icon(Icons.open_in_new_rounded, size: 17, color: neumorphic.mutedText),
-            ]),
-            const SizedBox(height: 14),
-            Text(previewText, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800, color: neumorphic.text)),
-            const SizedBox(height: 12),
-            Text(
-              switch (item.categoryType) {
-                CategoryType.quotes => "جمله انگیزشی • برای خواندن بیشتر لمس کن",
-                CategoryType.mantra => "مانترا • برای تجربه این لحظه لمس کن",
-                CategoryType.music => "صدای آرامش • برای شنیدن لمس کن",
-              },
-              style: theme.textTheme.labelSmall?.copyWith(color: neumorphic.mutedText),
-            ),
-          ],
-        ),
-      );
-    }
-    return Material(
-      color: cs.surfaceContainerHighest.withValues(alpha: 0.72),
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onTap: () => ItemDetailSheet.show(context, itemId: item.id),
-        child: Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(
-              switch (item.categoryType) {
-                CategoryType.quotes => Icons.format_quote_rounded,
-                CategoryType.mantra => Icons.self_improvement_rounded,
-                CategoryType.music => Icons.headphones_rounded,
-              },
-              color: cs.primary,
-              size: 25,
-            ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                sourceLabel,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: cs.primary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            Icon(Icons.open_in_new_rounded, size: 17, color: cs.onSurfaceVariant),
-          ]),
-          const SizedBox(height: 14),
-          Text(previewText, style: theme.textTheme.titleMedium?.copyWith(height: 1.8, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          Text(
-            switch (item.categoryType) {
-              CategoryType.quotes => "جمله انگیزشی • برای خواندن بیشتر لمس کن",
-              CategoryType.mantra => "مانترا • برای تجربه این لحظه لمس کن",
-              CategoryType.music => "صدای آرامش • برای شنیدن لمس کن",
-            },
-            style: theme.textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ])),
-      ),
-    );
-  }
-}
-
-
-IconData _catalogIconData(String? key, IconData fallback) {
-  switch (key) {
-    case 'self_improvement': return Icons.self_improvement;
-    case 'spa': return Icons.spa;
-    case 'favorite': return Icons.favorite;
-    case 'favorite_border': return Icons.favorite_border;
-    case 'psychology': return Icons.psychology;
-    case 'lightbulb': return Icons.lightbulb;
-    case 'wb_sunny': return Icons.wb_sunny;
-    case 'nightlight': return Icons.nightlight;
-    case 'dark_mode': return Icons.dark_mode;
-    case 'bolt': return Icons.bolt;
-    case 'auto_awesome': return Icons.auto_awesome;
-    case 'stars': return Icons.stars;
-    case 'flag': return Icons.flag;
-    case 'emoji_events': return Icons.emoji_events;
-    case 'fitness_center': return Icons.fitness_center;
-    case 'menu_book': return Icons.menu_book;
-    case 'headphones': return Icons.headphones;
-    case 'music_note': return Icons.music_note;
-    case 'graphic_eq': return Icons.graphic_eq;
-    case 'volunteer_activism': return Icons.volunteer_activism;
-    case 'groups': return Icons.groups;
-    case 'person': return Icons.person;
-    case 'school': return Icons.school;
-    case 'work': return Icons.work;
-    case 'self_care': return Icons.health_and_safety;
-    case 'water_drop': return Icons.water_drop;
-    case 'local_florist': return Icons.local_florist;
-    case 'air': return Icons.air;
-    case 'check_circle': return Icons.check_circle;
-    case 'schedule': return Icons.schedule;
-    default: return fallback;
-  }
-}
-
-class _CategoryCard extends StatelessWidget {
-  final CategoryModel category;
-  final VoidCallback onTap;
-  const _CategoryCard({required this.category, required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final data = switch (category.type) {
-      CategoryType.mantra => (Icons.self_improvement_rounded, "جمله‌های مثبت برای ساختن حال بهتر", "MANTRA"),
-      CategoryType.quotes => (Icons.format_quote_rounded, "کلماتی برای الهام گرفتن و ادامه دادن", "INSPIRATION"),
-      CategoryType.music => (Icons.headphones_rounded, "لحظه‌ای فاصله از شلوغی روز", "MUSIC"),
-    };
-    if (theme.extension<NeumorphicThemeData>() != null) {
-      final neumorphic = theme.extension<NeumorphicThemeData>()!;
-      return NeumorphicSurface(
-        onTap: onTap,
-        radius: 22,
-        depth: 7,
-        padding: const EdgeInsets.all(16),
-        child: Row(children: [
-          Container(
-            width: 52, height: 52,
-            decoration: BoxDecoration(
-              color: neumorphic.accent.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(17),
-            ),
-            child: Icon(_catalogIconData(category.icon, data.$1), color: neumorphic.accent, size: 27),
-          ),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(data.$3, style: theme.textTheme.labelSmall?.copyWith(color: neumorphic.accent, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            Text(category.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: neumorphic.text)),
-            const SizedBox(height: 3),
-            Text(category.description?.trim().isNotEmpty == true ? category.description! : data.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: neumorphic.mutedText)),
-          ])),
-          const SizedBox(width: 8),
-          Icon(Icons.arrow_forward_ios_rounded, size: 16, color: neumorphic.mutedText),
-        ]),
-      );
-    }
-    return Material(
-      color: cs.surface,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(22),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.8))),
-          child: Row(children: [
-            Container(width: 52, height: 52, decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(17)),
-              child: Icon(_catalogIconData(category.icon, data.$1), color: cs.onPrimaryContainer, size: 27)),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(data.$3, style: theme.textTheme.labelSmall?.copyWith(color: cs.primary, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text(category.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 3),
-              Text(category.description?.trim().isNotEmpty == true ? category.description! : data.$2, maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-            ])),
-            const SizedBox(width: 8),
-            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: cs.onSurfaceVariant),
-          ]),
-        ),
       ),
     );
   }
