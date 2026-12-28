@@ -191,6 +191,9 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       await _claimInstallation(transfer: false);
       await _handleRevokedPreviousInstallation();
+      if (_user != null && !deviceTransferRequired) {
+        await locator<CentralSyncService>().syncPendingDomains();
+      }
     } catch (error) {
       debugPrint('[MITA_AUTH] installation resume check failed: $error');
     }
@@ -198,11 +201,20 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _claimInstallation({required bool transfer}) async {
     _lastInstallationAttemptAt = DateTime.now();
-    final result = await _client.rpc(
-      'claim_account_installation',
-      params: {'p_transfer': transfer},
-    );
+    final dynamic result;
+    try {
+      result = await _client.rpc(
+        'claim_account_installation',
+        params: {'p_transfer': transfer},
+      );
+    } catch (_) {
+      locator<CentralSyncService>().setBackendSyncAllowed(false);
+      rethrow;
+    }
     final payload = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+    locator<CentralSyncService>().setBackendSyncAllowed(
+      payload['status'] == 'active' && _user != null,
+    );
     deviceTransferRequired = payload['status'] == 'transfer_required';
     activeDeviceLastSyncAt = DateTime.tryParse(payload['last_sync_at']?.toString() ?? '')?.toLocal();
     notifyListeners();
