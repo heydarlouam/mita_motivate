@@ -385,12 +385,15 @@ class FavoritesProvider extends ChangeNotifier {
     }
     final revision = DateTime.now().microsecondsSinceEpoch;
     final index = operations.indexWhere((row) => row['item_id']?.toString() == itemId);
-    final retainedContentItemId = contentItemId ??
-        (index >= 0 ? operations[index]['content_item_id']?.toString() : null);
+    final previousContentItemId = index >= 0
+        ? operations[index]['content_item_id']?.toString()
+        : null;
+    final retainedContentItemId = contentItemId?.trim().isNotEmpty == true
+        ? contentItemId!.trim()
+        : previousContentItemId;
     final operation = <String, dynamic>{
       'item_id': itemId,
-      if (retainedContentItemId != null &&
-          _isContentUuid(retainedContentItemId))
+      if (retainedContentItemId != null && _isContentUuid(retainedContentItemId))
         'content_item_id': retainedContentItemId,
       'favorite': favorite,
       'revision': revision,
@@ -719,23 +722,17 @@ class FavoritesProvider extends ChangeNotifier {
     String itemId, {
     String? contentItemId,
   }) async {
-    // Prefer the UUID captured with the local item. This keeps replay of an
-    // offline favorite operation independent from a catalog lookup.
     final suppliedUuid = contentItemId?.trim();
     if (suppliedUuid != null && _isContentUuid(suppliedUuid)) {
       return suppliedUuid;
     }
-
     final cachedUuid = _cache[itemId]?.contentItemId?.trim();
     if (cachedUuid != null && _isContentUuid(cachedUuid)) {
       return cachedUuid;
     }
-
-    // Older snapshots may contain the database UUID as the item ID itself.
     if (_isContentUuid(itemId)) return itemId;
 
-    // Compatibility fallback for pending operations created by older builds.
-    // If offline, this request fails and the pending operation remains queued.
+    // Legacy pending entries may not contain the content UUID.
     final legacyRow = await _client
         .from('content_items')
         .select('id')
