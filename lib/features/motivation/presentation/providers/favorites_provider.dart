@@ -377,9 +377,14 @@ class FavoritesProvider extends ChangeNotifier {
       try {
         final decoded = jsonDecode(raw);
         if (decoded is List) {
-          operations = decoded.whereType<Map>()
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList();
+          // Migrate legacy duplicate operations to one latest state per item.
+          final byItem = <String, Map<String, dynamic>>{};
+          for (final value in decoded.whereType<Map>()) {
+            final row = Map<String, dynamic>.from(value);
+            final id = row['item_id']?.toString() ?? '';
+            if (id.isNotEmpty) byItem[id] = row;
+          }
+          operations = byItem.values.toList();
         }
       } catch (_) {}
     }
