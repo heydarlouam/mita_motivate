@@ -533,6 +533,13 @@ class MotivationProvider extends ChangeNotifier {
     super.dispose();
   }
 
+  /// Reads a reminder item by ID from the complete local catalog cache.
+  /// Unlike getItemById, this can find items outside the currently loaded
+  /// recommendation subset without making any network request.
+  Future<ItemEntity?> getCachedItemById(String id) {
+    return _catalogCache.getCachedItemById(id);
+  }
+
   ItemEntity? getItemById(String id) {
     debugPrint('🔍 getItemById called for: $id'); // دیباگ
     debugPrint('🔍 _itemCache size: ${_itemCache.length}');
