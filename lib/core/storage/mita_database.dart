@@ -195,37 +195,16 @@ class MitaDatabase extends GeneratedDatabase {
     );
   }
 
-  Future<void> replaceCatalogCacheScope({
+  /// Merges a successfully fetched server snapshot into the local catalog.
+  /// Existing rows absent from the response are deliberately retained so a
+  /// partial/filtered server response can never erase locally cached data.
+  Future<void> mergeCatalogCacheScope({
     required String entityType,
     required String scopeKey,
     required List<Map<String, dynamic>> entries,
     required DateTime fetchedAt,
   }) async {
     await transaction(() async {
-      final ids = entries
-          .map((entry) => entry['entity_id']?.toString() ?? '')
-          .where((id) => id.isNotEmpty)
-          .toSet();
-
-      final existingRows = await customSelect(
-        'SELECT entity_id FROM catalog_cache_entries '
-        'WHERE entity_type = ? AND scope_key = ?',
-        variables: [
-          Variable.withString(entityType),
-          Variable.withString(scopeKey),
-        ],
-      ).get();
-      for (final row in existingRows) {
-        final existingId = row.data['entity_id']?.toString();
-        if (existingId != null && !ids.contains(existingId)) {
-          await customStatement(
-            'DELETE FROM catalog_cache_entries '
-            'WHERE entity_type = ? AND scope_key = ? AND entity_id = ?',
-            [entityType, scopeKey, existingId],
-          );
-        }
-      }
-
       for (final entry in entries) {
         final entityId = entry['entity_id']?.toString();
         if (entityId == null || entityId.isEmpty) continue;
