@@ -43,6 +43,7 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   // Serialize item-rule changes so rapid selections cannot overwrite each
   // other's snapshots while local persistence and alarm rescheduling await.
   Future<void> _itemScheduleQueue = Future<void>.value();
+  Future<void> _cloudSyncQueue = Future<void>.value();
   String? _activeUserScope;
   bool _scopeInitialized = false;
 
@@ -133,8 +134,17 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     return _scopeQueue;
   }
 
-  /// Cloud sync is invoked only by CentralSyncService from Personalization settings.
-  Future<void> syncWithCloud() async {
+  /// Serialize reminder snapshot uploads so an older request cannot finish
+  /// after a newer edit and overwrite the latest cloud state.
+  Future<void> syncWithCloud() {
+    final operation = _cloudSyncQueue.then((_) => _syncWithCloudOnce());
+    _cloudSyncQueue = operation.catchError((Object error, StackTrace stackTrace) {
+      debugPrint('[MITA_SYNC][NOTIFICATIONS] queued sync failed: $error');
+    });
+    return operation;
+  }
+
+  Future<void> _syncWithCloudOnce() async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) {
       debugPrint('[MITA_SYNC][NOTIFICATIONS] skipped: no authenticated user');
