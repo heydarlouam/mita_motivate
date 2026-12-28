@@ -43,11 +43,17 @@ class _SplashGateState extends State<SplashGate> {
     final appLaunchDS = AppLaunchLocalDataSource(locator<AppStorage>());
 
     final authProvider = context.read<AuthProvider>();
+    var backendReachable = false;
     try {
       await authProvider.initialDeviceCheck;
+      backendReachable = true;
     } catch (error) {
+      // The initial Supabase request is our startup reachability probe.
+      // Keep boot fully local after DNS/network/backend failure.
       debugPrint("[MITA_AUTH] initial device validation failed: $error");
+      backendReachable = false;
     }
+    debugPrint('[MITA_BOOT] backendReachable=$backendReachable');
     final userId = authProvider.user?.id;
     await locator<SettingsProvider>().setUserScope(userId);
 
@@ -58,12 +64,12 @@ class _SplashGateState extends State<SplashGate> {
 
     final motivationProvider = locator<MotivationProvider>();
     debugPrint('📦 Loading categories from local cache...');
-    await motivationProvider.loadCategories();
+    await motivationProvider.loadCategories(allowNetwork: backendReachable);
     debugPrint('📦 Categories ready: ${motivationProvider.categories.length}');
 
     // Retry only pending favorites and reminder settings. This path does
     // not refresh purchases or claim/release the account installation.
-    if (userId != null) {
+    if (userId != null && backendReachable) {
       try {
         await locator<CentralSyncService>().syncPendingDomains();
       } catch (error, stackTrace) {
@@ -74,7 +80,7 @@ class _SplashGateState extends State<SplashGate> {
 
     // Fetch private purchase history only after the initial auth check.
     // Guests never query orders or purchase receipts.
-    if (userId != null) {
+    if (userId != null && backendReachable) {
       try {
         await locator<OrdersCacheService>().refreshAndMerge();
       } catch (error, stackTrace) {
@@ -83,7 +89,7 @@ class _SplashGateState extends State<SplashGate> {
       }
     }
 
-    await motivationProvider.loadRecommendationItems();
+    await motivationProvider.loadRecommendationItems(allowNetwork: backendReachable);
 
     if (mounted) setState(() => _ready = true);
 
