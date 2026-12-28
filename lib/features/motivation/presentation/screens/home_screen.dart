@@ -324,32 +324,101 @@ class _HomeNotificationsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final neumorphic = theme.extension<NeumorphicThemeData>();
     final notifications = context.watch<NotificationsProvider>();
     final activeRules = notifications.rules.where((rule) => rule.enabled).toList();
     final activeConfigs = notifications.configs.where((config) => config.enabled && activeRules.any((rule) => rule.configId == config.id)).toList();
     final config = activeConfigs.isEmpty ? null : activeConfigs.first;
     final reminderSummary = config == null ? "هنوز یادآوری فعالی نداری" : "${activeRules.where((rule) => rule.configId == config.id).length} مورد • ${config.hour.toString().padLeft(2, "0")}:${config.minute.toString().padLeft(2, "0")}";
 
-    Widget tile(IconData icon, String title, String subtitle, Color accent, VoidCallback onTap) => Expanded(
-      child: Material(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.58),
-        borderRadius: BorderRadius.circular(17),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(17),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(11, 12, 11, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(icon, color: accent, size: 20),
-              const SizedBox(height: 9),
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
-              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
-            ]),
-          ),
-        ),
+    Widget tile(IconData icon, String title, String subtitle, Color accent, VoidCallback onTap) {
+      final content = Padding(
+        padding: const EdgeInsets.fromLTRB(11, 12, 11, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: neumorphic?.accent ?? accent, size: 20),
+          const SizedBox(height: 9),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900, color: neumorphic?.text)),
+          const SizedBox(height: 4),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.bodySmall?.copyWith(color: neumorphic?.mutedText ?? colors.onSurfaceVariant)),
+        ]),
+      );
+
+      return Expanded(
+        child: neumorphic != null
+            ? NeumorphicSurface(
+                onTap: onTap,
+                radius: 17,
+                depth: 4,
+                padding: EdgeInsets.zero,
+                child: content,
+              )
+            : Material(
+                color: colors.surfaceContainerHighest.withValues(alpha: 0.58),
+                borderRadius: BorderRadius.circular(17),
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(17),
+                  child: content,
+                ),
+              ),
+      );
+    }
+
+    final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Icon(Icons.notifications_active_outlined, color: neumorphic?.accent ?? colors.primary, size: 18),
+        const SizedBox(width: 7),
+        Text("اعلان‌ها", style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900, color: neumorphic?.text)),
+      ]),
+      const SizedBox(height: 10),
+      Row(children: [
+        tile(Icons.favorite_border_rounded, "علاقه‌مندی‌ها", "$favoriteCount مورد • نگه‌داری برای خودت", colors.tertiary, onFavoritesTap),
+        const SizedBox(width: 9),
+        tile(Icons.schedule_rounded, "یادآوری‌ها", reminderSummary, colors.primary, onNotificationsTap),
+      ]),
+      const SizedBox(height: 10),
+      SizedBox(
+        height: 42,
+        child: neumorphic != null
+            ? NeumorphicActionButton(
+                onPressed: onNotificationsTap,
+                expand: true,
+                radius: 13,
+                depth: 4,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.add_rounded, size: 19),
+                    SizedBox(width: 7),
+                    Text("ثبت یادآور جدید"),
+                  ],
+                ),
+              )
+            : FilledButton.icon(
+                onPressed: onNotificationsTap,
+                icon: const Icon(Icons.add_rounded, size: 19),
+                label: const Text("ثبت یادآور جدید"),
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  textStyle: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900),
+                ),
+              ),
       ),
-    );
+    ]);
+
+    if (neumorphic != null) {
+      return NeumorphicSurface(
+        radius: 22,
+        depth: 7,
+        padding: const EdgeInsets.all(13),
+        child: content,
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(13),
@@ -359,32 +428,7 @@ class _HomeNotificationsCard extends StatelessWidget {
         border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.65)),
         boxShadow: [BoxShadow(color: colors.shadow.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6))],
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Icon(Icons.notifications_active_outlined, color: colors.primary, size: 18),
-          const SizedBox(width: 7),
-          Text("اعلان‌ها", style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900)),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          tile(Icons.favorite_border_rounded, "علاقه‌مندی‌ها", "$favoriteCount مورد • نگه‌داری برای خودت", colors.tertiary, onFavoritesTap),
-          const SizedBox(width: 9),
-          tile(Icons.schedule_rounded, "یادآوری‌ها", reminderSummary, colors.primary, onNotificationsTap),
-        ]),
-        const SizedBox(height: 10),
-        SizedBox(height: 42, child: FilledButton.icon(
-          onPressed: onNotificationsTap,
-          icon: const Icon(Icons.add_rounded, size: 19),
-          label: const Text("ثبت یادآور جدید"),
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.primaryContainer,
-            foregroundColor: colors.onPrimaryContainer,
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            textStyle: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900),
-          ),
-        )),
-      ]),
+      child: content,
     );
   }
 }
