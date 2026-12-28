@@ -70,6 +70,42 @@ class CentralSyncService extends ChangeNotifier {
     return _run();
   }
 
+  /// Sync only pending reminder configuration and favorites. Purchases and
+  /// installation-transfer RPCs are intentionally excluded.
+  Future<bool> syncPendingDomains() async {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) return false;
+    await _refreshPendingCount();
+    if (!hasUnbackedUpData) return true;
+    if (isSyncing) {
+      final running = _inFlight;
+      if (running != null) return running;
+    }
+    isSyncing = true;
+    lastError = null;
+    notifyListeners();
+    try {
+      if (notificationsSyncPending) await _syncNotificationsOnly();
+      await _refreshPendingCount();
+      if (pendingFavoritesCount > 0) {
+        await _syncFavoritesOnly(rethrowOnFailure: true);
+      }
+      await _refreshPendingCount();
+      if (hasUnbackedUpData) {
+        throw StateError('تغییرات جدیدی هنوز در صف همگام‌سازی هستند.');
+      }
+      return true;
+    } catch (error, stackTrace) {
+      lastError = 'همگام‌سازی تغییرات معوق انجام نشد: $error';
+      MitaErrorReporter.report('pending_domains_sync', stackTrace);
+      await _refreshPendingCount();
+      return false;
+    } finally {
+      isSyncing = false;
+      notifyListeners();
+    }
+  }
+
   /// Invoked only as part of the explicit profile synchronization.
   Future<void> _syncNotificationsOnly() async {
     final running = _notificationsInFlight;
