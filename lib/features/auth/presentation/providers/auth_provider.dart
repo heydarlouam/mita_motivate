@@ -257,8 +257,18 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       final userId = _user?.id;
       if (userId != null) {
         if (!emergency) {
-          final synced = await locator<CentralSyncService>().syncNow();
-          if (!synced) throw StateError('برای خروج عادی ابتدا باید همگام‌سازی کامل شود.');
+          final sync = locator<CentralSyncService>();
+          await sync.refreshStatus();
+          // No pending changes: do not perform a redundant cloud sync.
+          // Pending changes require successful Supabase requests before logout.
+          if (sync.hasUnbackedUpData) {
+            final synced = await sync.syncPendingDomains();
+            if (!synced) {
+              throw StateError(
+                'برای خروج، اتصال اینترنت لازم است و ابتدا باید تغییرات معوق همگام شوند.',
+              );
+            }
+          }
         }
         await _client.rpc('release_account_installation');
         await locator<AccountLocalDataCleanupService>().clearUserData(userId, force: emergency);
