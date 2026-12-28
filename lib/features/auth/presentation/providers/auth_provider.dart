@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mita_motivate/core/auth/account_local_data_cleanup_service.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
@@ -14,6 +15,12 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }) {
     _user = _client.auth.currentUser;
     WidgetsBinding.instance.addObserver(this);
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
+      _handleConnectivityChanged,
+      onError: (Object error) {
+        debugPrint('[MITA_AUTH] connectivity stream failed: $error');
+      },
+    );
     unawaited(_applyUserChanged(_user?.id).catchError((error) {
       debugPrint('[MITA_AUTH] initial local scope switch failed: $error');
     }));
@@ -40,6 +47,9 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   final Future<void> Function(String? userId)? onUserChanged;
   final SupabaseClient _client = Supabase.instance.client;
   late final StreamSubscription<AuthState> _authSubscription;
+  late final StreamSubscription<List<ConnectivityResult>> _connectivitySubscription;
+  bool _backendUnavailable = false;
+  bool _connectivityRecoveryCheckInFlight = false;
   Future<void> _userChangeQueue = Future<void>.value();
   String? _lastQueuedUserId;
   bool _hasQueuedUserChange = false;
@@ -170,6 +180,19 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  void _handleConnectivityChanged(List<ConnectivityResult> results) {
+    final hasNetwork = results.any((result) => result != ConnectivityResult.none);
+    if (!hasNetwork || !_backendUnavailable || _user == null ||
+        _connectivityRecoveryCheckInFlight) {
+      return;
+    }
+    debugPrint('[MITA_AUTH] network restored; validating installation and pending sync');
+    _connectivityRecoveryCheckInFlight = true;
+    unawaited(_verifyInstallationOnResume(force: true).whenComplete(() {
+      _connectivityRecoveryCheckInFlight = false;
+    }));
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _user != null) {
@@ -177,13 +200,13 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _verifyInstallationOnResume() async {
+  Future<void> _verifyInstallationOnResume({bool force = false}) async {
     // Startup already validates the installation. Android may emit a resumed
     // lifecycle event immediately after the first frame; avoid duplicating
     // the same RPC during that short window. A later resume retries normally,
     // including when the previous attempt failed because the device was offline.
     final lastAttempt = _lastInstallationAttemptAt;
-    if (lastAttempt != null &&
+    if (!force && lastAttempt != null &&
         DateTime.now().difference(lastAttempt) < const Duration(seconds: 30)) {
       debugPrint('[MITA_AUTH] installation resume check skipped: recent validation attempt');
       return;
@@ -208,10 +231,12 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         params: {'p_transfer': transfer},
       );
     } catch (_) {
+      _backendUnavailable = true;
       locator<CentralSyncService>().setBackendSyncAllowed(false);
       rethrow;
     }
     final payload = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+    _backendUnavailable = false;
     locator<CentralSyncService>().setBackendSyncAllowed(
       payload['status'] == 'active' && _user != null,
     );
@@ -401,6 +426,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _authSubscription.cancel();
+    _connectivitySubscription.cancel();
     super.dispose();
   }
 }
