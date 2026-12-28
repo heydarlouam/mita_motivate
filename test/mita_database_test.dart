@@ -15,7 +15,7 @@ void main() {
   test('merges catalog cache locally', () async {
     final occurredAt = DateTime.utc(2026, 12, 24).toIso8601String();
 
-    await database.replaceCatalogCacheScope(
+    await database.mergeCatalogCacheScope(
       entityType: 'item',
       scopeKey: 'items:anon:quotes:calm',
       entries: [
@@ -43,7 +43,7 @@ void main() {
     expect(cached, hasLength(1));
     expect(cached.single['title'], 'First title');
 
-    await database.replaceCatalogCacheScope(
+    await database.mergeCatalogCacheScope(
       entityType: 'item',
       scopeKey: 'items:anon:quotes:calm',
       entries: [
@@ -92,7 +92,7 @@ void main() {
 
     // Catalog visibility scopes are isolated: an anonymous cache must never
     // expose items fetched under a signed-in account's RLS permissions.
-    await database.replaceCatalogCacheScope(
+    await database.mergeCatalogCacheScope(
       entityType: 'item',
       scopeKey: 'items:user:user-1:quotes:calm',
       entries: [
