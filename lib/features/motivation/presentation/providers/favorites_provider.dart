@@ -378,11 +378,19 @@ class FavoritesProvider extends ChangeNotifier {
         }
       } catch (_) {}
     }
-    operations.add({
+    final revision = DateTime.now().microsecondsSinceEpoch;
+    final index = operations.indexWhere((row) => row['item_id']?.toString() == itemId);
+    final operation = <String, dynamic>{
       'item_id': itemId,
       'favorite': favorite,
-      'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
+      'revision': revision,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    if (index >= 0) {
+      operations[index] = operation;
+    } else {
+      operations.add(operation);
+    }
     await _storage.setString(key, jsonEncode(operations));
   }
 
@@ -391,82 +399,43 @@ class FavoritesProvider extends ChangeNotifier {
     final key = _favoritesPendingKey(userId);
     final raw = _storage.getString(key);
     if (raw == null || raw.isEmpty) return;
-    List<Map<String, dynamic>> operations;
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) {
-        throw const FormatException('Pending favorites queue is not a JSON list');
-      }
-      operations = decoded.whereType<Map>()
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList();
-    } catch (error, stackTrace) {
-      debugPrint('[MITA_SYNC][FAVORITES] invalid pending queue: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      rethrow;
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('Pending favorites queue is not a JSON list');
     }
+    final operations = decoded.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
 
-    debugPrint('[MITA_SYNC][FAVORITES] pending operations=${operations.length}');
-    final unresolved = <Map<String, dynamic>>[];
-    for (var index = 0; index < operations.length; index++) {
+    // One desired state per item. Remove only the exact revision acknowledged.
+    for (final operation in operations) {
       if (_client.auth.currentUser?.id != userId) return;
-      final operation = operations[index];
       final itemId = operation['item_id']?.toString() ?? '';
-      final favorite = operation['favorite'] == true;
-      if (itemId.isEmpty) {
-        debugPrint('[MITA_SYNC][FAVORITES] discarded malformed operation with empty item_id');
-        continue;
-      }
+      if (itemId.isEmpty) continue;
+      final revision = operation['revision'];
+      final contentUuid = await _contentUuidFor(itemId);
+      if (contentUuid == null || contentUuid.isEmpty) continue;
+      await _client.rpc('set_favorite', params: {
+        'p_content_item_id': contentUuid,
+        'p_favorite': operation['favorite'] == true,
+      });
 
-      String? contentUuid;
-      try {
-        contentUuid = await _contentUuidFor(itemId);
-      } catch (error, stackTrace) {
-        // Preserve this operation and all later operations if lookup itself
-        // failed (for example, a temporary network or PostgREST error).
-        unresolved
-          ..add(operation)
-          ..addAll(operations.skip(index + 1));
-        await _storage.setString(key, jsonEncode(unresolved));
-        debugPrint('[MITA_SYNC][FAVORITES] lookup failed; itemId=$itemId, error=$error');
-        debugPrintStack(stackTrace: stackTrace);
-        rethrow;
+      final currentRaw = _storage.getString(key);
+      if (currentRaw == null || currentRaw.isEmpty) continue;
+      final currentDecoded = jsonDecode(currentRaw);
+      if (currentDecoded is! List) {
+        throw const FormatException('Pending favorites queue is invalid');
       }
-
-      if (contentUuid == null || contentUuid.isEmpty) {
-        // A stale/unknown legacy key must not block valid operations behind it.
-        // Keep it on-device so a later catalog repair can retry it.
-        unresolved.add(operation);
-        debugPrint('[MITA_SYNC][FAVORITES] unresolved item retained; itemId=$itemId');
-        continue;
+      final current = currentDecoded.whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row)).toList();
+      current.removeWhere((row) =>
+          row['item_id']?.toString() == itemId &&
+          row['revision'] == revision);
+      if (current.isEmpty) {
+        await _storage.remove(key);
+      } else {
+        await _storage.setString(key, jsonEncode(current));
       }
-
-      try {
-        await _client.rpc(
-          'set_favorite',
-          params: {
-            'p_content_item_id': contentUuid,
-            'p_favorite': favorite,
-          },
-        );
-        debugPrint('[MITA_SYNC][FAVORITES] operation applied; itemId=$itemId');
-      } catch (error, stackTrace) {
-        unresolved
-          ..add(operation)
-          ..addAll(operations.skip(index + 1));
-        await _storage.setString(key, jsonEncode(unresolved));
-        debugPrint('[MITA_SYNC][FAVORITES] operation failed; itemId=$itemId, favorite=$favorite, error=$error');
-        debugPrintStack(stackTrace: stackTrace);
-        rethrow;
-      }
-    }
-
-    if (unresolved.isEmpty) {
-      await _storage.remove(key);
-      debugPrint('[MITA_SYNC][FAVORITES] pending queue cleared');
-    } else {
-      await _storage.setString(key, jsonEncode(unresolved));
-      debugPrint('[MITA_SYNC][FAVORITES] completed with unresolved operations=${unresolved.length}; retained locally');
     }
   }
 
