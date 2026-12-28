@@ -70,7 +70,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openNotificationsSettings() async {
-    await Navigator.push(context, SlowMaterialPageRoute(builder: (_) => const NotificationsSettingsScreen()));
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * .90,
+        child: const NotificationsSettingsScreen(embedded: true),
+      ),
+    );
   }
 
   Future<void> _showExitConfirmation() async {
