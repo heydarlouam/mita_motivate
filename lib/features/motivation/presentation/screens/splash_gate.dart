@@ -17,6 +17,7 @@ import "home_screen.dart";
 
 import '../../../../core/services/service_locator.dart';
 import 'package:mita_motivate/core/orders/orders_cache_service.dart';
+import 'package:mita_motivate/core/sync/central_sync_service.dart';
 
 class SplashGate extends StatefulWidget {
   const SplashGate({super.key});
@@ -59,6 +60,17 @@ class _SplashGateState extends State<SplashGate> {
     debugPrint('📦 Loading categories from local cache...');
     await motivationProvider.loadCategories();
     debugPrint('📦 Categories ready: ${motivationProvider.categories.length}');
+
+    // Retry only pending favorites and reminder settings. This path does
+    // not refresh purchases or claim/release the account installation.
+    if (userId != null) {
+      try {
+        await locator<CentralSyncService>().syncPendingDomains();
+      } catch (error, stackTrace) {
+        debugPrint('[MITA_SYNC][SPLASH] pending sync skipped: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
 
     // Fetch private purchase history only after the initial auth check.
     // Guests never query orders or purchase receipts.
