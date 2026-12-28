@@ -156,6 +156,8 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       configs = _local.loadConfigs();
       rules = _local.loadRules();
       final pendingKey = '${StorageKeys.notificationsSyncPending}::user_$userId';
+      final revisionKey = '$pendingKey::revision';
+      final sentRevision = _storage.getInt(revisionKey) ?? 0;
       final pending = _storage.getBool(pendingKey) ?? false;
       debugPrint(
         '[MITA_SYNC][NOTIFICATIONS] local snapshot ready; '
@@ -223,7 +225,8 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
         );
       }
 
-      if (_client.auth.currentUser?.id == userId) {
+      if (_client.auth.currentUser?.id == userId &&
+          (_storage.getInt(revisionKey) ?? 0) == sentRevision) {
         await _storage.remove(pendingKey);
         await _local.clearGuestScope();
         debugPrint('[MITA_SYNC][NOTIFICATIONS] pending marker cleared');
@@ -241,9 +244,23 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
     final pendingKey = userId == null
         ? 'guest::${StorageKeys.notificationsSyncPending}'
         : '${StorageKeys.notificationsSyncPending}::user_$userId';
+    final revisionKey = '$pendingKey::revision';
+    await _storage.setInt(revisionKey, (_storage.getInt(revisionKey) ?? 0) + 1);
     await _storage.setBool(pendingKey, true);
-    // Cloud synchronization is deferred until the user presses Sync Now
-    // on the Settings & Personalization screen. Keep this marker for Central Sync.
+  }
+
+  Future<void> _persistConfigChanges() async {
+    // Persist the full latest snapshot before setting the dirty marker.
+    await _local.saveConfigs(configs);
+    await _markNotificationsPending();
+    if (_client.auth.currentUser != null) {
+      try {
+        await syncWithCloud();
+      } catch (error) {
+        // Keep the pending marker and local snapshot for Splash retry.
+        debugPrint('[MITA_SYNC][NOTIFICATIONS] immediate sync deferred: $error');
+      }
+    }
   }
 
   @override
@@ -354,27 +371,24 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
   // ---------- Config CRUD ----------
   Future<void> addConfig(NotificationConfig c) async {
-    await _markNotificationsPending();
     configs = [...configs, c];
-    await _local.saveConfigs(configs);
+    await _persistConfigChanges();
     await _reschedule();
     notifyListeners();
   }
 
   Future<void> updateConfig(NotificationConfig c) async {
-    await _markNotificationsPending();
     configs = configs.map((x) => x.id == c.id ? c : x).toList(growable: false);
-    await _local.saveConfigs(configs);
+    await _persistConfigChanges();
     await _reschedule();
     notifyListeners();
   }
 
   Future<void> deleteConfig(String configId) async {
-    await _markNotificationsPending();
     configs = configs.where((c) => c.id != configId).toList(growable: false);
     rules = rules.where((r) => r.configId != configId).toList(growable: false);
 
-    await _local.saveConfigs(configs);
+    await _persistConfigChanges();
     await _local.saveRules(rules);
 
     await _reschedule();
