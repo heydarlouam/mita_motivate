@@ -238,6 +238,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 12),
                 const PermissionStatusBanner(),
                 const SizedBox(height: 12),
+                _heading("اطلاع رسانی", "NOTIFICATION"),
+                const SizedBox(height: 12),
                 _HomeNotificationsCard(
                   favoriteCount: favorites.items.length,
                   onFavoritesTap: _showFavoritesSheet,
@@ -365,11 +367,7 @@ class _HomeNotificationsCard extends StatelessWidget {
     }
 
     final content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Icon(Icons.notifications_active_outlined, color: neumorphic?.accent ?? colors.primary, size: 18),
-        const SizedBox(width: 7),
-        Text("اعلان‌ها", style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w900, color: neumorphic?.text)),
-      ]),
+
       const SizedBox(height: 10),
       Row(children: [
         tile(Icons.favorite_border_rounded, "علاقه‌مندی‌ها", "$favoriteCount مورد • نگه‌داری برای خودت", colors.tertiary, onFavoritesTap),
