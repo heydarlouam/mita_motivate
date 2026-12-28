@@ -623,7 +623,7 @@ class CatalogCacheService {
 
     final request = () async {
       final entries = await loader();
-      await _database.replaceCatalogCacheScope(
+      await _database.mergeCatalogCacheScope(
         entityType: entityType,
         scopeKey: scopeKey,
         entries: entries,
