@@ -52,6 +52,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? activeDeviceLastSyncAt;
   late final Future<void> initialDeviceCheck;
   String? errorMessage;
+  DateTime? _lastInstallationAttemptAt;
 
   User? get user => _user;
   Map<String, dynamic>? get profile => _profile;
@@ -177,6 +178,16 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _verifyInstallationOnResume() async {
+    // Startup already validates the installation. Android may emit a resumed
+    // lifecycle event immediately after the first frame; avoid duplicating
+    // the same RPC during that short window. A later resume retries normally,
+    // including when the previous attempt failed because the device was offline.
+    final lastAttempt = _lastInstallationAttemptAt;
+    if (lastAttempt != null &&
+        DateTime.now().difference(lastAttempt) < const Duration(seconds: 30)) {
+      debugPrint('[MITA_AUTH] installation resume check skipped: recent validation attempt');
+      return;
+    }
     try {
       await _claimInstallation(transfer: false);
       await _handleRevokedPreviousInstallation();
@@ -186,6 +197,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _claimInstallation({required bool transfer}) async {
+    _lastInstallationAttemptAt = DateTime.now();
     final result = await _client.rpc(
       'claim_account_installation',
       params: {'p_transfer': transfer},
