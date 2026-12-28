@@ -335,7 +335,15 @@ class NotificationsProvider extends ChangeNotifier with WidgetsBindingObserver {
       configs: configs,
       rules: rules,
       resolveItemText: (itemId) => resolved.putIfAbsent(itemId, () async {
-        final cachedItem = _mp?.getItemById(itemId);
+        var cachedItem = _mp?.getItemById(itemId);
+        if (cachedItem == null && _mp != null) {
+          cachedItem = await _mp!.getCachedItemById(itemId);
+          if (cachedItem != null) {
+            debugPrint(
+              '[MITA_REMINDER][PROVIDER] item resolved from Drift catalog; itemId=$itemId',
+            );
+          }
+        }
         if (cachedItem != null) {
           await _local.saveItemText(
             itemId,
