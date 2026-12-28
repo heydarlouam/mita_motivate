@@ -219,9 +219,11 @@ class _HomeScreenState extends State<HomeScreen> {
               if (context.mounted) await context.read<UserActivityProvider>().load();
             },
             child: ListView(
+
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
               children: [
+                const SizedBox(height: 12),
                 if (auth.isAuthenticated)
                   _HomeProfileCard(
                     displayName: auth.displayName,
