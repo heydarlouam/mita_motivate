@@ -30,6 +30,8 @@ class CentralSyncService extends ChangeNotifier {
 
   SyncTask? _notificationsSync;
   SyncTask? _favoritesSync;
+  SyncTask? _catalogRefresh;
+  Future<void>? _postLoginRestoreInFlight;
 
   Future<bool>? _inFlight;
   Future<bool>? _pendingDomainsInFlight;
@@ -59,6 +61,78 @@ class CentralSyncService extends ChangeNotifier {
 
   void registerFavoritesSync(SyncTask task) {
     _favoritesSync = task;
+  }
+
+  void registerCatalogRefresh(SyncTask task) {
+    _catalogRefresh = task;
+  }
+
+  /// Restores the signed-in account snapshot without delaying navigation.
+  /// This deliberately excludes reminder item rules and installation RPCs.
+  Future<void> restoreAfterLogin(String userId) {
+    final running = _postLoginRestoreInFlight;
+    if (running != null) return running;
+    if (Supabase.instance.client.auth.currentUser?.id != userId ||
+        !_backendSyncAllowed) {
+      debugPrint('[MITA_SYNC][LOGIN_RESTORE] skipped; account/backend not ready');
+      return Future<void>.value();
+    }
+
+    late final Future<void> tracked;
+    tracked = _performPostLoginRestore(userId).whenComplete(() {
+      if (identical(_postLoginRestoreInFlight, tracked)) {
+        _postLoginRestoreInFlight = null;
+      }
+    });
+    _postLoginRestoreInFlight = tracked;
+    return tracked;
+  }
+
+  Future<void> _performPostLoginRestore(String userId) async {
+    isSyncing = true;
+    lastError = null;
+    notifyListeners();
+    final failures = <String>[];
+
+    Future<void> runDomain(String name, Future<void> Function() task) async {
+      if (Supabase.instance.client.auth.currentUser?.id != userId) return;
+      final watch = Stopwatch()..start();
+      debugPrint('[MITA_SYNC][LOGIN_RESTORE][$name] START');
+      try {
+        await task();
+        if (Supabase.instance.client.auth.currentUser?.id != userId) return;
+        debugPrint('[MITA_SYNC][LOGIN_RESTORE][$name] SUCCESS durationMs=${watch.elapsedMilliseconds}');
+      } catch (error, stackTrace) {
+        failures.add(name);
+        debugPrint('[MITA_SYNC][LOGIN_RESTORE][$name] FAILED: $error');
+        MitaErrorReporter.report('login_restore_${name.toLowerCase()}', stackTrace);
+      }
+    }
+
+    try {
+      await Future.wait<void>([
+        runDomain('ORDERS', () async {
+          final orders = await _ordersCacheService.refreshAndMerge();
+          debugPrint('[MITA_SYNC][LOGIN_RESTORE][ORDERS] cached=${orders.length}');
+        }),
+        runDomain('CATEGORIES', () async {
+          final task = _catalogRefresh;
+          if (task == null) throw StateError('Catalog refresh handler is not registered');
+          await task();
+        }),
+        runDomain('NOTIFICATIONS', _syncNotificationsOnly),
+        runDomain('FAVORITES', () => _syncFavoritesOnly(rethrowOnFailure: true)),
+      ]);
+      if (Supabase.instance.client.auth.currentUser?.id == userId &&
+          failures.isNotEmpty) {
+        lastError = 'بازیابی برخی اطلاعات پس از ورود ناموفق بود: ${failures.join(', ')}';
+      }
+      debugPrint('[MITA_SYNC][LOGIN_RESTORE] finished; failures=${failures.join(', ')}');
+    } finally {
+      await _refreshPendingCount();
+      isSyncing = false;
+      notifyListeners();
+    }
   }
 
   Future<void> refreshStatus() async {
