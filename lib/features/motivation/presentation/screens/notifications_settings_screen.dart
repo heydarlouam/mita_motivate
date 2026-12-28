@@ -72,16 +72,8 @@ class _NotificationsSettingsCardState extends State<_NotificationsSettingsCard>
   @override
   Widget build(BuildContext context) {
     final np = context.watch<NotificationsProvider>();
-    // Match the home-screen reminder summary: a reminder is active only
-    // when its schedule is enabled and it has at least one enabled item.
     final activeConfigs = np.configs
-        .where(
-          (config) =>
-              config.enabled &&
-              np.rules.any(
-                (rule) => rule.configId == config.id && rule.enabled,
-              ),
-        )
+        .where((config) => config.enabled)
         .toList(growable: false);
 
     return FutureBuilder<bool>(
