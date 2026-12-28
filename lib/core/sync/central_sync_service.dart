@@ -41,6 +41,13 @@ class CentralSyncService extends ChangeNotifier {
   int pendingChangesCount = 0;
   int pendingFavoritesCount = 0;
   bool notificationsSyncPending = false;
+  bool _backendSyncAllowed = false;
+
+  /// Updated only after the installation RPC confirms an active session.
+  void setBackendSyncAllowed(bool allowed) {
+    _backendSyncAllowed = allowed;
+    debugPrint('[MITA_SYNC][CENTRAL] backendSyncAllowed=$allowed');
+  }
 
   bool get hasUnbackedUpData =>
       pendingFavoritesCount > 0 ||
@@ -91,6 +98,10 @@ class CentralSyncService extends ChangeNotifier {
     if (userId == null) return false;
     await _refreshPendingCount();
     if (!hasUnbackedUpData) return true;
+    if (!_backendSyncAllowed) {
+      debugPrint('[MITA_SYNC][CENTRAL] pending sync deferred: backend is not confirmed reachable');
+      return false;
+    }
 
     isSyncing = true;
     lastError = null;
