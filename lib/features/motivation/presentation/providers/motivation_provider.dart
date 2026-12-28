@@ -59,6 +59,9 @@ class MotivationProvider extends ChangeNotifier {
     _musicRepo = locator.get<MusicRepository>();
     _mantraRepo = locator.get<MantraRepository>();
     _catalogCache = locator.get<CatalogCacheService>();
+    locator<CentralSyncService>().registerCatalogRefresh(
+      () => loadCategories(forceRefresh: true, allowNetwork: true),
+    );
 
     final client = Supabase.instance.client;
     _lastUserId = client.auth.currentUser?.id;
