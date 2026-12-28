@@ -413,9 +413,16 @@ class FavoritesProvider extends ChangeNotifier {
     if (decoded is! List) {
       throw const FormatException('Pending favorites queue is not a JSON list');
     }
-    final operations = decoded.whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList(growable: false);
+    final byItem = <String, Map<String, dynamic>>{};
+    for (final value in decoded.whereType<Map>()) {
+      final row = Map<String, dynamic>.from(value);
+      final id = row['item_id']?.toString() ?? '';
+      if (id.isNotEmpty) byItem[id] = row;
+    }
+    final operations = byItem.values.toList(growable: false);
+    if (operations.length != decoded.length) {
+      await _storage.setString(key, jsonEncode(operations));
+    }
 
     // One desired state per item. Remove only the exact revision acknowledged.
     for (final operation in operations) {
