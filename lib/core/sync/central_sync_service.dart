@@ -32,6 +32,7 @@ class CentralSyncService extends ChangeNotifier {
   SyncTask? _favoritesSync;
 
   Future<bool>? _inFlight;
+  Future<bool>? _pendingDomainsInFlight;
   Future<void>? _notificationsInFlight;
   Future<void>? _favoritesInFlight;
   bool isSyncing = false;
@@ -72,19 +73,31 @@ class CentralSyncService extends ChangeNotifier {
 
   /// Sync only pending reminder configuration and favorites. Purchases and
   /// installation-transfer RPCs are intentionally excluded.
-  Future<bool> syncPendingDomains() async {
+  Future<bool> syncPendingDomains() {
+    final running = _pendingDomainsInFlight;
+    if (running != null) return running;
+    late final Future<bool> tracked;
+    tracked = _performPendingDomainsSync().whenComplete(() {
+      if (identical(_pendingDomainsInFlight, tracked)) {
+        _pendingDomainsInFlight = null;
+      }
+    });
+    _pendingDomainsInFlight = tracked;
+    return tracked;
+  }
+
+  Future<bool> _performPendingDomainsSync() async {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) return false;
     await _refreshPendingCount();
     if (!hasUnbackedUpData) return true;
-    if (isSyncing) {
-      final running = _inFlight;
-      if (running != null) return running;
-    }
+
     isSyncing = true;
     lastError = null;
     notifyListeners();
     try {
+      // Supabase domain requests are the reachability check. A network
+      // interface status alone cannot guarantee that the backend is reachable.
       if (notificationsSyncPending) await _syncNotificationsOnly();
       await _refreshPendingCount();
       if (pendingFavoritesCount > 0) {
