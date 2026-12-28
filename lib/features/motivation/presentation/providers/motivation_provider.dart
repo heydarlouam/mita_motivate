@@ -103,8 +103,9 @@ class MotivationProvider extends ChangeNotifier {
   /// list currently displayed by a MotivationFlowScreen.
   Future<SubcategoryModel?> _findCatalogSubcategory(
     String categorySlug,
-    String subcategorySlug,
-  ) async {
+    String subcategorySlug, {
+    bool allowNetwork = true,
+  }) async {
     final cached = await _catalogCache.getCachedSubcategories(categorySlug);
     var catalog = cached;
     final hasSnapshot =
@@ -112,7 +113,7 @@ class MotivationProvider extends ChangeNotifier {
     final shouldRefresh = !hasSnapshot ||
         await _catalogCache.subcategoriesNeedRefresh(categorySlug);
 
-    if (shouldRefresh) {
+    if (shouldRefresh && allowNetwork) {
       try {
         catalog = await _catalogCache.refreshSubcategories(categorySlug);
       } catch (refreshError, stackTrace) {
@@ -140,14 +141,19 @@ class MotivationProvider extends ChangeNotifier {
   /// SQLite. This check must not change the screen's shared catalog state.
   Future<bool> _canAccessSubcategory(
     String categorySlug,
-    String subcategorySlug,
-  ) async {
+    String subcategorySlug, {
+    bool allowNetwork = true,
+  }) async {
     final authenticated = Supabase.instance.client.auth.currentUser != null;
     debugPrint('[MITA_ACCESS_TRACE][RESOLVE] start; category=$categorySlug; subcategory=$subcategorySlug; auth=$authenticated');
 
     SubcategoryModel? catalogItem;
     try {
-      catalogItem = await _findCatalogSubcategory(categorySlug, subcategorySlug);
+      catalogItem = await _findCatalogSubcategory(
+        categorySlug,
+        subcategorySlug,
+        allowNetwork: allowNetwork,
+      );
     } catch (error, stackTrace) {
       debugPrint('[MITA_ACCESS_TRACE][RESOLVE] catalog read failed: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -187,8 +193,9 @@ class MotivationProvider extends ChangeNotifier {
   }
 
   Future<List<ItemEntity>> _onlyAccessibleItems(
-    List<ItemEntity> candidates,
-  ) async {
+    List<ItemEntity> candidates, {
+    bool allowNetwork = true,
+  }) async {
     final groups = <String, List<ItemEntity>>{};
     for (final item in candidates) {
       final key = '${item.categoryId}::${item.subcategoryId}';
@@ -201,7 +208,11 @@ class MotivationProvider extends ChangeNotifier {
     // avoid unnecessary concurrent catalog refreshes.
     for (final group in groups.values) {
       final first = group.first;
-      if (await _canAccessSubcategory(first.categoryId, first.subcategoryId)) {
+      if (await _canAccessSubcategory(
+        first.categoryId,
+        first.subcategoryId,
+        allowNetwork: allowNetwork,
+      )) {
         accessible.addAll(group);
       }
     }
@@ -227,7 +238,7 @@ class MotivationProvider extends ChangeNotifier {
   /// screen-level lazy caches or requesting signed audio URLs.
   /// Recommendation candidates are read exclusively from the local catalog
   /// repository. Browsing into subcategories gradually fills this collection.
-  Future<void> loadRecommendationItems() async {
+  Future<void> loadRecommendationItems({bool allowNetwork = true}) async {
     final requestId = ++_recommendationRequestId;
     isLoadingRecommendations = true;
     recommendationError = null;
@@ -236,7 +247,10 @@ class MotivationProvider extends ChangeNotifier {
     try {
       final cached = await _catalogCache.getAllCachedItems();
       if (requestId == _recommendationRequestId) {
-        final accessibleCached = await _onlyAccessibleItems(cached);
+        final accessibleCached = await _onlyAccessibleItems(
+          cached,
+          allowNetwork: allowNetwork,
+        );
         if (requestId != _recommendationRequestId) return;
         recommendationItems = accessibleCached;
         _itemCache.clear();
@@ -270,7 +284,10 @@ class MotivationProvider extends ChangeNotifier {
   }
 
   // ---------------- Loads ----------------
-  Future<void> loadCategories({bool forceRefresh = false}) async {
+  Future<void> loadCategories({
+    bool forceRefresh = false,
+    bool allowNetwork = true,
+  }) async {
     final requestId = ++_categoriesRequestId;
     final hadLocal = categories.isNotEmpty;
     isLoading = !hadLocal;
@@ -287,7 +304,7 @@ class MotivationProvider extends ChangeNotifier {
       final shouldRefresh = !hasSnapshot ||
           forceRefresh ||
           await _catalogCache.categoriesNeedRefresh();
-      if (shouldRefresh) {
+      if (shouldRefresh && allowNetwork) {
         try {
           final refreshed = await _catalogCache.refreshCategories();
           if (requestId != _categoriesRequestId) return;
