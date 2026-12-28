@@ -32,8 +32,8 @@ class FavoritesProvider extends ChangeNotifier {
     locator<CentralSyncService>().registerFavoritesSync(
       () => _syncForCurrentAccount(notifyState: false),
     );
-    // Authentication changes only switch the local favorites namespace.
-    // Cloud transfer and restoration are available exclusively through Sync Now.
+    // Authentication changes switch the local namespace first. The post-login
+    // restore coordinator then merges this account's cloud snapshot in background.
     _authSubscription = _client.auth.onAuthStateChange.listen((_) {
       unawaited(_loadLocalFavoritesForCurrentAccount());
     });
