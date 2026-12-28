@@ -27,6 +27,7 @@ class CatalogCacheService {
       LocalAudioCacheService(client: _client);
 
   static const Duration refreshInterval = Duration(minutes: 10);
+  static const Duration _catalogRequestTimeout = Duration(seconds: 30);
   static const String _categoryScope = 'categories';
   final Map<String, Future<List<Map<String, dynamic>>>> _inFlight = {};
 
@@ -622,7 +623,8 @@ class CatalogCacheService {
     if (active != null) return active;
 
     final request = () async {
-      final entries = await loader();
+      // A failed or timed-out network fetch must never reach the cache write.
+      final entries = await loader().timeout(_catalogRequestTimeout);
       await _database.mergeCatalogCacheScope(
         entityType: entityType,
         scopeKey: scopeKey,
