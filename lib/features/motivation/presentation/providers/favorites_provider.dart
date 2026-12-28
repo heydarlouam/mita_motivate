@@ -304,6 +304,7 @@ class FavoritesProvider extends ChangeNotifier {
       await _queueFavoriteOperation(user.id, item.id, nextFavorite);
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _saveItemSnapshots(user.id);
+      unawaited(locator<CentralSyncService>().syncPendingDomains());
 
     });
   }
@@ -328,6 +329,7 @@ class FavoritesProvider extends ChangeNotifier {
       }
       await _storage.setStringList(_favoritesCacheKey(user.id), _ids.toList());
       await _saveItemSnapshots(user.id);
+      if (wasFavorite) unawaited(locator<CentralSyncService>().syncPendingDomains());
     });
   }
 
@@ -346,6 +348,9 @@ class FavoritesProvider extends ChangeNotifier {
         _cache.clear();
         await _storage.setStringList(_favoritesCacheKey(user.id), const []);
         await _storage.remove(_itemSnapshotsKey(user.id));
+        if (removedIds.isNotEmpty) {
+          unawaited(locator<CentralSyncService>().syncPendingDomains());
+        }
       }
       if (user == null) {
         _ids.clear();
