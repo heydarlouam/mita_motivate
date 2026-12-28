@@ -24,7 +24,7 @@ class NotificationsSettingsScreen extends StatelessWidget {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
-          children: const [PermissionStatusBanner(), _NotificationsSettingsCard()],
+          children: const [ _NotificationsSettingsCard()],
         ),
       ),
     ),
