@@ -249,7 +249,34 @@ class FavoritesProvider extends ChangeNotifier {
   }
 
   bool _isContentUuid(String value) => RegExp(
-        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
+      ).hasMatch(value);
+
+  Future<String?> _contentUuidFor(
+    String itemId, {
+    String? contentItemId,
+  }) async {
+    final suppliedUuid = contentItemId?.trim();
+    if (suppliedUuid != null && _isContentUuid(suppliedUuid)) {
+      return suppliedUuid;
+    }
+    final cachedUuid = _cache[itemId]?.contentItemId?.trim();
+    if (cachedUuid != null && _isContentUuid(cachedUuid)) {
+      return cachedUuid;
+    }
+    if (_isContentUuid(itemId)) return itemId;
+
+    // Legacy pending entries may not contain the content UUID.
+    final legacyRow = await _client
+        .from('content_items')
+        .select('id')
+        .eq('legacy_key', itemId)
+        .maybeSingle();
+    final legacyUuid = legacyRow?['id']?.toString();
+    return legacyUuid != null && _isContentUuid(legacyUuid)
+        ? legacyUuid
+        : null;
+  }
 
   Future<void> toggle(ItemEntity item) async {
     await _guard(() async {
