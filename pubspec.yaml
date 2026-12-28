@@ -20,6 +20,7 @@ dependencies:
   permission_handler: ^12.0.1
   get_it: ^9.2.1
   supabase_flutter: ^2.10.3
+  connectivity_plus: ^6.1.4
   shamsi_date: ^1.1.1
   crypto: ^3.0.8
   flutter_secure_storage: ^9.2.4
