@@ -15,7 +15,7 @@
         tools:targetApi="34" />
 
     <application
-        android:label="mita_motivate"
+        android:label="حالینو"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:enableOnBackInvokedCallback="true">
