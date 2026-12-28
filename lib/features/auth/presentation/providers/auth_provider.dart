@@ -113,6 +113,10 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint('[MITA_AUTH] post-login local migration failed: $error');
       }
       await _loadProfile();
+      final userId = _user?.id;
+      if (userId != null && !deviceTransferRequired) {
+        unawaited(locator<CentralSyncService>().restoreAfterLogin(userId));
+      }
     });
   }
 
@@ -144,6 +148,10 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint('[MITA_AUTH] post-registration local migration failed: $error');
       }
       await _loadProfile();
+      final userId = _user?.id;
+      if (userId != null && !deviceTransferRequired) {
+        unawaited(locator<CentralSyncService>().restoreAfterLogin(userId));
+      }
     });
   }
 
