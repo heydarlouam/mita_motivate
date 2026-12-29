@@ -15,7 +15,7 @@ class MitaDatabase extends GeneratedDatabase {
   MitaDatabase.forTesting() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
@@ -40,6 +40,7 @@ class MitaDatabase extends GeneratedDatabase {
             await customStatement('DROP TABLE IF EXISTS activity_events');
             await customStatement('DROP TABLE IF EXISTS sync_metadata');
           }
+          if (from < 8) await _createLocalDomainStorageSchema();
         },
         beforeOpen: (_) async {
           await customStatement('PRAGMA foreign_keys = ON');
@@ -51,6 +52,18 @@ class MitaDatabase extends GeneratedDatabase {
     await _createBaseSchema();
     await _createCatalogCacheSchema();
     await _createOrdersCacheSchema();
+    await _createLocalDomainStorageSchema();
+  }
+
+  Future<void> _createLocalDomainStorageSchema() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS local_domain_storage (
+        storage_key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL,
+        value_type TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _createOrdersCacheSchema() async {
@@ -321,6 +334,55 @@ class MitaDatabase extends GeneratedDatabase {
       await customStatement('DELETE FROM orders_cache WHERE user_id = ?', [userId]);
       await customStatement('DELETE FROM purchase_receipts_cache WHERE user_id = ?', [userId]);
       await customStatement('DELETE FROM orders_cache_state WHERE user_id = ?', [userId]);
+    });
+  }
+
+
+  /// Reads app-local operational records that are stored in SQLite rather
+  /// than SharedPreferences. Values retain their original AppStorage type.
+  Future<List<Map<String, dynamic>>> readLocalDomainStorage() async {
+    final rows = await customSelect(
+      'SELECT storage_key, value, value_type FROM local_domain_storage',
+    ).get();
+    return rows.map((row) => <String, dynamic>{
+      'key': row.data['storage_key']?.toString() ?? '',
+      'value': row.data['value']?.toString() ?? '',
+      'type': row.data['value_type']?.toString() ?? 'string',
+    }).toList(growable: false);
+  }
+
+  Future<void> writeLocalDomainStorage({
+    required String key,
+    required String value,
+    required String type,
+  }) async {
+    await customStatement(
+      '''
+      INSERT INTO local_domain_storage(storage_key, value, value_type, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(storage_key) DO UPDATE SET
+        value = excluded.value,
+        value_type = excluded.value_type,
+        updated_at = excluded.updated_at
+      ''',
+      [key, value, type, DateTime.now().toUtc().toIso8601String()],
+    );
+  }
+
+  Future<void> deleteLocalDomainStorage(String key) async {
+    await customStatement(
+      'DELETE FROM local_domain_storage WHERE storage_key = ?',
+      [key],
+    );
+  }
+
+  Future<void> deleteLocalDomainStorageForUser(String userId) async {
+    final scope = 'user_$userId';
+    await transaction(() async {
+      await customStatement(
+        'DELETE FROM local_domain_storage WHERE storage_key LIKE ?',
+        ['%$scope%'],
+      );
     });
   }
 
