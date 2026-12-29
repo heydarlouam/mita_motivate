@@ -9,6 +9,7 @@ import 'package:mita_motivate/core/sync/central_sync_service.dart';
 import 'package:mita_motivate/core/settings/settings_local_datasource.dart';
 import 'package:mita_motivate/core/storage/app_storage.dart';
 import 'package:mita_motivate/core/storage/shared_prefs_storage.dart';
+import 'package:mita_motivate/core/storage/database_backed_app_storage.dart';
 import 'package:mita_motivate/core/storage/mita_database.dart';
 import 'package:mita_motivate/core/settings/app_launch_local_datasource.dart';
 import 'package:mita_motivate/features/motivation/data/datasources/category/category_datasource.dart';
@@ -36,11 +37,20 @@ Future<void> setupLocator() async {
   locator.registerLazySingleton<GlobalKey<NavigatorState>>(() => navKey);
 
   final prefs = await SharedPreferences.getInstance();
-  locator.registerLazySingleton<AppStorage>(() => SharedPrefsStorage(prefs));
+  final legacyStorage = SharedPrefsStorage(prefs);
 
-  // Drift opens lazily on the first local query so database startup does not
-  // delay the first Flutter frame.
-  locator.registerLazySingleton<MitaDatabase>(() => MitaDatabase());
+  // Drift opens lazily on the first local query. Favorites and reminder
+  // operational state are migrated from SharedPreferences before providers
+  // are created, then all future reads/writes for those keys use SQLite.
+  final database = MitaDatabase();
+  locator.registerLazySingleton<MitaDatabase>(() => database);
+  final appStorage = DatabaseBackedAppStorage(
+    legacyStorage: legacyStorage,
+    preferences: prefs,
+    database: database,
+  );
+  await appStorage.initialize();
+  locator.registerLazySingleton<AppStorage>(() => appStorage);
 
   locator.registerLazySingleton<NotificationsLocalDataSource>(
     () => NotificationsLocalDataSource(locator<AppStorage>()),
