@@ -84,6 +84,7 @@ class AccountLocalDataCleanupService {
       '$accountScope::notif_item_texts_v1',
       '$accountScope::notif_onboarding_seen_v1',
       '${StorageKeys.notificationsSyncPending}::$accountScope',
+      '${StorageKeys.notificationsSyncPending}::$accountScope::revision',
 
       // Device-only playback progress.
       '${StorageKeys.playbackCache}::$accountScope',
